@@ -7,27 +7,30 @@ import { photoUrl } from '@/lib/env'
 
 export const metadata: Metadata = { title: 'Marketplace' }
 
-export default function MarketPage() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
+
+export default function MarketPage(props: Props) {
   return (
     <>
       <section className="stack">
         <h1>Marketplace</h1>
         <p className="muted lede-sm">
-          Books other members have put up for sale or trade. Listing is free. Offers, trade proposals and messages
-          between members are the next thing being built, so for now this is a place to browse.
+          Books other members have chosen to offer for sale or trade. Listing is optional and free. Offers, trade
+          proposals and messages between members are still being built, so for now this is a place to browse.
         </p>
       </section>
       <section className="stack" style={{ gap: 18 }}>
         <Suspense fallback={<p className="muted">Loading listings</p>}>
-          <Listings />
+          <Listings {...props} />
         </Suspense>
       </section>
     </>
   )
 }
 
-async function Listings() {
-  const { supabase, userId } = await requireUser()
+async function Listings({ searchParams }: Props) {
+  const [query, { supabase, userId }] = await Promise.all([searchParams, requireUser()])
+  const q = typeof query.q === 'string' ? query.q.slice(0, 140) : ''
   const { data, error } = await supabase
     .from('listings')
     .select('id, seller, title, issue, publisher, year, grade, grade_source, ask_cents, for_trade, photo_front')
@@ -52,9 +55,11 @@ async function Listings() {
 
   return (
     <BookGrid
+      key={q}
+      initialQuery={q}
       books={books}
       variant="market"
-      empty="No other member has listed a book yet. List one of yours from its page on your shelf."
+      empty="No other member has listed a book yet. You can list one of yours from its page in your collection."
     />
   )
 }

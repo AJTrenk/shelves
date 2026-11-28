@@ -19,9 +19,9 @@ function Form({ isSignup, linkFailed }: { isSignup?: boolean; linkFailed?: boole
   return (
     <div className="auth">
       <div className="stack">
-        <h1>{isSignup ? 'Start your shelf' : 'Log in'}</h1>
+        <h1>{isSignup ? 'Start your collection' : 'Log in'}</h1>
         <p className="muted">
-          {isSignup ? 'Free for every member. No card needed.' : 'Welcome back to your shelf.'}
+          {isSignup ? 'Free for every member. No card needed.' : 'Welcome back to your collection.'}
         </p>
       </div>
       {state.notice ? (

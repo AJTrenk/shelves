@@ -7,7 +7,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: { default: 'Longbox · Your collection. Connected.', template: '%s · Longbox' },
-  description: 'Catalog your comics, get an AI grade estimate from photos, track what they are worth, and sell or trade with other collectors.',
+  description: 'Track your comic collection: every book you own, the issues you are missing, your wishlist, AI grade estimates from photos, and what it is all worth.',
   // Hidden from search engines until the site launches.
   robots: { index: false, follow: false },
 }

@@ -31,9 +31,18 @@ async function shrink(file: File): Promise<Photo> {
   return { blob, preview: URL.createObjectURL(blob) }
 }
 
-export function AddBookForm({ userId, aiLeft }: { userId: string; aiLeft: number }) {
+export function AddBookForm({
+  userId,
+  aiLeft,
+  known,
+}: {
+  userId: string
+  aiLeft: number
+  /** Details already known, for a book coming from the wishlist. */
+  known: { title: string; issue: string; publisher: string }
+}) {
   const [photos, setPhotos] = useState<Partial<Record<SlotKey, Photo>>>({})
-  const [fields, setFields] = useState(BLANK)
+  const [fields, setFields] = useState({ ...BLANK, ...known })
   const [ownGrade, setOwnGrade] = useState('')
   const [certified, setCertified] = useState(false)
   const [result, setResult] = useState<GradeResult | null>(null)
@@ -231,7 +240,7 @@ export function AddBookForm({ userId, aiLeft }: { userId: string; aiLeft: number
         ) : null}
         {saveError ? <p className="note bad" role="alert">{saveError}</p> : null}
         <div>
-          <button className="btn" type="submit" disabled={saving || grading}>{saving ? 'Saving' : 'Save to my shelf'}</button>
+          <button className="btn" type="submit" disabled={saving || grading}>{saving ? 'Saving' : 'Save to my collection'}</button>
         </div>
       </form>
 

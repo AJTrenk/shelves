@@ -117,4 +117,19 @@ await db.exec('grant all on storage.objects to authenticated')
 await put(A, `${A}/front.jpg`)
 await fails(put(A, `${B}/front.jpg`), /row-level security/)
 
+// Runs and wishlist: private to each member, with sane limits.
+await as('authenticated', A, `insert into public.series_runs (title_key, title, first_issue, last_issue) values ('daredevil', 'Daredevil', 158, 172)`)
+await fails(as('authenticated', A, `insert into public.series_runs (title_key, title, first_issue, last_issue) values ('x', 'X', 10, 5)`), /check constraint/)
+await fails(as('authenticated', A, `insert into public.series_runs (title_key, title, first_issue, last_issue) values ('y', 'Y', 1, 5000)`), /check constraint/)
+await fails(as('authenticated', A, `insert into public.series_runs (owner_id, title_key, title, first_issue, last_issue) values ($1, 'z', 'Z', 1, 5)`, [B]), /row-level security/)
+await as('authenticated', A, `insert into public.wishlist (title_key, title, issue) values ('daredevil', 'Daredevil', '168')`)
+await fails(as('authenticated', A, `insert into public.wishlist (title_key, title, issue) values ('daredevil', 'Daredevil', '168')`), /duplicate key/)
+await as('authenticated', B, `insert into public.wishlist (title_key, title, issue) values ('daredevil', 'Daredevil', '168')`)
+for (const table of ['series_runs', 'wishlist']) {
+  assert.equal((await as('authenticated', A, `select count(*)::int n from public.${table}`)).rows[0].n, 1)
+  assert.equal((await as('authenticated', C, `select count(*)::int n from public.${table}`)).rows[0].n, 0)
+  assert.equal((await as('authenticated', C, `delete from public.${table} returning 1`)).rows.length, 0)
+  await fails(as('anon', null, `select * from public.${table}`), /permission denied/)
+}
+
 console.log('Database rules: all checks passed')

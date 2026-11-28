@@ -7,7 +7,9 @@ import { AddBookForm } from './add-book-form'
 
 export const metadata: Metadata = { title: 'Add a book' }
 
-export default function AddPage() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
+
+export default function AddPage(props: Props) {
   return (
     <>
       <section className="stack">
@@ -19,13 +21,23 @@ export default function AddPage() {
         </p>
       </section>
       <Suspense fallback={<p className="muted">Loading</p>}>
-        <Form />
+        <Form {...props} />
       </Suspense>
     </>
   )
 }
 
-async function Form() {
-  const { supabase, userId } = await requireUser()
-  return <AddBookForm userId={userId} aiLeft={await aiGradesLeft(supabase, userId)} />
+async function Form({ searchParams }: Props) {
+  const [query, { supabase, userId }] = await Promise.all([searchParams, requireUser()])
+  // A wishlist book arrives with its title and issue already known.
+  const text = (key: string, max: number) => (typeof query[key] === 'string' ? (query[key] as string).slice(0, max) : '')
+  const known = { title: text('title', 120), issue: text('issue', 12), publisher: text('publisher', 60) }
+  return (
+    <AddBookForm
+      key={`${known.title}#${known.issue}`}
+      userId={userId}
+      aiLeft={await aiGradesLeft(supabase, userId)}
+      known={known}
+    />
+  )
 }
