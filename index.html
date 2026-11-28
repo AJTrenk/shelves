@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shelves Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a long box seen from the front. Bagged books in a tight grid, cool board-grey
+     paper, and one loud element: the yellow grade stamp. */
+  --paper:#e9ecf0; --card:#ffffff; --ink:#12141a; --muted:#566070; --line:#cdd2da;
+  --key:#ffd60a; --key-ink:#12141a; --sale:#c2183a; --trade:#0a69a8; --good:#17734a;
+  --stamp-shadow:#12141a;
+  --shadow:0 1px 0 rgba(18,20,26,.06),0 8px 20px rgba(18,20,26,.08);
+  --display:'Anton','Arial Narrow',Impact,sans-serif;
+  --body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --num:'DM Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0e1015; --card:#171a21; --ink:#f0f1f4; --muted:#9ba2b1; --line:#2c313c;
+    --key:#ffd60a; --key-ink:#12141a; --sale:#ff7285; --trade:#62bcf2; --good:#58cb8d;
+    --stamp-shadow:#000; --shadow:0 1px 0 rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0e1015; --card:#171a21; --ink:#f0f1f4; --muted:#9ba2b1; --line:#2c313c;
+  --key:#ffd60a; --key-ink:#12141a; --sale:#ff7285; --trade:#62bcf2; --good:#58cb8d;
+  --stamp-shadow:#000; --shadow:0 1px 0 rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--body);-webkit-font-smoothing:antialiased;padding-bottom:40px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.01em;line-height:1.02;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px)}
+h2{font-size:22px}
+h3{font-size:15px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--trade);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.muted{color:var(--muted)}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+
+/* top bar */
+.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top .wrap{display:flex;align-items:center;gap:20px;min-height:58px;flex-wrap:wrap}
+.mark{display:flex;align-items:center;gap:10px;font:400 26px/1 var(--display);letter-spacing:.03em;color:var(--ink);text-decoration:none}
+.mark i{display:flex;gap:2px;align-items:flex-end;height:24px}
+.mark i span{width:6px;background:var(--ink);border-radius:1px}
+.mark i span:nth-child(1){height:20px}.mark i span:nth-child(2){height:24px;background:var(--key);box-shadow:inset 0 0 0 1.5px var(--ink)}.mark i span:nth-child(3){height:17px}
+.nav{display:flex;gap:4px;margin-left:auto}
+.nav a{padding:8px 12px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:600;display:flex;align-items:center;gap:6px}
+.nav a:hover{color:var(--ink)}
+.nav a[aria-current="page"]{color:var(--ink);background:var(--paper)}
+.badge{background:var(--sale);color:#fff;border-radius:999px;font:500 11px/1 var(--num);padding:3px 6px}
+.demo{background:var(--ink);color:var(--paper);font-size:13px}
+.demo .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-top:7px;padding-bottom:7px;flex-wrap:wrap}
+.demo button{background:none;border:1px solid currentColor;color:inherit;border-radius:4px;padding:2px 10px;cursor:pointer;font-size:12px}
+main.wrap{padding-top:28px;display:grid;gap:28px}
+
+/* buttons, inputs, chips */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--ink);background:var(--ink);color:var(--card);padding:9px 16px;border-radius:6px;font-weight:700;cursor:pointer;text-decoration:none}
+.btn:hover{filter:brightness(1.12)}
+.btn.key{background:var(--key);color:var(--key-ink);border-color:var(--key-ink);box-shadow:3px 3px 0 var(--stamp-shadow)}
+.btn.key:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--stamp-shadow)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.small{padding:5px 11px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.field{display:grid;gap:4px}
+.field label,.lbl{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+input[type=text],input[type=number],input[type=search],select,textarea{background:var(--card);border:1.5px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1.5px solid currentColor;border-radius:999px;padding:1px 9px;font:500 11px/1.6 var(--num);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.chip.sale{color:var(--sale)}.chip.trade{color:var(--trade)}.chip.ok{color:var(--good)}.chip.quiet{color:var(--muted)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:7px 12px;cursor:pointer;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.toolbar .grow{flex:1 1 200px}
+.toolbar select{width:auto}
+
+/* stamp */
+.stamp{display:inline-grid;justify-items:center;background:var(--key);color:var(--key-ink);padding:5px 9px 4px;border-radius:2px;box-shadow:2px 2px 0 var(--stamp-shadow);line-height:1}
+.stamp b{font:400 24px/1 var(--display)}
+.stamp small{font:500 9px/1.3 var(--num);letter-spacing:.07em;text-transform:uppercase}
+.stamp.big b{font-size:64px}.stamp.big small{font-size:13px}.stamp.big{padding:12px 20px 9px;box-shadow:4px 4px 0 var(--stamp-shadow)}
+
+/* covers */
+.cover{aspect-ratio:2/3;position:relative;border-radius:3px;overflow:hidden;background:var(--cb,#12141a);color:var(--cf,#ffd60a);display:flex;flex-direction:column;justify-content:space-between;padding:8%;container-type:inline-size;box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
+.cover::before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,currentColor 1px,transparent 1.4px);background-size:6px 6px;opacity:.2;-webkit-mask-image:linear-gradient(155deg,transparent 30%,#000 100%);mask-image:linear-gradient(155deg,transparent 30%,#000 100%)}
+.cover>*{position:relative}
+.cover .c-pub{font:500 10px/1.2 var(--num);font-size:max(8px,6cqw);letter-spacing:.08em;text-transform:uppercase}
+.cover .c-title{font:400 18px/1.02 var(--display);font-size:13.5cqw;text-transform:uppercase;overflow-wrap:anywhere}
+.cover .c-num{font:400 30px/1 var(--display);font-size:22cqw;align-self:flex-end}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* shelf hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;box-shadow:var(--shadow)}
+.bignum{font:400 clamp(52px,9vw,88px)/.95 var(--display);letter-spacing:.01em;margin-top:2px}
+.bignum span{display:inline-block;border-bottom:10px solid var(--key);padding:0 4px 4px 0}
+.hero-sub{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:12px;font-size:14px}
+.up{color:var(--good);font-weight:700}
+.chart{margin-top:14px;width:100%;height:auto;display:block}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.tile b{display:block;font:400 30px/1.05 var(--display)}
+.bars{display:grid;gap:8px;margin-top:16px}
+.bar{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.bar i{height:10px;background:var(--ink);border-radius:2px;display:block;min-width:3px}
+
+/* grids */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 16px}
+.book{background:none;border:0;padding:0;text-align:left;cursor:pointer;display:grid;gap:8px;align-content:start;position:relative;min-width:0}
+.book .stamp{position:absolute;top:-8px;right:-6px;z-index:1}
+.book:hover .cover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px rgba(0,0,0,.28),0 10px 18px rgba(0,0,0,.22)}
+.cover{transition:transform .15s ease,box-shadow .15s ease}
+.book .t{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.book .m{display:flex;justify-content:space-between;gap:6px;align-items:baseline;flex-wrap:wrap}
+.book .chips{display:flex;gap:4px;flex-wrap:wrap}
+.empty{padding:32px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:10px}
+
+/* add flow */
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+.form{display:grid;gap:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.slot{aspect-ratio:2/3;border:1.5px dashed var(--line);border-radius:6px;display:grid;place-items:center;text-align:center;cursor:pointer;position:relative;overflow:hidden;font-size:13px;padding:8px;background:var(--paper)}
+.slot:hover{border-color:var(--ink)}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slot b{display:block}
+.slot .tag{position:absolute;left:6px;bottom:6px;background:var(--ink);color:var(--card);font:500 10px/1.6 var(--num);padding:0 6px;border-radius:3px;text-transform:uppercase}
+.result{display:grid;gap:14px;justify-items:start}
+.result .range{font-size:14px}
+.defects{display:grid;gap:6px;padding:0;margin:0;list-style:none;width:100%}
+.defects li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:baseline;border-top:1px solid var(--line);padding-top:6px}
+.sev{font:500 10px/1.6 var(--num);text-transform:uppercase;padding:0 6px;border-radius:3px;border:1.5px solid currentColor}
+.sev.minor{color:var(--muted)}.sev.moderate{color:var(--trade)}.sev.major{color:var(--sale)}
+.note{font-size:13px;color:var(--muted);border-left:3px solid var(--key);padding-left:10px}
+.spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.cover{transition:none}}
+
+/* dialog */
+dialog{border:1px solid var(--line);border-radius:12px;padding:0;background:var(--card);color:var(--ink);width:min(760px,calc(100% - 24px));max-height:calc(100% - 24px);box-shadow:0 30px 80px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(10,12,16,.6)}
+.dl{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:22px;padding:22px}
+.dl-side{display:grid;gap:14px;align-content:start;justify-items:start}
+.dl-side .cover{width:100%}
+.dl-main{display:grid;gap:16px;align-content:start;min-width:0}
+.dl-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.x{background:none;border:0;font-size:26px;line-height:1;cursor:pointer;color:var(--muted);padding:0 4px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.kv div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font:500 17px/1.3 var(--num)}
+.curve{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+.curve div{border:1px solid var(--line);border-radius:6px;padding:6px 2px;font-size:12px}
+.curve div.on{background:var(--key);color:var(--key-ink);border-color:var(--key-ink)}
+.curve b{display:block;font:500 13px/1.4 var(--num)}
+.box{border:1.5px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:12px}
+.check{display:flex;gap:10px;align-items:flex-start}
+.check input{margin-top:4px;width:16px;height:16px;accent-color:var(--ink)}
+.pick{display:grid;gap:6px;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px}
+.pick label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pick span{display:flex;gap:8px;align-items:center;min-width:0}
+
+/* deals */
+.deal{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;border-top:1px solid var(--line);padding:14px 0}
+.deal:first-of-type{border-top:0}
+.deal .acts{display:flex;gap:8px;flex-wrap:wrap}
+.deal p{overflow-wrap:anywhere}
+
+/* logged-out home */
+[hidden]{display:none!important}
+.pub{display:flex;gap:10px;margin-left:auto;align-items:center}
+.lp{display:grid;gap:64px;padding-bottom:24px}
+.lp-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:36px;align-items:center;padding-top:20px}
+.lp-hero h1{font-size:clamp(46px,7.6vw,96px);line-height:.94;margin-top:8px}
+.lp-hero h1 em{font-style:normal;display:inline-block;white-space:nowrap;border-bottom:.11em solid var(--key);line-height:.92;margin-bottom:.06em}
+.lede{font-size:18px;line-height:1.45;max-width:44ch;margin-top:18px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px;align-items:center}
+.fan{display:flex;justify-content:center;padding:30px 0 20px}
+.fan .f{flex:0 0 28%;margin-left:-5%;position:relative;transform:rotate(var(--r)) translateY(var(--y));filter:drop-shadow(0 14px 16px rgba(0,0,0,.28))}
+.fan .f:first-child{margin-left:0}
+.fan .stamp{position:absolute;top:-12px;left:-8px;z-index:1}
+.lp h2{font-size:clamp(28px,4vw,40px)}
+.lp-sec{display:grid;gap:22px;scroll-margin-top:84px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.step{display:grid;gap:8px;align-content:start}
+.step .n{font:400 30px/1 var(--display);background:var(--key);color:var(--key-ink);width:44px;height:44px;display:grid;place-items:center;border-radius:2px;box-shadow:3px 3px 0 var(--stamp-shadow)}
+.feat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:36px;align-items:center}
+.feat.flip>:first-child{order:2}
+.feat p.big{font-size:17px;max-width:42ch;margin-top:10px}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.mini .book{cursor:default}
+.band{background:var(--ink);color:var(--paper);border-radius:12px;padding:36px 28px;display:grid;gap:24px;border-top:10px solid var(--key)}
+.band .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.band .cols b{display:block;font-size:17px;margin-bottom:4px}
+.band .cols p,.band .foot{opacity:.82}
+.closer{text-align:center;display:grid;gap:16px;justify-items:center;padding:8px 0}
+.lp-foot{border-top:1px solid var(--line);padding-top:16px;font-size:13px}
+@media (max-width:760px){
+  .lp{gap:44px}
+  .lp-hero,.feat,.steps,.band .cols{grid-template-columns:minmax(0,1fr)}
+  .feat.flip>:first-child{order:0}
+  .fan{padding:18px 0 8px}
+}
+
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:calc(100% - 32px)}
+#toast.on{opacity:1}
+
+@media (max-width:760px){
+  .hero,.two,.dl{grid-template-columns:minmax(0,1fr)}
+  .dl-side{grid-template-columns:120px 1fr;align-items:start}
+  .dl-side p{grid-column:1/-1}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);margin:0;justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:6}
+  .nav a{font-size:13px;padding:8px 6px}
+  body{padding-bottom:84px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+  .deal{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="mark" href="#shelf"><i aria-hidden="true"><span></span><span></span><span></span></i>SHELVES</a>
+  <nav class="nav" aria-label="Main" id="appNav" hidden>
+    <a href="#shelf" data-nav="shelf">My shelf</a>
+    <a href="#add" data-nav="add">Add a book</a>
+    <a href="#market" data-nav="market">Marketplace</a>
+    <a href="#deals" data-nav="deals">Deals <span class="badge" id="dealBadge" hidden></span></a>
+  </nav>
+  <div class="pub" id="pubNav">
+    <button class="btn ghost small" type="button" data-act="signin">Log in</button>
+    <button class="btn key small" type="button" data-act="signin">Sign up free</button>
+  </div>
+</div></header>
+<div class="demo"><div class="wrap">
+  <span>Prototype with sample data. Values are placeholders, not market prices. Nothing is sent to other people or to eBay.</span>
+  <span style="display:flex;gap:8px"><button type="button" data-act="signout" id="outBtn" hidden>Log out</button><button type="button" data-act="reset">Reset demo</button></span>
+</div></div>
+<main class="wrap" id="view"></main>
+<dialog id="dlg" aria-label="Details"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+var SCALE=[10,9.9,9.8,9.6,9.4,9.2,9,8.5,8,7.5,7,6.5,6,5.5,5,4.5,4,3.5,3,2.5,2,1.8,1.5,1,0.5];
+var LABEL={"10":"Gem Mint","9.9":"Mint","9.8":"NM/M","9.6":"NM+","9.4":"NM","9.2":"NM-","9":"VF/NM","8.5":"VF+","8":"VF","7.5":"VF-","7":"FN/VF","6.5":"FN+","6":"FN","5.5":"FN-","5":"VG/FN","4.5":"VG+","4":"VG","3.5":"VG-","3":"GD/VG","2.5":"GD+","2":"GD","1.8":"GD-","1.5":"FR/GD","1":"FR","0.5":"PR"};
+var SRC={ai:"AI estimate",owner:"Owner grade",cert:"Certified"};
+var CURVE=[[10,3.2],[9.8,2.2],[9.6,1.4],[9.4,1],[9.2,.8],[9,.68],[8.5,.58],[8,.5],[7.5,.44],[7,.4],[6,.32],[5,.26],[4,.2],[3,.15],[2,.1],[1,.06],[.5,.04]];
+var PALETTE=[["#ffd60a","#12141a"],["#c2183a","#ffffff"],["#0a69a8","#ffffff"],["#12141a","#ffd60a"],["#f1eee4","#c2183a"],["#17734a","#ffffff"]];
+var FEE=0.06, AI_ALLOWANCE=25, KEY="shelves-proto-v1";
+var SELLERS={longboxlarry:{r:"4.9",n:212},keyissuekate:{r:"5.0",n:87},bronzeagebri:{r:"4.7",n:41},staplesandink:{r:"4.8",n:19}};
+var MARKET=[
+ {id:"m1",title:"Giant-Size X-Men",issue:"1",publisher:"Marvel",year:1975,grade:6,src:"owner",price:1400,trade:false,seller:"longboxlarry",note:"First appearance of the new X-Men team"},
+ {id:"m2",title:"The Incredible Hulk",issue:"181",publisher:"Marvel",year:1974,grade:5.5,src:"cert",price:3200,trade:true,seller:"keyissuekate",note:"First full appearance of Wolverine"},
+ {id:"m3",title:"Y: The Last Man",issue:"1",publisher:"Vertigo",year:2002,grade:9.2,src:"ai",price:null,trade:true,seller:"staplesandink",note:""},
+ {id:"m4",title:"Batman",issue:"404",publisher:"DC",year:1987,grade:8,src:"ai",price:40,trade:false,seller:"bronzeagebri",note:"Year One, part one"},
+ {id:"m5",title:"Daredevil",issue:"168",publisher:"Marvel",year:1981,grade:7.5,src:"ai",price:260,trade:true,seller:"longboxlarry",note:"First appearance of Elektra"},
+ {id:"m6",title:"The Sandman",issue:"1",publisher:"DC",year:1989,grade:9,src:"ai",price:120,trade:false,seller:"keyissuekate",note:""},
+ {id:"m7",title:"Bone",issue:"1",publisher:"Cartoon Books",year:1991,grade:8,src:"owner",price:null,trade:true,seller:"staplesandink",note:""},
+ {id:"m8",title:"Preacher",issue:"1",publisher:"Vertigo",year:1995,grade:9.4,src:"ai",price:90,trade:false,seller:"bronzeagebri",note:""},
+ {id:"m9",title:"Ms. Marvel",issue:"1",publisher:"Marvel",year:2014,grade:9.6,src:"ai",price:55,trade:true,seller:"keyissuekate",note:"First Kamala Khan solo series"}
+];
+function seed(){
+  function b(id,title,issue,publisher,year,note,grade,src,value,paid,x){
+    var o={id:id,title:title,issue:issue,publisher:publisher,year:year,note:note,grade:grade,src:src,low:null,high:null,defects:[],value:value,paid:paid,sale:false,ask:null,trade:false,ebay:false,photo:null};
+    if(x)for(var k in x)o[k]=x[k];return o;
+  }
+  return {nextId:100,aiLeft:AI_ALLOWANCE,
+   books:[
+    b(1,"The Amazing Spider-Man","300","Marvel",1988,"First full appearance of Venom",8.5,"ai",420,180,{low:8,high:9,defects:[{area:"spine",note:"Three small stress ticks near the top staple",severity:"minor"},{area:"corners",note:"Lower right corner slightly blunted",severity:"minor"}]}),
+    b(2,"Uncanny X-Men","266","Marvel",1990,"First full appearance of Gambit",9,"ai",210,60,{low:8.5,high:9.2,defects:[{area:"edges",note:"Light wear along the top edge",severity:"minor"}]}),
+    b(3,"Batman: The Killing Joke","1","DC",1988,"",9.2,"owner",55,20),
+    b(4,"The Walking Dead","1","Image",2003,"First appearance of Rick Grimes",9.4,"cert",2100,300),
+    b(5,"Teenage Mutant Ninja Turtles Adventures","1","Archie",1989,"",7,"ai",30,8,{low:6.5,high:7.5,defects:[{area:"cover",note:"Soft crease across the lower left, no color break",severity:"moderate"},{area:"spine",note:"Spine roll visible from the front",severity:"moderate"}]}),
+    b(6,"The New Mutants","98","Marvel",1991,"First appearance of Deadpool",8,"ai",380,150,{low:7.5,high:8.5,sale:true,ask:400,defects:[{area:"spine",note:"Several stress lines, two break color",severity:"moderate"},{area:"corners",note:"Minor rounding on both right corners",severity:"minor"}]}),
+    b(7,"Saga","1","Image",2012,"",9.6,"owner",160,3),
+    b(8,"Spawn","1","Image",1992,"",9.4,"ai",35,2,{low:9,high:9.6,trade:true,defects:[{area:"corners",note:"Tiny tick at the upper left corner",severity:"minor"}]}),
+    b(9,"The Batman Adventures","12","DC",1993,"First appearance of Harley Quinn in comics",7.5,"ai",650,200,{low:7,high:8,defects:[{area:"cover",note:"Light surface scuffing on the dark areas",severity:"minor"},{area:"spine",note:"Stress lines along the full length",severity:"moderate"}]}),
+    b(10,"Invincible","1","Image",2003,"",9,"owner",900,3),
+    b(11,"Watchmen","1","DC",1986,"",8.5,"ai",70,15,{low:8,high:9,defects:[{area:"edges",note:"Faint dust shadow on the back cover edge",severity:"minor"}]}),
+    b(12,"Ultimate Fallout","4","Marvel",2011,"First appearance of Miles Morales",9.6,"owner",340,4)
+   ],
+   deals:[
+    {id:"d1",dir:"in",kind:"offer",bookId:6,who:"keyissuekate",amount:360,msg:"Would you take $360?",status:"open"},
+    {id:"d2",dir:"in",kind:"trade",bookId:8,who:"bronzeagebri",offerText:"Batman #404 (8.0)",msg:"Straight swap for my Batman #404?",status:"open"}
+   ]};
+}
+
+/* ---------- state ---------- */
+var state=null, ui={shelf:{q:"",filter:"all",sort:"value"},market:{q:"",filter:"all",tab:"browse"}};
+var draft=null, sampler=null, aiState="checking", ctl=null, toastT=null;
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.books)&&Array.isArray(s.deals))return s;}catch(e){}return null;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function newDraft(){return {photos:{front:null,back:null,spine:null},result:null,busy:false,err:null};}
+
+/* ---------- helpers ---------- */
+function $(s,r){return (r||document).querySelector(s);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function money(n){return "$"+Math.round(Number(n)||0).toLocaleString("en-US");}
+function gf(g){return Number(g).toFixed(1);}
+function snap(g){g=Number(g);if(!isFinite(g))return null;var best=SCALE[0],d=99;SCALE.forEach(function(s){var x=Math.abs(s-g);if(x<d){d=x;best=s;}});return best;}
+function curve(g){for(var i=0;i<CURVE.length-1;i++){var a=CURVE[i],b=CURVE[i+1];if(g<=a[0]&&g>=b[0]){var t=(g-b[0])/(a[0]-b[0]);return b[1]+t*(a[1]-b[1]);}}return g>10?CURVE[0][1]:CURVE[CURVE.length-1][1];}
+function hash(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;}
+function byId(id){return state.books.find(function(b){return String(b.id)===String(id);});}
+function name(b){return b.title+" #"+b.issue;}
+function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("on");},2600);}
+function cover(b){
+  if(b.photo&&/^data:image\//.test(b.photo))return '<div class="cover"><img src="'+esc(b.photo)+'" alt="Photo of '+esc(name(b))+'"></div>';
+  var p=PALETTE[hash(b.title)%PALETTE.length];
+  return '<div class="cover" style="--cb:'+p[0]+';--cf:'+p[1]+'" role="img" aria-label="Placeholder cover for '+esc(name(b))+'"><span class="c-pub">'+esc(b.publisher||"")+(b.year?" · "+esc(b.year):"")+'</span><span class="c-title">'+esc(b.title)+'</span><span class="c-num">#'+esc(b.issue)+'</span></div>';
+}
+function stamp(g,big){var k=String(Number(g));return '<span class="stamp'+(big?" big":"")+'" title="Grade '+gf(g)+'"><b>'+gf(g)+'</b><small>'+esc(LABEL[k]||"")+'</small></span>';}
+function chips(b){var c="";if(b.sale)c+='<span class="chip sale">'+money(b.ask)+'</span>';if(b.trade)c+='<span class="chip trade">Trade</span>';if(b.ebay)c+='<span class="chip quiet">eBay</span>';return c;}
+function gradeOptions(sel){return SCALE.map(function(s){return '<option value="'+s+'"'+(Number(sel)===s?" selected":"")+'>'+gf(s)+" "+LABEL[String(s)]+'</option>';}).join("");}
+
+/* ---------- shelf ---------- */
+function chart(total){
+  var f=[.78,.8,.83,.82,.86,.9,.88,.93,.95,.97,.99,1],W=600,H=130,pad=6;
+  var v=f.map(function(x){return x*total;}),mn=Math.min.apply(null,v)*.94,mx=Math.max.apply(null,v)*1.02||1;
+  var pts=v.map(function(y,i){return [pad+i*(W-2*pad-60)/(f.length-1),H-18-(y-mn)/((mx-mn)||1)*(H-34)];});
+  var line=pts.map(function(p,i){return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1);}).join("");
+  var last=pts[pts.length-1],first=pts[0];
+  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Sample chart of collection value over the last 12 months, from '+money(v[0])+' to '+money(total)+'">'+
+   '<line x1="0" x2="'+W+'" y1="'+(H-18)+'" y2="'+(H-18)+'" stroke="var(--line)"/>'+
+   '<path d="'+line+'L'+last[0].toFixed(1)+' '+(H-18)+'L'+first[0]+' '+(H-18)+'Z" fill="var(--key)" opacity=".35"/>'+
+   '<path d="'+line+'" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>'+
+   '<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="5" fill="var(--key)" stroke="var(--ink)" stroke-width="2.5"/>'+
+   '<text x="'+(last[0]+10).toFixed(1)+'" y="'+(last[1]+4).toFixed(1)+'" font-family="DM Mono,monospace" font-size="12" fill="var(--ink)">'+money(total)+'</text>'+
+   '<text x="'+first[0]+'" y="'+(H-4)+'" font-family="DM Mono,monospace" font-size="11" fill="var(--muted)">12 months ago · '+money(v[0])+'</text>'+
+   '<text x="'+last[0].toFixed(1)+'" y="'+(H-4)+'" text-anchor="end" font-family="DM Mono,monospace" font-size="11" fill="var(--muted)">today</text></svg>';
+}
+function renderShelf(){
+  var bs=state.books,total=0,paid=0,sumG=0,listed=0,pubs={};
+  bs.forEach(function(b){total+=b.value||0;paid+=b.paid||0;sumG+=b.grade||0;if(b.sale||b.trade)listed++;pubs[b.publisher||"Other"]=(pubs[b.publisher||"Other"]||0)+(b.value||0);});
+  var pubList=Object.keys(pubs).map(function(k){return [k,pubs[k]];}).sort(function(a,b){return b[1]-a[1];}).slice(0,5);
+  var mx=pubList.length?pubList[0][1]:1,gain=total-paid;
+  $("#view").innerHTML=
+  '<section class="hero">'+
+   '<div class="panel"><p class="lbl">Collection value</p><p class="bignum"><span>'+money(total)+'</span></p>'+
+    '<p class="hero-sub"><span>'+bs.length+' books</span><span class="muted">Paid '+money(paid)+'</span><span class="'+(gain>=0?"up":"")+'">'+(gain>=0?"Up ":"Down ")+money(Math.abs(gain))+'</span></p>'+
+    (bs.length?chart(total):"")+'<p class="muted" style="font-size:12px;margin-top:4px">Sample history. Real history starts when a price feed is connected.</p></div>'+
+   '<div class="panel"><div class="tiles">'+
+     '<div class="tile"><span class="lbl">Average grade</span><b>'+(bs.length?(sumG/bs.length).toFixed(1):"0.0")+'</b></div>'+
+     '<div class="tile"><span class="lbl">Listed</span><b>'+listed+'</b></div>'+
+     '<div class="tile" style="grid-column:1/-1"><span class="lbl">Free AI grades left this month</span><b>'+state.aiLeft+' <span class="muted" style="font:500 14px var(--num)">of '+AI_ALLOWANCE+'</span></b></div>'+
+    '</div><div class="bars"><span class="lbl">Value by publisher</span>'+
+     pubList.map(function(p){return '<div class="bar"><span>'+esc(p[0])+'</span><i style="width:'+Math.max(2,p[1]/mx*100).toFixed(1)+'%"></i><span class="num">'+money(p[1])+'</span></div>';}).join("")+
+    '</div></div>'+
+  '</section>'+
+  '<section style="display:grid;gap:18px">'+
+   '<div class="toolbar"><h2 style="margin-right:6px">My shelf</h2>'+
+    '<div class="grow"><input type="search" id="s-q" placeholder="Search title, issue or publisher" aria-label="Search my shelf" value="'+esc(ui.shelf.q)+'"></div>'+
+    '<div class="seg" role="group" aria-label="Filter">'+["all","sale","trade","unlisted"].map(function(f){return '<button type="button" data-act="s-filter" data-f="'+f+'" aria-pressed="'+(ui.shelf.filter===f)+'">'+{all:"All",sale:"For sale",trade:"For trade",unlisted:"Not listed"}[f]+'</button>';}).join("")+'</div>'+
+    '<select id="s-sort" aria-label="Sort"><option value="value">Highest value</option><option value="grade">Highest grade</option><option value="title">Title A to Z</option><option value="new">Newest added</option></select>'+
+    '<a class="btn key" href="#add">Add a book</a></div>'+
+   '<div class="grid" id="s-grid"></div>'+
+  '</section>';
+  $("#s-sort").value=ui.shelf.sort;
+  paintShelf();
+}
+function paintShelf(){
+  var q=ui.shelf.q.trim().toLowerCase(),f=ui.shelf.filter;
+  var list=state.books.filter(function(b){
+    if(f==="sale"&&!b.sale)return false;if(f==="trade"&&!b.trade)return false;if(f==="unlisted"&&(b.sale||b.trade))return false;
+    return !q||(b.title+" "+b.issue+" "+b.publisher).toLowerCase().indexOf(q)>-1;});
+  var s=ui.shelf.sort;
+  list.sort(function(a,b){return s==="grade"?b.grade-a.grade:s==="title"?a.title.localeCompare(b.title):s==="new"?b.id-a.id:b.value-a.value;});
+  $("#s-grid").innerHTML=list.length?list.map(function(b){
+    return '<button type="button" class="book" data-act="open-book" data-id="'+b.id+'">'+stamp(b.grade)+cover(b)+
+     '<span class="t">'+esc(name(b))+'</span><span class="m"><span class="num">'+money(b.value)+'</span><span class="muted" style="font-size:12px">'+SRC[b.src]+'</span></span>'+
+     '<span class="chips">'+chips(b)+'</span></button>';}).join(""):'<p class="empty" style="grid-column:1/-1">No books match. Clear the search or add a book.</p>';
+}
+
+/* ---------- book dialog ---------- */
+function feeLine(ask){ask=Number(ask)||0;if(!ask)return "Set a price to see what you would keep.";
+  return "At an example "+Math.round(FEE*100)+"% seller fee you would keep "+money(ask*(1-FEE))+" of "+money(ask)+". The fee is $0 today, because members pay each other directly until checkout launches.";}
+function openBook(id){
+  var b=byId(id);if(!b)return;
+  var pts=[9.8,9.4,9,8,6],base=curve(b.grade)||1;
+  $("#dlg").innerHTML='<div class="dl"><div class="dl-side">'+cover(b)+'<div>'+stamp(b.grade,true)+'</div><p class="muted" style="font-size:13px">'+SRC[b.src]+(b.low&&b.high?". Likely range "+gf(b.low)+" to "+gf(b.high):"")+(b.src==="ai"?". Not a certified grade.":".")+'</p></div>'+
+  '<div class="dl-main"><div class="dl-head"><div><h2>'+esc(name(b))+'</h2><p class="muted">'+esc(b.publisher)+(b.year?", "+esc(b.year):"")+(b.note?" · "+esc(b.note):"")+'</p></div><button class="x" type="button" data-act="close" aria-label="Close">&times;</button></div>'+
+   '<div class="kv"><div><span class="lbl">Value</span><b>'+money(b.value)+'</b></div><div><span class="lbl">Paid</span><b>'+money(b.paid)+'</b></div><div><span class="lbl">Gain</span><b>'+money((b.value||0)-(b.paid||0))+'</b></div></div>'+
+   '<div><p class="lbl" style="margin-bottom:6px">Value if it graded</p><div class="curve">'+pts.map(function(g){return '<div class="'+(g===b.grade?"on":"")+'"><b>'+gf(g)+'</b>'+money((b.value||0)*curve(g)/base)+'</div>';}).join("")+'</div><p class="muted" style="font-size:12px;margin-top:4px">Sample curve until a price feed is connected.</p></div>'+
+   (b.defects&&b.defects.length?'<div><p class="lbl" style="margin-bottom:4px">What the AI found</p><ul class="defects">'+b.defects.map(defectLi).join("")+'</ul></div>':"")+
+   '<div class="field"><label for="b-grade">Set your own grade</label><select id="b-grade">'+gradeOptions(b.grade)+'</select></div>'+
+   '<form class="box" id="listForm" data-id="'+b.id+'"><h3>List this book</h3>'+
+     '<label class="check"><input type="checkbox" id="l-sale"'+(b.sale?" checked":"")+'><span><b>For sale</b><br><span class="muted">Members send you offers.</span></span></label>'+
+     '<div class="field"><label for="l-ask">Asking price ($)</label><input type="number" id="l-ask" min="1" step="1" inputmode="decimal" value="'+esc(b.ask||b.value||"")+'"></div>'+
+     '<p class="note" id="l-fee">'+esc(feeLine(b.ask||b.value))+'</p>'+
+     '<label class="check"><input type="checkbox" id="l-trade"'+(b.trade?" checked":"")+'><span><b>Open to trades</b><br><span class="muted">Members can offer books from their shelf.</span></span></label>'+
+     '<label class="check"><input type="checkbox" id="l-ebay"'+(b.ebay?" checked":"")+'><span><b>Also list on eBay</b> <span class="chip quiet">Phase 2</span><br><span class="muted">Shelves would post this to your own eBay account and end it there if it sells here first. In this demo nothing is sent.</span></span></label>'+
+     '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">Save listing</button><button class="btn ghost" type="button" data-act="remove-book" data-id="'+b.id+'">Remove from shelf</button></div>'+
+   '</form></div></div>';
+  showDlg();
+}
+function defectLi(d){var sev=/^(minor|moderate|major)$/.test(d.severity)?d.severity:"minor";return '<li><span class="sev '+sev+'">'+sev+'</span><span><b>'+esc(d.area||"other")+'.</b> '+esc(d.note||"")+'</span></li>';}
+function showDlg(){var d=$("#dlg");try{if(!d.open)d.showModal();}catch(e){d.setAttribute("open","");}d.scrollTop=0;}
+function closeDlg(){var d=$("#dlg");try{d.close();}catch(e){d.removeAttribute("open");}}
+
+/* ---------- add and grade ---------- */
+function aiBadge(){return aiState==="live"?'<span class="chip ok">Live AI grading</span>':aiState==="checking"?'<span class="chip quiet">Checking for live AI</span>':'<span class="chip quiet">Example mode</span>';}
+function runLabel(){return aiState==="none"?"Show an example estimate":"Identify and grade";}
+function renderAdd(){
+  if(!draft)draft=newDraft();
+  function slot(k,t,sub){return '<label class="slot" id="slot-'+k+'"><input type="file" accept="image/*" id="ph-'+k+'" data-slot="'+k+'" hidden>'+slotInner(k,t,sub)+'</label>';}
+  $("#view").innerHTML=
+  '<section style="display:grid;gap:8px"><h1>Add a book</h1><p class="muted" style="max-width:62ch">Photograph the front cover. Shelves reads the title, checks the condition and gives you an estimated grade on the standard 0.5 to 10.0 scale. Free for every member, up to '+AI_ALLOWANCE+' AI grades a month.</p></section>'+
+  '<section class="two">'+
+   '<form class="panel form" id="addForm" novalidate>'+
+    '<div><p class="lbl" style="margin-bottom:6px">Photos</p><div class="slots">'+slot("front","Front cover","Needed for AI")+slot("back","Back cover","Optional")+slot("spine","Spine","Optional")+'</div></div>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn key" type="button" data-act="run-grade" id="runBtn">'+runLabel()+'</button><span id="aiBadge">'+aiBadge()+'</span></div>'+
+    '<div class="row2"><div class="field"><label for="a-title">Title</label><input type="text" id="a-title" autocomplete="off" placeholder="The Amazing Spider-Man"></div><div class="field"><label for="a-issue">Issue</label><input type="text" id="a-issue" autocomplete="off" placeholder="300"></div></div>'+
+    '<div class="row2"><div class="field"><label for="a-pub">Publisher</label><input type="text" id="a-pub" autocomplete="off" placeholder="Marvel"></div><div class="field"><label for="a-year">Year</label><input type="number" id="a-year" min="1930" max="2100" placeholder="1988"></div></div>'+
+    '<div class="row2"><div class="field"><label for="a-value">Your value estimate ($)</label><input type="number" id="a-value" min="0" step="1" placeholder="0"></div><div class="field"><label for="a-paid">What you paid ($)</label><input type="number" id="a-paid" min="0" step="1" placeholder="0"></div></div>'+
+    '<p class="muted" style="font-size:13px">The price feed is not connected in the prototype, so you enter the value yourself.</p>'+
+    '<div class="field"><label for="a-own">Or set your own grade</label><select id="a-own"><option value="">Use the AI estimate</option>'+gradeOptions(null)+'</select></div>'+
+    '<div><button class="btn" type="submit">Save to my shelf</button></div>'+
+   '</form>'+
+   '<div class="panel" id="resultPanel" aria-live="polite"></div>'+
+  '</section>';
+  paintResult();
+}
+function slotInner(k,t,sub){var p=draft.photos[k];return p?'<img src="'+esc(p.thumb)+'" alt="'+esc(t)+' photo"><span class="tag">'+esc(t)+'</span>':'<span><b>'+esc(t)+'</b><span class="muted">'+esc(sub)+'<br>Tap to add</span></span>';}
+function paintResult(){
+  var el=$("#resultPanel");if(!el)return;var r=draft.result,h='<h2 style="margin-bottom:12px">Estimated grade</h2>';
+  if(draft.busy)h+='<div class="result"><div style="display:flex;gap:10px;align-items:center"><span class="spin" aria-hidden="true"></span><b>Looking at your photos</b></div><p class="muted">This can take up to a minute. Claude is checking the spine, corners and cover surface.</p><button class="btn ghost small" type="button" data-act="stop-grade">Stop</button></div>';
+  else if(r){
+    h+='<div class="result">'+stamp(r.grade,true)+
+     '<p class="range"><b>Likely range '+gf(r.low)+' to '+gf(r.high)+'.</b> '+esc(r.summary||"")+'</p>'+
+     (r.defects.length?'<ul class="defects">'+r.defects.map(defectLi).join("")+'</ul>':'<p class="muted">No visible defects found in these photos.</p>')+
+     (r.photoNotes?'<p class="note">'+esc(r.photoNotes)+'</p>':"")+
+     '<p class="note">'+(r.live?"This is an AI estimate from photos, not a certified grade. Photos can hide restoration, pressing and interior page problems.":"Example result. Live AI grading is not connected in this view, so this is not based on your photo.")+'</p></div>';
+  } else {
+    h+='<div class="result">'+(draft.err?'<p class="note" style="border-color:var(--sale);color:var(--ink)">'+esc(draft.err)+'</p>':"")+
+     '<p class="muted">Add a front cover photo and choose Identify and grade. You get a grade, a likely range and the defects found, each tied to a part of the book.</p>'+
+     '<ul class="defects"><li><span class="sev minor">1</span><span>Shoot in even light with no glare.</span></li><li><span class="sev minor">2</span><span>Take the book out of its bag.</span></li><li><span class="sev minor">3</span><span>Fill the frame and keep the edges visible.</span></li></ul></div>';
+  }
+  el.innerHTML=h;
+}
+function prepPhoto(file){
+  return createImageBitmap(file).then(function(bmp){
+    function draw(max,q){var s=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*s));c.height=Math.max(1,Math.round(bmp.height*s));c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);return [c,q];}
+    var big=draw(1600,.88),sm=draw(420,.8);
+    return new Promise(function(res,rej){big[0].toBlob(function(bl){bl?res({blob:bl,thumb:sm[0].toDataURL("image/jpeg",sm[1])}):rej(new Error("encode"));},"image/jpeg",big[1]);});
+  });
+}
+function prompt(){
+  var known=[["title","a-title"],["issue","a-issue"],["publisher","a-pub"],["year","a-year"]].map(function(p){var v=$("#"+p[1]).value.trim();return v?p[0]+": "+v.slice(0,80):"";}).filter(Boolean).join(", ");
+  var n=["front","back","spine"].filter(function(k){return draft.photos[k];});
+  return "You are a comic book condition pre-screener inside a collector app. You are shown "+n.length+" photo(s) of ONE comic book, in this order: "+n.join(", ")+" cover/side.\n"+
+  (known?"The owner says this book is: "+known+".\n":"")+
+  "Tasks:\n1. Identify the book from the cover if you can read it (title, issue number, publisher, cover year).\n2. Estimate its condition on the standard 10-point comic scale using only these steps: "+SCALE.join(", ")+".\n"+
+  "Rules: be conservative. Photos hide defects, so never go above 9.6 from photos alone. Look for spine stress lines, blunted or bent corners, creases, color breaks, tears, stains, staple rust, writing, edge wear and fading. Give a low and high bound, and widen them when the photo is blurry, has glare, is cropped, or the book is inside a bag or a hard plastic case. If the book is in a sealed grading case with a printed grade label, report that printed grade as the grade and say so in the summary. If the image is not a comic book, set isComic to false.\n"+
+  "Reply with only one JSON object, no other text, in exactly this shape:\n"+
+  '{"isComic":true,"identified":{"title":"string or null","issue":"string or null","publisher":"string or null","year":1988},"grade":8.5,"low":8.0,"high":9.0,"defects":[{"area":"spine|corners|cover|edges|staples|back|other","note":"at most 14 words","severity":"minor|moderate|major"}],"photoNotes":"one sentence on what the photos could not show","summary":"one sentence on overall condition"}';
+}
+function example(){
+  draft.result={grade:8.5,low:8,high:9,live:false,summary:"Clean copy with light spine wear.",photoNotes:"",defects:[{area:"spine",note:"Three small stress ticks near the top staple",severity:"minor"},{area:"corners",note:"Lower right corner slightly blunted",severity:"minor"}]};
+  draft.err=null;paintResult();
+}
+function runGrade(){
+  if(draft.busy)return;
+  if(aiState==="checking"){toast("Still connecting to Claude. Try again in a few seconds.");return;}
+  var photos=["front","back","spine"].map(function(k){return draft.photos[k];}).filter(Boolean);
+  if(!sampler){example();return;}
+  if(!draft.photos.front){draft.err="Add a front cover photo first.";draft.result=null;paintResult();return;}
+  if(state.aiLeft<=0){draft.err="You have used this month's free AI grades. Set your own grade below, or wait for next month.";draft.result=null;paintResult();return;}
+  draft.busy=true;draft.err=null;draft.result=null;paintResult();
+  ctl=new AbortController();
+  sampler.limits().catch(function(){return null;}).then(function(lim){
+    if(!lim||!lim.images){var e={code:"images_unavailable"};throw e;}
+    return sampler.json(prompt(),{images:photos.map(function(p){return p.blob;}),signal:ctl.signal});
+  }).then(function(d){
+    draft.busy=false;
+    if(!d||typeof d!=="object"||d.isComic===false){draft.err="That does not look like a comic book. Try a clearer photo of the front cover.";paintResult();return;}
+    var g=snap(d.grade);if(g===null){draft.err="The estimate came back incomplete. Choose Identify and grade to try again.";paintResult();return;}
+    var lo=snap(d.low),hi=snap(d.high);if(lo===null||lo>g)lo=g;if(hi===null||hi<g)hi=g;
+    var defs=(Array.isArray(d.defects)?d.defects:[]).slice(0,8).map(function(x){x=x||{};return {area:String(x.area||"other").slice(0,20),note:String(x.note||"").slice(0,160),severity:String(x.severity||"minor")};}).filter(function(x){return x.note;});
+    draft.result={grade:g,low:lo,high:hi,defects:defs,live:true,summary:String(d.summary||"").slice(0,240),photoNotes:String(d.photoNotes||"").slice(0,240)};
+    var id=d.identified||{};[["title","a-title"],["issue","a-issue"],["publisher","a-pub"],["year","a-year"]].forEach(function(p){var el=$("#"+p[1]),v=id[p[0]];if(el&&!el.value.trim()&&v!==null&&v!==undefined&&String(v)!=="null")el.value=String(v).replace(/^#/,"").slice(0,80);});
+    state.aiLeft=Math.max(0,state.aiLeft-1);save();paintResult();
+  }).catch(function(e){
+    draft.busy=false;var c=e&&e.code;
+    if(c==="cancelled"){paintResult();return;}
+    if(c==="not_granted"||c==="sampling_disabled"||c==="not_declared"||c==="capability_disabled"||c==="capability_removed"||c==="images_unavailable"){sampler=null;aiState="none";var bd=$("#aiBadge");if(bd)bd.innerHTML=aiBadge();example();return;}
+    draft.err=c==="rate_limited"?"Claude is busy or your usage limit was reached. Wait a minute, then try again.":c==="image_rejected"?"That photo could not be read. Try a JPEG or PNG under 20 MB.":c==="refused"?"Claude could not grade that image. Try a different photo.":c==="session_expired"?"Your session expired. Reload the page and sign in again.":"The estimate did not finish. Choose Identify and grade to try again.";
+    paintResult();
+  });
+}
+function saveBook(){
+  var title=$("#a-title").value.trim(),issue=$("#a-issue").value.trim().replace(/^#/,"");
+  if(!title){toast("Add a title first");$("#a-title").focus();return;}
+  var own=$("#a-own").value,r=draft.result,grade,src,low=null,high=null,defs=[];
+  if(own){grade=Number(own);src="owner";}
+  else if(r&&r.live){grade=r.grade;src="ai";low=r.low;high=r.high;defs=r.defects;}
+  else if(r){toast("Example estimates cannot be saved. Set your own grade.");$("#a-own").focus();return;}
+  else{toast("Grade it with AI or set your own grade");$("#a-own").focus();return;}
+  var b={id:state.nextId++,title:title.slice(0,80),issue:(issue||"1").slice(0,12),publisher:$("#a-pub").value.trim().slice(0,40)||"Other",year:parseInt($("#a-year").value,10)||null,note:"",grade:grade,src:src,low:low,high:high,defects:defs,value:Math.max(0,parseFloat($("#a-value").value)||0),paid:Math.max(0,parseFloat($("#a-paid").value)||0),sale:false,ask:null,trade:false,ebay:false,photo:draft.photos.front?draft.photos.front.thumb:null};
+  state.books.push(b);save();draft=null;ui.shelf.sort="new";ui.shelf.filter="all";ui.shelf.q="";
+  location.hash="shelf";if(route()==="shelf")render();toast(name(b)+" added to your shelf");
+}
+
+/* ---------- marketplace ---------- */
+function sellerLine(s){var x=SELLERS[s]||{r:"",n:0};return esc(s)+" · "+x.r+" rating · "+x.n+" deals";}
+function renderMarket(){
+  $("#view").innerHTML=
+  '<section style="display:grid;gap:8px"><h1>Marketplace</h1><p class="muted" style="max-width:62ch">Buy, sell and trade with other members. Listing is free. Shelves earns a seller fee only when a book sells through its checkout, which launches in phase two.</p></section>'+
+  '<section style="display:grid;gap:18px"><div class="toolbar">'+
+   '<div class="seg" role="group" aria-label="View">'+[["browse","Browse"],["mine","My listings"]].map(function(t){return '<button type="button" data-act="m-tab" data-t="'+t[0]+'" aria-pressed="'+(ui.market.tab===t[0])+'">'+t[1]+'</button>';}).join("")+'</div>'+
+   '<div class="grow"><input type="search" id="m-q" placeholder="Search listings" aria-label="Search listings" value="'+esc(ui.market.q)+'"></div>'+
+   '<div class="seg" role="group" aria-label="Filter">'+[["all","All"],["sale","For sale"],["trade","Open to trade"]].map(function(f){return '<button type="button" data-act="m-filter" data-f="'+f[0]+'" aria-pressed="'+(ui.market.filter===f[0])+'">'+f[1]+'</button>';}).join("")+'</div>'+
+  '</div><div class="grid" id="m-grid"></div></section>';
+  paintMarket();
+}
+function paintMarket(){
+  var q=ui.market.q.trim().toLowerCase(),f=ui.market.filter,mine=ui.market.tab==="mine";
+  var src=mine?state.books.filter(function(b){return b.sale||b.trade;}).map(function(b){return {id:b.id,own:true,title:b.title,issue:b.issue,publisher:b.publisher,year:b.year,grade:b.grade,src:b.src,price:b.sale?b.ask:null,trade:b.trade,ebay:b.ebay,photo:b.photo,seller:"you"};}):MARKET;
+  var list=src.filter(function(l){if(f==="sale"&&!l.price)return false;if(f==="trade"&&!l.trade)return false;return !q||(l.title+" "+l.issue+" "+l.publisher+" "+l.seller).toLowerCase().indexOf(q)>-1;});
+  $("#m-grid").innerHTML=list.length?list.map(function(l){
+    return '<button type="button" class="book" data-act="'+(l.own?"open-book":"open-listing")+'" data-id="'+esc(l.id)+'">'+stamp(l.grade)+cover(l)+
+     '<span class="t">'+esc(name(l))+'</span><span class="m"><span class="num">'+(l.price?money(l.price):"Trade only")+'</span><span class="muted" style="font-size:12px">'+SRC[l.src]+'</span></span>'+
+     '<span class="chips">'+(l.price?'<span class="chip sale">For sale</span>':"")+(l.trade?'<span class="chip trade">Trade</span>':"")+(l.ebay?'<span class="chip quiet">eBay</span>':"")+'</span>'+
+     '<span class="muted" style="font-size:12px">'+(l.own?"Your listing":esc(l.seller)+" · "+(SELLERS[l.seller]||{}).r+" rating")+'</span></button>';}).join("")
+   :'<p class="empty" style="grid-column:1/-1">'+(mine?"You have no listings yet. Open a book on your shelf and choose For sale or Open to trades.":"No listings match.")+'</p>';
+}
+function openListing(id){
+  var l=MARKET.find(function(m){return m.id===id;});if(!l)return;
+  var mineBooks=state.books.slice().sort(function(a,b){return b.value-a.value;});
+  $("#dlg").innerHTML='<div class="dl"><div class="dl-side">'+cover(l)+'<div>'+stamp(l.grade,true)+'</div><p class="muted" style="font-size:13px">'+SRC[l.src]+(l.src==="ai"?". Not a certified grade.":".")+'</p></div>'+
+  '<div class="dl-main"><div class="dl-head"><div><h2>'+esc(name(l))+'</h2><p class="muted">'+esc(l.publisher)+", "+esc(l.year)+(l.note?" · "+esc(l.note):"")+'</p></div><button class="x" type="button" data-act="close" aria-label="Close">&times;</button></div>'+
+   '<div class="kv"><div><span class="lbl">Asking</span><b>'+(l.price?money(l.price):"Trade only")+'</b></div><div style="grid-column:span 2"><span class="lbl">Seller</span><b style="font-size:14px">'+sellerLine(l.seller)+'</b></div></div>'+
+   (l.price?'<form class="box" id="offerForm" data-id="'+l.id+'"><h3>Make an offer</h3><div class="row2"><div class="field"><label for="o-amt">Your offer ($)</label><input type="number" id="o-amt" min="1" step="1" value="'+l.price+'"></div><div class="field"><label for="o-msg">Message</label><input type="text" id="o-msg" maxlength="140" placeholder="Optional"></div></div><p class="muted" style="font-size:13px">If the seller accepts, you arrange payment and shipping in messages. Checkout on Shelves comes in phase two.</p><div><button class="btn key" type="submit">Send offer</button></div></form>':"")+
+   (l.trade?'<form class="box" id="tradeForm" data-id="'+l.id+'"><h3>Propose a trade</h3><p class="muted" style="font-size:13px">Pick books from your shelf to offer.</p><div class="pick">'+
+     (mineBooks.length?mineBooks.map(function(b){return '<label><span><input type="checkbox" name="give" value="'+b.id+'" data-v="'+(b.value||0)+'"> '+esc(name(b))+' <span class="muted num">'+gf(b.grade)+'</span></span><span class="num">'+money(b.value)+'</span></label>';}).join(""):'<span class="muted">Your shelf is empty.</span>')+
+     '</div><p class="note" id="t-sum">Select at least one book.</p><div><button class="btn" type="submit">Send trade proposal</button></div></form>':"")+
+  '</div></div>';
+  showDlg();
+}
+
+/* ---------- deals ---------- */
+function dealText(d){
+  if(d.dir==="in"){var b=byId(d.bookId),n=b?name(b):"a book you removed";
+    return d.kind==="offer"?"<b>"+esc(d.who)+"</b> offers <b>"+money(d.amount)+"</b> for your "+esc(n):"<b>"+esc(d.who)+"</b> offers <b>"+esc(d.offerText)+"</b> for your "+esc(n);}
+  return d.kind==="offer"?"You offered <b>"+money(d.amount)+"</b> to "+esc(d.who)+" for "+esc(d.target):"You offered <b>"+esc(d.offerText)+"</b> to "+esc(d.who)+" for "+esc(d.target);
+}
+function dealRow(d){
+  var st={open:d.dir==="in"?'<span class="chip trade">Needs your answer</span>':'<span class="chip quiet">Waiting on seller</span>',accepted:'<span class="chip ok">Accepted</span>',declined:'<span class="chip quiet">Declined</span>',withdrawn:'<span class="chip quiet">Withdrawn</span>'}[d.status]||"";
+  var extra="";
+  if(d.status==="accepted")extra='<p class="note" style="margin-top:6px">Message '+esc(d.who)+' to arrange payment and shipping.'+(d.kind==="offer"&&d.dir==="in"?" With phase-two checkout and an example "+Math.round(FEE*100)+"% seller fee, Shelves would earn "+money(d.amount*FEE)+" on this sale.":"")+'</p>';
+  var acts=d.status!=="open"?"":d.dir==="in"?'<button class="btn small" type="button" data-act="deal" data-s="accepted" data-id="'+d.id+'">Accept</button><button class="btn ghost small" type="button" data-act="deal" data-s="declined" data-id="'+d.id+'">Decline</button>':'<button class="btn ghost small" type="button" data-act="deal" data-s="withdrawn" data-id="'+d.id+'">Withdraw</button>';
+  return '<div class="deal"><div><p>'+dealText(d)+'</p>'+(d.msg?'<p class="muted" style="font-size:13px">"'+esc(d.msg)+'"</p>':"")+extra+'</div><div class="acts">'+st+acts+'</div></div>';
+}
+function renderDeals(){
+  var inc=state.deals.filter(function(d){return d.dir==="in";}),out=state.deals.filter(function(d){return d.dir==="out";});
+  $("#view").innerHTML='<section style="display:grid;gap:8px"><h1>Deals</h1><p class="muted" style="max-width:62ch">Offers and trade proposals in one place. In this prototype the other members are samples, so nobody replies to what you send.</p></section>'+
+  '<section class="two"><div class="panel"><h2>On your books</h2>'+(inc.length?inc.map(dealRow).join(""):'<p class="muted" style="margin-top:10px">No offers yet.</p>')+'</div>'+
+  '<div class="panel"><h2>Sent by you</h2>'+(out.length?out.map(dealRow).join(""):'<p class="muted" style="margin-top:10px">Nothing sent yet. Find a book in the marketplace and make an offer.</p>')+'</div></section>';
+}
+
+/* ---------- logged-out home ---------- */
+function renderWelcome(){
+  var s=seed(),total=0;s.books.forEach(function(b){total+=b.value;});
+  var fan=[s.books[3],s.books[0],s.books[8],s.books[11]],rot=[-7,-2,3,8],dy=[12,0,3,16],ex=s.books[0],picks=[MARKET[1],MARKET[5],MARKET[8]];
+  $("#view").innerHTML='<div class="lp">'+
+  '<section class="lp-hero"><div><p class="lbl">For comic collectors</p><h1>Know what your <em>long boxes</em> are worth</h1>'+
+   '<p class="lede">Photograph a comic once. Shelves identifies it, estimates its grade, tracks its value and lets you sell or trade it with other collectors.</p>'+
+   '<div class="cta"><button class="btn key" type="button" data-act="signin">Start your shelf free</button><button class="btn ghost" type="button" data-act="scroll" data-to="lp-how">See how it works</button></div>'+
+   '<p class="muted" style="font-size:13px;margin-top:14px">Free for every member. No subscription, no listing fees.</p></div>'+
+   '<div class="fan">'+fan.map(function(b,i){return '<div class="f" style="--r:'+rot[i]+'deg;--y:'+dy[i]+'px">'+stamp(b.grade)+cover(b)+'</div>';}).join("")+'</div>'+
+  '</section>'+
+  '<section class="lp-sec" id="lp-how"><h2>From photo to price in three steps</h2><div class="steps">'+
+   [["Snap the cover","Take a photo with your phone. Shelves reads the title and issue for you."],
+    ["Get a grade and a value","An AI estimate on the 0.5 to 10.0 scale with the defects it found, and a value range for that grade."],
+    ["Keep it, sell it or trade it","Your shelf totals itself. List any book in two taps and take offers or swaps from other members."]
+   ].map(function(x,i){return '<div class="panel step"><span class="n">'+(i+1)+'</span><h3>'+x[0]+'</h3><p class="muted">'+x[1]+'</p></div>';}).join("")+'</div></section>'+
+  '<section class="feat"><div><p class="lbl">Your shelf</p><h2>Every book you own, one number</h2><p class="big muted">See the value of the whole collection, what you paid, and which books carry it. Search and sort thousands of issues without opening a box.</p></div>'+
+   '<div class="panel"><p class="lbl">Collection value</p><p class="bignum"><span>'+money(total)+'</span></p>'+chart(total)+'</div></section>'+
+  '<section class="feat flip"><div><p class="lbl">AI grading</p><h2>A grade estimate from a photo</h2><p class="big muted">Shelves checks the spine, corners and cover, then shows its work: a grade, a likely range and each defect it found. You can always set your own grade instead.</p></div>'+
+   '<div class="panel result">'+stamp(ex.grade,true)+'<p class="range"><b>Likely range '+gf(ex.low)+' to '+gf(ex.high)+'.</b> '+esc(name(ex))+'</p><ul class="defects">'+ex.defects.map(defectLi).join("")+'</ul><p class="note">An AI estimate from photos. It is not a certified grade, and every listing says which kind of grade it shows.</p></div></section>'+
+  '<section class="feat"><div><p class="lbl">Marketplace</p><h2>Sell it or swap it</h2><p class="big muted">List a book straight from your shelf with its photos and grade attached. Take cash offers, or trade book for book with collectors who have what you want.</p></div>'+
+   '<div class="mini">'+picks.map(function(l){return '<div class="book">'+stamp(l.grade)+cover(l)+'<span class="t">'+esc(name(l))+'</span><span class="num">'+(l.price?money(l.price):"Trade only")+'</span></div>';}).join("")+'</div></section>'+
+  '<section class="band"><h2>Free to collect. Free to list.</h2><div class="cols">'+
+   '<div><b>No subscription</b><p>Catalog as many books as you own, with 25 free AI grades every month.</p></div>'+
+   '<div><b>No listing fees</b><p>Put any book up for sale or trade at no cost. Trades between members are free.</p></div>'+
+   '<div><b>A fee only when you sell</b><p>Shelves takes a seller fee when a book sells through its checkout. That is the only way it earns.</p></div>'+
+  '</div><p class="foot">Want more buyers? Push a listing to your own eBay account in one step. Coming soon.</p></section>'+
+  '<section class="closer"><h2>Start with one box</h2><p class="muted" style="max-width:46ch">Add your first ten books and see what the stack is worth.</p><button class="btn key" type="button" data-act="signin">Start your shelf free</button></section>'+
+  '<p class="lp-foot muted">Shelves is a working title. This page is a prototype with sample books and sample prices.</p>'+
+  '</div>';
+}
+
+/* ---------- routing ---------- */
+function route(){var h=(location.hash||"").replace("#","");return /^(shelf|add|market|deals)$/.test(h)?h:"shelf";}
+function render(){
+  var inApp=!!state.signedIn;
+  $("#appNav").hidden=!inApp;$("#pubNav").hidden=inApp;$("#outBtn").hidden=!inApp;
+  if(!inApp){renderWelcome();return;}
+  var r=route();
+  document.querySelectorAll("[data-nav]").forEach(function(a){if(a.dataset.nav===r)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  var n=state.deals.filter(function(d){return d.dir==="in"&&d.status==="open";}).length,bd=$("#dealBadge");bd.hidden=!n;bd.textContent=n;
+  ({shelf:renderShelf,add:renderAdd,market:renderMarket,deals:renderDeals})[r]();
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",function(e){
+  var d=$("#dlg");if(e.target===d){closeDlg();return;}
+  var t=e.target.closest("[data-act]");if(!t)return;var a=t.dataset.act;
+  if(a==="reset"){var was=state.signedIn;state=seed();state.signedIn=was;draft=null;save();closeDlg();render();toast("Demo reset");}
+  else if(a==="signin"){state.signedIn=true;save();if(location.hash!=="#shelf")location.hash="shelf";render();window.scrollTo(0,0);toast("You are in. This demo creates no account.");}
+  else if(a==="signout"){state.signedIn=false;save();closeDlg();render();window.scrollTo(0,0);}
+  else if(a==="scroll"){var tg=document.getElementById(t.dataset.to);if(tg)tg.scrollIntoView({behavior:"smooth",block:"start"});}
+  else if(a==="s-filter"){ui.shelf.filter=t.dataset.f;document.querySelectorAll('[data-act="s-filter"]').forEach(function(b){b.setAttribute("aria-pressed",b===t);});paintShelf();}
+  else if(a==="m-filter"){ui.market.filter=t.dataset.f;document.querySelectorAll('[data-act="m-filter"]').forEach(function(b){b.setAttribute("aria-pressed",b===t);});paintMarket();}
+  else if(a==="m-tab"){ui.market.tab=t.dataset.t;document.querySelectorAll('[data-act="m-tab"]').forEach(function(b){b.setAttribute("aria-pressed",b===t);});paintMarket();}
+  else if(a==="open-book")openBook(t.dataset.id);
+  else if(a==="open-listing")openListing(t.dataset.id);
+  else if(a==="close")closeDlg();
+  else if(a==="remove-book"){var b=byId(t.dataset.id);state.books=state.books.filter(function(x){return String(x.id)!==String(t.dataset.id);});save();closeDlg();render();if(b)toast(name(b)+" removed");}
+  else if(a==="run-grade")runGrade();
+  else if(a==="stop-grade"){if(ctl)ctl.abort();}
+  else if(a==="deal"){var dl=state.deals.find(function(x){return x.id===t.dataset.id;});if(dl){dl.status=t.dataset.s;save();render();toast(dl.status==="accepted"?"Offer accepted":dl.status==="declined"?"Offer declined":"Offer withdrawn");}}
+});
+document.addEventListener("input",function(e){
+  var t=e.target;
+  if(t.id==="s-q"){ui.shelf.q=t.value;paintShelf();}
+  else if(t.id==="m-q"){ui.market.q=t.value;paintMarket();}
+  else if(t.id==="l-ask"){var f=$("#l-fee");if(f)f.textContent=feeLine(t.value);}
+});
+document.addEventListener("change",function(e){
+  var t=e.target;
+  if(t.id==="s-sort"){ui.shelf.sort=t.value;paintShelf();}
+  else if(t.id==="b-grade"){var b=byId($("#listForm").dataset.id);if(b){b.grade=Number(t.value);b.src="owner";b.low=null;b.high=null;save();openBook(b.id);if(route()==="shelf")renderShelf();toast("Grade set to "+gf(b.grade));}}
+  else if(t.dataset&&t.dataset.slot){var k=t.dataset.slot,file=t.files&&t.files[0];if(!file)return;
+    prepPhoto(file).then(function(p){draft.photos[k]=p;draft.result=null;draft.err=null;var s=$("#slot-"+k);if(s){var titles={front:"Front cover",back:"Back cover",spine:"Spine"};s.innerHTML='<input type="file" accept="image/*" id="ph-'+k+'" data-slot="'+k+'" hidden>'+slotInner(k,titles[k],"");}paintResult();})
+    .catch(function(){toast("That photo could not be read. Try a JPEG or PNG.");});}
+  else if(t.name==="give"){var sum=0,c=0;document.querySelectorAll('#tradeForm input[name="give"]:checked').forEach(function(x){sum+=Number(x.dataset.v)||0;c++;});var l=MARKET.find(function(m){return m.id===$("#tradeForm").dataset.id;});
+    $("#t-sum").textContent=c?"Your side: "+c+" book"+(c>1?"s":"")+" worth "+money(sum)+(l&&l.price?". Their asking price is "+money(l.price)+".":"."):"Select at least one book.";}
+});
+document.addEventListener("submit",function(e){
+  e.preventDefault();var f=e.target;
+  if(f.id==="addForm")saveBook();
+  else if(f.id==="listForm"){var b=byId(f.dataset.id);if(!b)return;var sale=$("#l-sale").checked,ask=Math.round(parseFloat($("#l-ask").value)||0);
+    if(sale&&ask<1){toast("Set an asking price");$("#l-ask").focus();return;}
+    b.sale=sale;b.ask=sale?ask:null;b.trade=$("#l-trade").checked;b.ebay=$("#l-ebay").checked&&(b.sale||b.trade);save();closeDlg();render();
+    toast(b.sale||b.trade?name(b)+" is listed":name(b)+" is not listed");}
+  else if(f.id==="offerForm"){var l=MARKET.find(function(m){return m.id===f.dataset.id;}),amt=Math.round(parseFloat($("#o-amt").value)||0);if(!l)return;if(amt<1){toast("Enter an offer amount");return;}
+    state.deals.unshift({id:"d"+(state.nextId++),dir:"out",kind:"offer",who:l.seller,target:name(l),amount:amt,msg:$("#o-msg").value.trim().slice(0,140),status:"open"});save();closeDlg();render();toast("Offer saved under Deals");}
+  else if(f.id==="tradeForm"){var l2=MARKET.find(function(m){return m.id===f.dataset.id;});if(!l2)return;var names=[];f.querySelectorAll('input[name="give"]:checked').forEach(function(x){var bk=byId(x.value);if(bk)names.push(name(bk)+" ("+gf(bk.grade)+")");});
+    if(!names.length){toast("Pick at least one book to offer");return;}
+    state.deals.unshift({id:"d"+(state.nextId++),dir:"out",kind:"trade",who:l2.seller,target:name(l2),offerText:names.join(", "),msg:"",status:"open"});save();closeDlg();render();toast("Trade proposal saved under Deals");}
+});
+window.addEventListener("hashchange",render);
+
+/* ---------- boot ---------- */
+function start(snap){
+  state=(snap&&Array.isArray(snap.books)&&Array.isArray(snap.deals))?snap:(load()||seed());
+  render();
+}
+try{if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(function(){return state;});}catch(e){}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+(function(){
+  var done=function(s){sampler=s||null;aiState=sampler?"live":"none";var b=$("#aiBadge");if(b)b.innerHTML=aiBadge();var rb=$("#runBtn");if(rb)rb.textContent=runLabel();};
+  try{if(window.claude&&typeof window.claude.use==="function")window.claude.use("sample").then(done,function(){done(null);});else done(null);}catch(e){done(null);}
+})();
+})();
+</script>
+</body>
+</html>
