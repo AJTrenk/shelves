@@ -1,15 +1,44 @@
-# Shelves
+# Longbox
 
-Working title for a comic collector site: catalog a collection, get an AI grade estimate from photos, track value, and sell or trade with other members.
+*Your collection. Connected.*
 
-## What is here now
+A comic collector site (the repository and hosting project still carry the earlier working name, Shelves): catalog a collection, get an AI grade estimate from photos, track value, and sell or trade with other members.
 
-`index.html` is the clickable prototype. It is one self-contained page with sample books and sample prices. Nothing is saved to a server, no accounts are created, and nothing is sent to other people or to eBay.
+## What works now
 
-- The home page is what a visitor sees before logging in.
-- "Log in" and "Sign up free" open the demo app: shelf, add a book, marketplace, deals.
-- AI grading shows an example result on this site. Live grading from a photo arrives with the real build.
+- Home page for visitors, with sign-up and log-in (email and password).
+- **My shelf**: every book you own, total value, what you paid, average grade, value by publisher. Search, filter and sort.
+- **Add a book**: up to three photos, an AI grade estimate from Claude (25 free a month per member), or your own grade.
+- **Book page**: edit details, change the grade, list the book for sale or trade, remove it.
+- **Marketplace**: browse what other members have listed. Other members never see your value estimate or what you paid.
 
-## What comes next
+Not built yet: offers, trade proposals and messages between members; password reset; a market price feed; checkout and the seller fee; pushing a listing to eBay.
 
-The real site replaces this page: Next.js on Vercel, Supabase for the database, logins and photo storage, and Claude for grading.
+The earlier clickable prototype is kept at `/prototype.html`.
+
+## Turning it on
+
+The site builds and shows the home page without any setup. Accounts and everything behind them need these steps, once:
+
+1. **Supabase**: create a project. In the SQL editor, paste and run `supabase/migrations/0001_init.sql`.
+2. **Supabase > Authentication > URL Configuration**: set Site URL to the site's address (for example `https://shelves-tau-steel.vercel.app`) and add `https://<your-address>/auth/confirm` under Redirect URLs.
+3. **Anthropic Console**: create an API key for AI grading.
+4. **Vercel > Project Settings > Environment Variables**: add the four values named in `.env.example`, then redeploy.
+
+Until step 4 is done, the login page says accounts are not switched on. If only the Anthropic key is missing, everything works except AI grading, and members can still set their own grade.
+
+## How it is put together
+
+- Next.js (App Router) and TypeScript, hosted on Vercel.
+- Supabase for logins, the database and photo storage. `supabase/migrations/` holds the database setup, including the rules for who can read and change what.
+- Claude grades photos in `src/app/api/grade/route.ts`. The prompt and the checks on Claude's answer are in `src/lib/grading.ts`.
+- `src/proxy.ts` keeps login sessions fresh and keeps logged-out visitors off member pages.
+
+## Working on it locally
+
+```bash
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev                  # http://localhost:3000
+npm run check                # lint, type check and database rule tests
+```
