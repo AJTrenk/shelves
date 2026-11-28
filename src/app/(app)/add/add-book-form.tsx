@@ -1,0 +1,274 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useRef, useState } from 'react'
+import { DefectList, Stamp } from '@/components/book-bits'
+import { AI_MONTHLY_ALLOWANCE, formatGrade, gradeLabel, SCALE, type GradeResult } from '@/lib/books'
+import { PHOTO_BUCKET } from '@/lib/env'
+import { createClient } from '@/lib/supabase/client'
+import { addBook } from './actions'
+
+const SLOTS = [
+  { key: 'front', title: 'Front cover', hint: 'Needed for AI' },
+  { key: 'back', title: 'Back cover', hint: 'Optional' },
+  { key: 'spine', title: 'Spine', hint: 'Optional' },
+] as const
+type SlotKey = (typeof SLOTS)[number]['key']
+type Photo = { blob: Blob; preview: string }
+
+const BLANK = { title: '', issue: '', publisher: '', year: '', value: '', paid: '' }
+
+/** Shrinks a phone photo to a size that uploads fast and that Claude reads well. */
+async function shrink(file: File): Promise<Photo> {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 1568 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
+  if (!blob) throw new Error('encode')
+  return { blob, preview: URL.createObjectURL(blob) }
+}
+
+export function AddBookForm({ userId, aiLeft }: { userId: string; aiLeft: number }) {
+  const [photos, setPhotos] = useState<Partial<Record<SlotKey, Photo>>>({})
+  const [fields, setFields] = useState(BLANK)
+  const [ownGrade, setOwnGrade] = useState('')
+  const [certified, setCertified] = useState(false)
+  const [result, setResult] = useState<GradeResult | null>(null)
+  const [left, setLeft] = useState(aiLeft)
+  const [grading, setGrading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [gradeError, setGradeError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const request = useRef<AbortController | null>(null)
+  const router = useRouter()
+
+  const set = (key: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setFields((f) => ({ ...f, [key]: e.target.value }))
+
+  async function pick(key: SlotKey, file: File | undefined) {
+    if (!file) return
+    try {
+      const photo = await shrink(file)
+      setPhotos((p) => {
+        if (p[key]) URL.revokeObjectURL(p[key].preview)
+        return { ...p, [key]: photo }
+      })
+      // A new photo makes the old estimate stale.
+      setResult(null)
+      setGradeError(null)
+    } catch {
+      setGradeError('That photo could not be read. Try a JPEG or PNG.')
+    }
+  }
+
+  async function grade() {
+    if (!photos.front) return setGradeError('Add a front cover photo first.')
+    setGrading(true)
+    setGradeError(null)
+    setResult(null)
+    const body = new FormData()
+    for (const { key } of SLOTS) if (photos[key]) body.set(key, photos[key].blob, `${key}.jpg`)
+    for (const key of ['title', 'issue', 'publisher', 'year'] as const) body.set(key, fields[key])
+    request.current = new AbortController()
+    try {
+      const response = await fetch('/api/grade', { method: 'POST', body, signal: request.current.signal })
+      const data = await response.json()
+      if (typeof data.left === 'number') setLeft(data.left)
+      if (!response.ok) return setGradeError(data.message ?? 'The estimate did not finish. Try again.')
+      const estimate = data as GradeResult
+      setResult(estimate)
+      // Fill in what Claude read from the cover, without overwriting what the member typed.
+      const { title, issue, publisher, year } = estimate.identified
+      setFields((f) => ({
+        ...f,
+        title: f.title || title || '',
+        issue: f.issue || issue || '',
+        publisher: f.publisher || publisher || '',
+        year: f.year || (year ? String(year) : ''),
+      }))
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') setGradeError('The estimate did not finish. Check your connection and try again.')
+    } finally {
+      setGrading(false)
+    }
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    if (!fields.title.trim()) return setSaveError('Add a title first.')
+    if (!ownGrade && !result) return setSaveError('Grade it with AI or set your own grade.')
+    setSaving(true)
+    setSaveError(null)
+
+    const supabase = createClient()
+    const batch = crypto.randomUUID()
+    const paths: Record<SlotKey, string | null> = { front: null, back: null, spine: null }
+    const uploaded: string[] = []
+    let message = 'The book could not be saved. Try again.'
+    try {
+      for (const { key } of SLOTS) {
+        const photo = photos[key]
+        if (!photo) continue
+        const path = `${userId}/${batch}-${key}.jpg`
+        const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, photo.blob, { contentType: 'image/jpeg' })
+        if (error) throw error
+        uploaded.push(path)
+        paths[key] = path
+      }
+      const outcome = await addBook({
+        ...fields,
+        ownGrade: ownGrade ? Number(ownGrade) : null,
+        certified,
+        aiGradeId: result?.id ?? null,
+        photos: paths,
+      })
+      if (!outcome.error) {
+        // Next.js keeps this page alive in the background, so clear it for the next book.
+        Object.values(photos).forEach((p) => URL.revokeObjectURL(p.preview))
+        setPhotos({})
+        setFields(BLANK)
+        setOwnGrade('')
+        setCertified(false)
+        setResult(null)
+        setGradeError(null)
+        setSaving(false)
+        return router.push('/shelf')
+      }
+      message = outcome.error
+    } catch (error) {
+      console.error(error) // an upload or the connection failed; the general message covers it
+    }
+    // Nothing was saved, so do not leave orphaned photos behind.
+    if (uploaded.length) await supabase.storage.from(PHOTO_BUCKET).remove(uploaded)
+    setSaveError(message)
+    setSaving(false)
+  }
+
+  return (
+    <section className="two">
+      <form className="panel form" onSubmit={save} noValidate>
+        <div>
+          <p className="lbl" style={{ marginBottom: 6 }}>Photos</p>
+          <div className="slots">
+            {SLOTS.map(({ key, title, hint }) => (
+              <label className="slot" key={key}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    pick(key, e.target.files?.[0])
+                    e.target.value = '' // so the same file can be picked again
+                  }}
+                  aria-label={`${title} photo`}
+                />
+                {photos[key] ? (
+                  <>
+                    <img src={photos[key].preview} alt={`${title} photo`} />
+                    <span className="tag">{title}</span>
+                  </>
+                ) : (
+                  <span>
+                    <b>{title}</b>
+                    <span className="muted">{hint}<br />Tap to add</span>
+                  </span>
+                )}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="acts">
+          <button className="btn key" type="button" onClick={grade} disabled={grading || left <= 0}>Identify and grade</button>
+          <span className="muted small">{left} of {AI_MONTHLY_ALLOWANCE} free AI grades left this month</span>
+        </div>
+        <div className="row2">
+          <div className="field">
+            <label htmlFor="a-title">Title</label>
+            <input id="a-title" type="text" autoComplete="off" maxLength={120} placeholder="The Amazing Spider-Man" value={fields.title} onChange={set('title')} />
+          </div>
+          <div className="field">
+            <label htmlFor="a-issue">Issue</label>
+            <input id="a-issue" type="text" autoComplete="off" maxLength={12} placeholder="300" value={fields.issue} onChange={set('issue')} />
+          </div>
+        </div>
+        <div className="row2">
+          <div className="field">
+            <label htmlFor="a-pub">Publisher</label>
+            <input id="a-pub" type="text" autoComplete="off" maxLength={60} placeholder="Marvel" value={fields.publisher} onChange={set('publisher')} />
+          </div>
+          <div className="field">
+            <label htmlFor="a-year">Year</label>
+            <input id="a-year" type="number" min={1900} max={2100} placeholder="1988" value={fields.year} onChange={set('year')} />
+          </div>
+        </div>
+        <div className="row2">
+          <div className="field">
+            <label htmlFor="a-value">Your value estimate ($)</label>
+            <input id="a-value" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={fields.value} onChange={set('value')} />
+          </div>
+          <div className="field">
+            <label htmlFor="a-paid">What you paid ($)</label>
+            <input id="a-paid" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={fields.paid} onChange={set('paid')} />
+          </div>
+        </div>
+        <p className="muted small">There is no price feed yet, so you enter the value yourself. Only you see the value and what you paid.</p>
+        <div className="field">
+          <label htmlFor="a-own">Grade</label>
+          <select id="a-own" value={ownGrade} onChange={(e) => setOwnGrade(e.target.value)}>
+            <option value="">Use the AI estimate</option>
+            {SCALE.map((g) => (
+              <option key={g} value={g}>{formatGrade(g)} {gradeLabel(g)} (my own grade)</option>
+            ))}
+          </select>
+        </div>
+        {ownGrade ? (
+          <label className="check">
+            <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} />
+            <span>This grade is printed on a third-party grading case, such as CGC or CBCS.</span>
+          </label>
+        ) : null}
+        {saveError ? <p className="note bad" role="alert">{saveError}</p> : null}
+        <div>
+          <button className="btn" type="submit" disabled={saving || grading}>{saving ? 'Saving' : 'Save to my shelf'}</button>
+        </div>
+      </form>
+
+      <div className="panel" aria-live="polite">
+        <h2 style={{ marginBottom: 12 }}>Estimated grade</h2>
+        {grading ? (
+          <div className="result">
+            <div className="busy"><span className="spin" aria-hidden="true" /><b>Looking at your photos</b></div>
+            <p className="muted">This can take up to a minute. Claude is checking the spine, corners and cover surface.</p>
+            <button className="btn ghost small" type="button" onClick={() => request.current?.abort()}>Stop</button>
+          </div>
+        ) : result ? (
+          <div className="result">
+            <Stamp grade={result.grade} big />
+            <p><b>Likely range {formatGrade(result.low)} to {formatGrade(result.high)}.</b> {result.summary}</p>
+            {result.defects.length ? <DefectList defects={result.defects} /> : <p className="muted">No visible defects found in these photos.</p>}
+            {result.photoNotes ? <p className="note">{result.photoNotes}</p> : null}
+            <p className="note">
+              This is an AI estimate from photos, not a certified grade. Photos can hide restoration, pressing and
+              interior page problems.
+            </p>
+          </div>
+        ) : (
+          <div className="result">
+            {gradeError ? <p className="note bad" role="alert">{gradeError}</p> : null}
+            <p className="muted">
+              Add a front cover photo and choose Identify and grade. You get a grade, a likely range and the defects
+              found, each tied to a part of the book.
+            </p>
+            <ul className="defects">
+              <li><span className="sev minor">1</span><span>Shoot in even light with no glare.</span></li>
+              <li><span className="sev minor">2</span><span>Take the book out of its bag.</span></li>
+              <li><span className="sev minor">3</span><span>Fill the frame and keep the edges visible.</span></li>
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

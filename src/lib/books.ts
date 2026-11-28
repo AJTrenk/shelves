@@ -1,0 +1,91 @@
+// Shared book vocabulary: the grade scale, labels, money helpers and row types.
+
+/** The standard 10-point comic scale, best first. */
+export const SCALE = [
+  10, 9.9, 9.8, 9.6, 9.4, 9.2, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.8, 1.5, 1, 0.5,
+] as const
+
+const LABELS: Record<string, string> = {
+  '10': 'Gem Mint', '9.9': 'Mint', '9.8': 'NM/M', '9.6': 'NM+', '9.4': 'NM', '9.2': 'NM-', '9': 'VF/NM',
+  '8.5': 'VF+', '8': 'VF', '7.5': 'VF-', '7': 'FN/VF', '6.5': 'FN+', '6': 'FN', '5.5': 'FN-', '5': 'VG/FN',
+  '4.5': 'VG+', '4': 'VG', '3.5': 'VG-', '3': 'GD/VG', '2.5': 'GD+', '2': 'GD', '1.8': 'GD-', '1.5': 'FR/GD',
+  '1': 'FR', '0.5': 'PR',
+}
+
+export type GradeSource = 'ai' | 'owner' | 'certified'
+
+export const SOURCE_LABEL: Record<GradeSource, string> = {
+  ai: 'AI estimate',
+  owner: 'Owner grade',
+  certified: 'Certified',
+}
+
+/** Free AI grades each member gets per calendar month. */
+export const AI_MONTHLY_ALLOWANCE = 25
+
+export const gradeLabel = (grade: number) => LABELS[String(Number(grade))] ?? ''
+export const formatGrade = (grade: number) => Number(grade).toFixed(1)
+export const isOnScale = (grade: number) => (SCALE as readonly number[]).includes(grade)
+
+/** Nearest step on the scale, or null if the input is not a number from 0.5 to 10. */
+export function snapToScale(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN
+  if (!(n >= 0.5 && n <= 10)) return null
+  return SCALE.reduce((best, step) => (Math.abs(step - n) < Math.abs(best - n) ? step : best), SCALE[0] as number)
+}
+
+export const money = (cents: number) => '$' + Math.round((cents || 0) / 100).toLocaleString('en-US')
+
+/** "$1,250" or "1250.50" typed by a member, as whole cents. Blank or invalid is 0. */
+export function toCents(input: unknown): number {
+  const n = Number(String(input ?? '').replace(/[$,\s]/g, ''))
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100), 2_000_000_000) : 0
+}
+
+export const bookName = (b: { title: string; issue: string }) => `${b.title} #${b.issue}`
+
+export type Defect = { area: string; note: string; severity: 'minor' | 'moderate' | 'major' }
+
+export type Book = {
+  id: string
+  owner_id: string
+  title: string
+  issue: string
+  publisher: string | null
+  year: number | null
+  note: string | null
+  grade: number
+  grade_source: GradeSource
+  grade_low: number | null
+  grade_high: number | null
+  defects: Defect[]
+  ai_grade_id: string | null
+  value_cents: number
+  paid_cents: number
+  for_sale: boolean
+  ask_cents: number | null
+  for_trade: boolean
+  photo_front: string | null
+  photo_back: string | null
+  photo_spine: string | null
+  created_at: string
+}
+
+/** A listed book as other members see it. */
+export type Listing = Pick<
+  Book,
+  'id' | 'owner_id' | 'title' | 'issue' | 'publisher' | 'year' | 'note' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front'
+> & { seller: string }
+
+/** The result of one AI estimate, as the browser receives it. */
+export type GradeResult = {
+  id: string
+  grade: number
+  low: number
+  high: number
+  defects: Defect[]
+  summary: string
+  photoNotes: string
+  identified: { title: string | null; issue: string | null; publisher: string | null; year: number | null }
+  left: number
+}
