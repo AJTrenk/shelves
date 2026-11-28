@@ -1,17 +1,16 @@
 :root {
-  /* Layout idea: a long box seen from the front. Bagged books in a tight grid, cool board-grey
-     paper, and one loud element: the yellow grade stamp. */
-  --paper: #e9ecf0; --card: #ffffff; --ink: #12141a; --muted: #566070; --line: #cdd2da;
-  --key: #ffd60a; --key-ink: #12141a; --sale: #c2183a; --trade: #0a69a8; --good: #17734a;
-  --stamp-shadow: #12141a;
-  --shadow: 0 1px 0 rgba(18, 20, 26, .06), 0 8px 20px rgba(18, 20, 26, .08);
+  /* Longbox brand: navy ink, gold accent, cream paper. The one loud element is the gold grade stamp. */
+  --paper: #f4f0e8; --card: #ffffff; --ink: #17243a; --muted: #5b6474; --line: #dcd5c7;
+  --key: #f5b841; --key-ink: #17243a; --sale: #b8173a; --trade: #0a5f99; --good: #17734a;
+  --stamp-shadow: #17243a;
+  --shadow: 0 1px 0 rgba(23, 36, 58, .06), 0 8px 20px rgba(23, 36, 58, .08);
   --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
   --body: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --num: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0e1015; --card: #171a21; --ink: #f0f1f4; --muted: #9ba2b1; --line: #2c313c;
+    --paper: #0e1626; --card: #17243a; --ink: #f4f0e8; --muted: #a2abbd; --line: #2b3b57;
     --sale: #ff7285; --trade: #62bcf2; --good: #58cb8d;
     --stamp-shadow: #000; --shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 8px 20px rgba(0, 0, 0, .35);
     color-scheme: dark;
@@ -40,11 +39,7 @@ a { color: inherit }
 .top { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5 }
 .top .wrap { display: flex; align-items: center; gap: 20px; min-height: 58px; flex-wrap: wrap }
 .mark { display: flex; align-items: center; gap: 10px; font: 400 26px/1 var(--display); letter-spacing: .03em; color: var(--ink); text-decoration: none }
-.mark i { display: flex; gap: 2px; align-items: flex-end; height: 24px }
-.mark i span { width: 6px; background: var(--ink); border-radius: 1px }
-.mark i span:nth-child(1) { height: 20px }
-.mark i span:nth-child(2) { height: 24px; background: var(--key); box-shadow: inset 0 0 0 1.5px var(--ink) }
-.mark i span:nth-child(3) { height: 17px }
+.mark svg { flex: none }
 .nav { display: flex; gap: 4px; margin-left: auto; align-items: center }
 .nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 600 }
 .nav a:hover { color: var(--ink) }
@@ -85,7 +80,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .stamp.big { padding: 12px 20px 9px; box-shadow: 4px 4px 0 var(--stamp-shadow) }
 
 /* covers */
-.cover { aspect-ratio: 2/3; position: relative; border-radius: 3px; overflow: hidden; background: var(--cb, #12141a); color: var(--cf, #ffd60a); display: flex; flex-direction: column; justify-content: space-between; padding: 8%; container-type: inline-size; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .28); transition: transform .15s ease, box-shadow .15s ease }
+.cover { aspect-ratio: 2/3; position: relative; border-radius: 3px; overflow: hidden; background: var(--cb, #17243a); color: var(--cf, #f5b841); display: flex; flex-direction: column; justify-content: space-between; padding: 8%; container-type: inline-size; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .28); transition: transform .15s ease, box-shadow .15s ease }
 .cover::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle, currentColor 1px, transparent 1.4px); background-size: 6px 6px; opacity: .2; -webkit-mask-image: linear-gradient(155deg, transparent 30%, #000 100%); mask-image: linear-gradient(155deg, transparent 30%, #000 100%) }
 .cover > * { position: relative }
 .cover .c-pub { font: 500 10px/1.2 var(--num); font-size: max(8px, 6cqw); letter-spacing: .08em; text-transform: uppercase }

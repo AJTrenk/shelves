@@ -31,7 +31,7 @@ const market = [
 ]
 
 const steps = [
-  ['Snap the cover', 'Take a photo with your phone. Shelves reads the title and issue for you.'],
+  ['Snap the cover', 'Take a photo with your phone. Longbox reads the title and issue for you.'],
   ['Get a grade estimate', 'An AI estimate on the 0.5 to 10.0 scale, with a likely range and the defects it found.'],
   ['Keep it, sell it or trade it', 'Your shelf totals itself. List any book for sale or trade from its page.'],
 ]
@@ -52,10 +52,10 @@ export default function Home() {
         <div className="lp">
           <section className="lp-hero">
             <div>
-              <p className="lbl">For comic collectors</p>
+              <p className="lbl">Your collection. Connected.</p>
               <h1>Know what your <em>long boxes</em> are worth</h1>
               <p className="lede">
-                Photograph a comic once. Shelves identifies it, estimates its grade, keeps track of its value and lets
+                Photograph a comic once. Longbox identifies it, estimates its grade, keeps track of its value and lets
                 you offer it for sale or trade to other collectors.
               </p>
               <div className="cta">
@@ -112,7 +112,7 @@ export default function Home() {
               <p className="lbl">AI grading</p>
               <h2>A grade estimate from a photo</h2>
               <p className="big muted">
-                Shelves checks the spine, corners and cover, then shows its work: a grade, a likely range and each
+                Longbox checks the spine, corners and cover, then shows its work: a grade, a likely range and each
                 defect it found. You can always set your own grade instead.
               </p>
             </div>
@@ -163,7 +163,7 @@ export default function Home() {
               </div>
               <div>
                 <b>A fee only when you sell</b>
-                <p>When checkout on Shelves launches, it will take a seller fee on books sold through it. Nothing else.</p>
+                <p>When checkout on Longbox launches, it will take a seller fee on books sold through it. Nothing else.</p>
               </div>
             </div>
           </section>
@@ -175,7 +175,7 @@ export default function Home() {
           </section>
 
           <p className="lp-foot muted">
-            Shelves is a working title. The books and prices on this page are examples, not market prices.
+            Longbox. Your collection. Connected. The books and prices on this page are examples, not market prices.
           </p>
         </div>
       </main>

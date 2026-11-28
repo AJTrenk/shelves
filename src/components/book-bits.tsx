@@ -3,8 +3,8 @@ import type { CSSProperties } from 'react'
 import { bookName, formatGrade, gradeLabel, money, type Defect } from '@/lib/books'
 
 const PALETTE = [
-  ['#ffd60a', '#12141a'], ['#c2183a', '#ffffff'], ['#0a69a8', '#ffffff'],
-  ['#12141a', '#ffd60a'], ['#f1eee4', '#c2183a'], ['#17734a', '#ffffff'],
+  ['#f5b841', '#17243a'], ['#c2183a', '#ffffff'], ['#0a69a8', '#ffffff'],
+  ['#17243a', '#f5b841'], ['#f4f0e8', '#c2183a'], ['#17734a', '#ffffff'],
 ]
 
 function hash(s: string) {
@@ -72,15 +72,34 @@ export function DefectList({ defects }: { defects: Defect[] }) {
   )
 }
 
+/** The Longbox mark: a long box with three bagged books standing in it. */
+export function Mark({ size = 30 }: { size?: number }) {
+  const ink = 'var(--ink)'
+  const paper = 'var(--card)'
+  return (
+    <svg viewBox="-2 -4 68 68" width={size} height={size} fill="none" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 26 42 10 60 20 22 36Z" fill={ink} />
+      <g stroke={ink} strokeWidth="2.4">
+        <path d="M11 24.5 39 12.5V-1L11 11Z" fill={paper} />
+        <path d="M14.5 23 39 12.5V2L14.5 12.5Z" fill="var(--key)" stroke="none" />
+        <path d="M16 30 44 18V4.5L16 16.5Z" fill={paper} />
+        <path d="M19.5 28.5 44 18V7.5L19.5 18Z" fill="var(--key)" stroke="none" />
+        <path d="M21 35.5 49 23.5V10L21 22Z" fill={paper} />
+        <path d="M24.5 34 49 23.5V13L24.5 23.5Z" fill="var(--key)" stroke="none" />
+      </g>
+      <path d="M4 26 22 36V61L4 51Z" fill={ink} stroke={ink} strokeWidth="2.4" />
+      <path d="M22 36 60 20V45L22 61Z" fill={paper} stroke={ink} strokeWidth="2.4" />
+      <path d="M7.5 31.9 13 35V47L19 50.3V56.3L7.5 49.9Z" fill={paper} />
+      <path d="M36 42.5 47 37.9" stroke={ink} strokeWidth="4.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function Logo({ href }: { href: string }) {
   return (
-    <Link className="mark" href={href}>
-      <i aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </i>
-      SHELVES
+    <Link className="mark" href={href} aria-label="Longbox">
+      <Mark />
+      LONGBOX
     </Link>
   )
 }

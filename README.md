@@ -1,6 +1,8 @@
-# Shelves
+# Longbox
 
-Working title for a comic collector site: catalog a collection, get an AI grade estimate from photos, track value, and sell or trade with other members.
+*Your collection. Connected.*
+
+A comic collector site (the repository and hosting project still carry the earlier working name, Shelves): catalog a collection, get an AI grade estimate from photos, track value, and sell or trade with other members.
 
 ## What works now
 
@@ -19,7 +21,7 @@ The earlier clickable prototype is kept at `/prototype.html`.
 The site builds and shows the home page without any setup. Accounts and everything behind them need these steps, once:
 
 1. **Supabase**: create a project. In the SQL editor, paste and run `supabase/migrations/0001_init.sql`.
-2. **Supabase > Authentication > URL Configuration**: set Site URL to the site's address (for example `https://shelves.vercel.app`) and add `https://<your-address>/auth/confirm` under Redirect URLs.
+2. **Supabase > Authentication > URL Configuration**: set Site URL to the site's address (for example `https://shelves-tau-steel.vercel.app`) and add `https://<your-address>/auth/confirm` under Redirect URLs.
 3. **Anthropic Console**: create an API key for AI grading.
 4. **Vercel > Project Settings > Environment Variables**: add the four values named in `.env.example`, then redeploy.
 
