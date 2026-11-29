@@ -34,8 +34,9 @@ create policy "Members can see the Longbox price of their own books"
   on public.book_prices for select to authenticated
   using (exists (select 1 from public.books b where b.id = book_id and b.owner_id = (select auth.uid())));
 
-revoke all on public.book_prices from anon;
-revoke insert, update, delete, truncate on public.book_prices from authenticated;
+-- Read-only for members.
+revoke all on public.book_prices from anon, authenticated;
+grant select on public.book_prices to authenticated;
 
 -- Every member, newest first, as admin_members in 0010 plus the unlimited mark
 -- and what they paid for and value their collection at.
