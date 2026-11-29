@@ -12,6 +12,8 @@ export type GridBook = {
   publisher: string | null
   /** Which variant cover, if it is not the regular one. */
   variantNote?: string | null
+  /** Signed and remarked notes, such as "Signed by Jim Lee, certified". */
+  marks?: string[]
   /** How many copies of this issue the member owns, when more than one. */
   copies?: number
   year: number | null
@@ -55,7 +57,7 @@ export function BookGrid({
     if (filter === 'sale' && !b.askCents) return false
     if (filter === 'trade' && !b.forTrade) return false
     if (filter === 'unlisted' && (b.askCents || b.forTrade)) return false
-    return !needle || `${b.title} ${b.issue} ${b.publisher ?? ''} ${b.variantNote ?? ''} ${b.seller ?? ''}`.toLowerCase().includes(needle)
+    return !needle || `${b.title} ${b.issue} ${b.publisher ?? ''} ${b.variantNote ?? ''} ${(b.marks ?? []).join(' ')} ${b.seller ?? ''}`.toLowerCase().includes(needle)
   })
   // Books arrive newest first, so "new" keeps the order as it is.
   if (sort === 'value') shown.sort((a, b) => (b.valueCents ?? b.askCents ?? 0) - (a.valueCents ?? a.askCents ?? 0))
@@ -99,6 +101,7 @@ export function BookGrid({
                 <Cover book={b} src={b.photo} />
                 <span className="t">{bookName(b)}</span>
                 {b.variantNote ? <span className="muted small">{variantLabel(b.variantNote)}</span> : null}
+                {b.marks?.map((m) => <span key={m} className="muted small">{m}</span>)}
                 {shelf && (b.copies ?? 1) > 1 ? <span className="muted small">You own {b.copies} copies</span> : null}
                 <span className="m">
                   <span className="num">

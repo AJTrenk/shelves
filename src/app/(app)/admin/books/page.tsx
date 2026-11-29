@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { day, requireAdmin, type AdminBook } from '@/lib/admin'
-import { formatGrade, money, SOURCE_LABEL, variantLabel } from '@/lib/books'
+import { formatGrade, markLabels, money, SOURCE_LABEL, variantLabel } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
 
 export const metadata: Metadata = { title: 'Admin: all books' }
@@ -59,7 +59,7 @@ async function Books({ searchParams }: Props) {
       <form className="toolbar" action="/admin/books" role="search">
         {member ? <input type="hidden" name="member" value={member} /> : null}
         <div className="grow">
-          <input type="search" name="q" defaultValue={q} maxLength={80} placeholder="Title, issue, publisher or username" aria-label="Search books" />
+          <input type="search" name="q" defaultValue={q} maxLength={80} placeholder="Title, issue, publisher, signer or username" aria-label="Search books" />
         </div>
         <button className="btn small" type="submit">Search</button>
         {q || member ? <Link className="btn ghost small" href="/admin/books">Show all</Link> : null}
@@ -81,6 +81,7 @@ async function Books({ searchParams }: Props) {
                     <td>
                       <b>{b.title} #{b.issue}</b>
                       {b.variant ? <span className="muted small"> {variantLabel(b.variant)}</span> : null}
+                      {markLabels(b).map((m) => <span key={m} className="muted small"><br />{m}</span>)}
                     </td>
                     <td>{b.publisher ?? <span className="muted">None</span>}</td>
                     <td className="num">{b.year ?? ''}</td>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { PLAIN_VARIANT, PUBLISHERS } from '@/lib/books'
+import { PLAIN_VARIANT, PUBLISHERS, type SignatureKind } from '@/lib/books'
 
 const OTHER = '__other'
 
@@ -87,6 +87,71 @@ export function VariantField({ id, name, defaultValue }: { id: string; name: str
     <>
       <VariantPicker id={id} on={on} text={text} onToggle={setOn} onText={setText} />
       <input type="hidden" name={name} value={variantValue(on, text)} />
+    </>
+  )
+}
+
+/** What the signature and remark boxes hold while a form is open. */
+export type MarksValue = { signed: boolean; signedBy: string; kind: SignatureKind; remarked: boolean; remarkBy: string }
+export const NO_MARKS: MarksValue = { signed: false, signedBy: '', kind: 'uncertified', remarked: false, remarkBy: '' }
+
+/** Tick boxes for a signed book (who signed, certified or not) and for an artist's remark. */
+export function MarksPicker({ id, value, onChange }: { id: string; value: MarksValue; onChange: (value: MarksValue) => void }) {
+  const set = (patch: Partial<MarksValue>) => onChange({ ...value, ...patch })
+  return (
+    <>
+      <div className="stack">
+        <label className="check">
+          <input id={`${id}-signed`} type="checkbox" checked={value.signed} onChange={(e) => set({ signed: e.target.checked })} />
+          <span>
+            <b>Signed</b>
+            <br />
+            <span className="muted small">Tick this if someone signed your copy.</span>
+          </span>
+        </label>
+        {value.signed ? (
+          <>
+            <input
+              id={`${id}-signed-by`} type="text" autoComplete="off" maxLength={120} aria-label="Signed by"
+              placeholder="Signed by: Stan Lee, John Romita" value={value.signedBy} onChange={(e) => set({ signedBy: e.target.value })}
+            />
+            <select id={`${id}-kind`} aria-label="Is the signature certified?" value={value.kind} onChange={(e) => set({ kind: e.target.value as SignatureKind })}>
+              <option value="uncertified">Not certified (signed, with no certificate)</option>
+              <option value="certified">Certified (witnessed or verified by a grading company)</option>
+            </select>
+          </>
+        ) : null}
+      </div>
+      <div className="stack">
+        <label className="check">
+          <input id={`${id}-remarked`} type="checkbox" checked={value.remarked} onChange={(e) => set({ remarked: e.target.checked })} />
+          <span>
+            <b>Remark from an artist</b>
+            <br />
+            <span className="muted small">Tick this if an artist drew a sketch on your copy.</span>
+          </span>
+        </label>
+        {value.remarked ? (
+          <input
+            id={`${id}-remark-by`} type="text" autoComplete="off" maxLength={120} aria-label="Remark by"
+            placeholder="Which artist? Todd McFarlane" value={value.remarkBy} onChange={(e) => set({ remarkBy: e.target.value })}
+          />
+        ) : null}
+      </div>
+    </>
+  )
+}
+
+/** The signature and remark boxes inside a plain form: sends `signature`, `signed_by`, `remarked` and `remark_by`. */
+export function MarksField({ id, defaultValue }: { id: string; defaultValue: MarksValue }) {
+  const [value, setValue] = useState(defaultValue)
+  return (
+    <>
+      <MarksPicker id={id} value={value} onChange={setValue} />
+      <input type="hidden" name="signature" value={value.signed ? value.kind : ''} />
+      <input type="hidden" name="signed_by" value={value.signed ? value.signedBy : ''} />
+      <input type="hidden" name="remarked" value={value.remarked ? '1' : ''} />
+      <input type="hidden" name="remark_by" value={value.remarked ? value.remarkBy : ''} />
     </>
   )
 }

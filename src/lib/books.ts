@@ -55,6 +55,27 @@ export function snapToScale(value: unknown): number | null {
   return SCALE.reduce((best, step) => (Math.abs(step - n) < Math.abs(best - n) ? step : best), SCALE[0] as number)
 }
 
+export type SignatureKind = 'certified' | 'uncertified'
+
+/** What a book's signature and remark are, as the forms send them. */
+export type Marks = { signature: SignatureKind | null; signed_by: string | null; remarked: boolean; remark_by: string | null }
+
+/** Tidies what a form sent: a signer needs a signature, a remark artist needs a remark. */
+export function tidyMarks(input: { signature?: unknown; signedBy?: unknown; remarked?: unknown; remarkBy?: unknown }): Marks {
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, 120) : '') || null
+  const signature = input.signature === 'certified' || input.signature === 'uncertified' ? input.signature : null
+  const remarked = input.remarked === true || input.remarked === '1'
+  return { signature, signed_by: signature ? text(input.signedBy) : null, remarked, remark_by: remarked ? text(input.remarkBy) : null }
+}
+
+/** "Signed by Jim Lee, certified" and "Remark by Art Adams": one entry for each that applies. */
+export function markLabels(b: Partial<Marks>) {
+  const out: string[] = []
+  if (b.signature) out.push(`Signed${b.signed_by ? ` by ${b.signed_by}` : ''}, ${b.signature === 'certified' ? 'certified' : 'not certified'}`)
+  if (b.remarked) out.push(`Remark${b.remark_by ? ` by ${b.remark_by}` : ''}`)
+  return out
+}
+
 /** What is saved for a variant the member ticked but did not describe. */
 export const PLAIN_VARIANT = 'Variant cover'
 
@@ -106,6 +127,12 @@ export type Book = {
   publisher: string | null
   /** Which variant cover this copy is. Null for the regular cover. */
   variant: string | null
+  /** Null when the book is not signed. */
+  signature: SignatureKind | null
+  signed_by: string | null
+  /** An artist drew a sketch on this copy. */
+  remarked: boolean
+  remark_by: string | null
   year: number | null
   note: string | null
   /** Null until the member grades the book. */
@@ -152,7 +179,7 @@ export type PriceSummary = {
 /** A listed book as other members see it. */
 export type Listing = Pick<
   Book,
-  'id' | 'owner_id' | 'title' | 'issue' | 'publisher' | 'variant' | 'year' | 'note' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'owner_id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'note' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front'
 > & { seller: string }
 
 /** The result of one AI estimate, as the browser receives it. */

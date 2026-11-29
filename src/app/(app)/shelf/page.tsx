@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { bookValue, money, type Book } from '@/lib/books'
+import { bookValue, markLabels, money, type Book } from '@/lib/books'
 import { RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
@@ -21,7 +21,7 @@ export default function ShelfPage() {
 
 type Row = Pick<
   Book,
-  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front'
 >
 
 async function Shelf() {
@@ -29,7 +29,7 @@ async function Shelf() {
   const [booksQuery, grades, profileQuery, runsQuery, wishQuery] = await Promise.all([
     supabase
       .from('books')
-      .select('id, title, issue, publisher, variant, year, grade, grade_source, value_cents, paid_cents, for_sale, ask_cents, for_trade, photo_front')
+      .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, for_sale, ask_cents, for_trade, photo_front')
       .eq('owner_id', userId)
       .order('created_at', { ascending: false })
       .limit(5000),
@@ -71,6 +71,7 @@ async function Shelf() {
     issue: b.issue,
     publisher: b.publisher,
     variantNote: b.variant,
+    marks: markLabels(b),
     year: b.year,
     grade: b.grade === null ? null : Number(b.grade),
     source: b.grade_source,

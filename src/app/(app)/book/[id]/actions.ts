@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { PHOTO_TYPES, runAiGrade } from '@/lib/ai-grade'
 import { requireUser } from '@/lib/auth'
-import { isOnScale, toCents, toDate, tidyPublisher } from '@/lib/books'
+import { isOnScale, tidyMarks, toCents, toDate, tidyPublisher } from '@/lib/books'
 import { issueKey, titleKey } from '@/lib/series'
 import { PHOTO_BUCKET } from '@/lib/env'
 import type { Photo } from '@/lib/grading'
@@ -36,6 +36,7 @@ export async function saveDetails(id: string, form: FormData) {
       bought_on: toDate(form.get('bought')),
       publisher: tidyPublisher(str(form, 'publisher')) || null,
       variant: str(form, 'variant').slice(0, 60) || null,
+      ...tidyMarks({ signature: form.get('signature'), signedBy: form.get('signed_by'), remarked: form.get('remarked'), remarkBy: form.get('remark_by') }),
       year: year >= 1900 && year <= 2100 ? year : null,
       note: str(form, 'note').slice(0, 280) || null,
       value_cents: toCents(form.get('value')),
