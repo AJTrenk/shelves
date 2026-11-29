@@ -37,6 +37,7 @@ export function AddBookForm({
   aiLeft,
   aiLimit,
   readLimit,
+  unlimited,
   known,
 }: {
   userId: string
@@ -44,6 +45,8 @@ export function AddBookForm({
   /** AI grades and cover reads the member's plan gives them each month. */
   aiLimit: number
   readLimit: number
+  /** The account has no monthly AI limits. */
+  unlimited: boolean
   /** Details already known, for a book coming from the wishlist or another copy of one already owned. */
   known: { title: string; issue: string; publisher: string; year: string }
 }) {
@@ -243,11 +246,11 @@ export function AddBookForm({
             {reading ? 'Reading the cover' : 'Read the cover'}
           </button>
           <button className="btn key" type="button" onClick={grade} disabled={grading || reading || left <= 0}>Identify and grade</button>
-          <span className="muted small">{left} of {aiLimit} AI grades left this month</span>
+          <span className="muted small">{unlimited ? 'Unlimited AI grades' : `${left} of ${aiLimit} AI grades left this month`}</span>
         </div>
         <p className="muted small">
           Read the cover fills in the title, issue, publisher and year from your photo. It does not grade the book and
-          does not use an AI grade. Your plan reads {readLimit} covers a month.
+          does not use an AI grade. {unlimited ? 'Your account reads as many covers as you like.' : `Your plan reads ${readLimit} covers a month.`}
         </p>
         {readNote ? <p className={readNote.good ? 'note good' : 'note bad'} role={readNote.good ? 'status' : 'alert'}>{readNote.text}</p> : null}
         <div className="row2">
@@ -287,7 +290,7 @@ export function AddBookForm({
           <input id="a-bought" type="date" value={fields.boughtOn} onChange={set('boughtOn')} />
         </div>
         <p className="muted small">
-          Leave the value blank and Longbox counts what you paid. Nobody else ever sees your value or what you paid.
+          Leave the value blank and Longbox counts what you paid. No other member ever sees your value or what you paid.
           What you paid helps build Longbox price data, anonymously; you can switch that off under Account.
         </p>
         <div className="field">

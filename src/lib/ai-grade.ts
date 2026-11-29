@@ -1,8 +1,8 @@
 import 'server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { aiGrades, memberPlan } from '@/lib/allowance'
-import { PLANS, type GradeResult } from '@/lib/books'
+import { aiGrades, memberLimits } from '@/lib/allowance'
+import type { GradeResult } from '@/lib/books'
 import { gradeFromPhotos, type Known, type Photo } from '@/lib/grading'
 
 // One AI grade from start to finish: take it from the member's monthly
@@ -19,7 +19,7 @@ export type AiGradeAttempt =
 export async function runAiGrade(admin: SupabaseClient, userId: string, photos: Photo[], known: Known): Promise<AiGradeAttempt> {
   if (photos[0]?.label !== 'front') return { ok: false, status: 400, code: 'no_front', message: 'Add a front cover photo first.' }
 
-  const limit = PLANS[await memberPlan(admin, userId)].grades
+  const limit = (await memberLimits(admin, userId)).grades
   const { data: claimId, error: claimError } = await admin.rpc('claim_ai_grade', { p_user: userId, p_limit: limit })
   if (claimError) {
     console.error('claim_ai_grade failed', claimError)

@@ -58,6 +58,7 @@ export type AdminMember = {
   joined: string; confirmed: boolean; last_login: string | null
   plan: 'free' | 'pro' | 'business'; is_admin: boolean
   books: number; listed: number; grades_month: number; reads_month: number
+  unlimited_ai: boolean; paid_cents: number; value_cents: number
 }
 
 export type AdminBook = {
@@ -67,4 +68,7 @@ export type AdminBook = {
   for_sale: boolean; ask_cents: number | null; for_trade: boolean
   photo_front: string | null; created_at: string; total: number
   signature: 'certified' | 'uncertified' | null; signed_by: string | null; remarked: boolean; remark_by: string | null
+  paid_cents: number; value_cents: number; bought_on: string | null
+  /** The Longbox recommended price for this copy, when an admin has set one. */
+  longbox_cents: number | null
 }

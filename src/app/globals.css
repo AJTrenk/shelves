@@ -182,6 +182,8 @@ table.data th { text-align: left; font-size: 11px; font-weight: 700; letter-spac
 table.data td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top }
 table.data tr:last-child td { border-bottom: 0 }
 table.data td:first-child { min-width: 150px }
+.priceform { display: flex; gap: 6px; align-items: center }
+.priceform input { width: 104px; padding: 5px 8px }
 table.data .r { text-align: right }
 .nowrap { white-space: nowrap }
 .detail { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 28px; align-items: start }

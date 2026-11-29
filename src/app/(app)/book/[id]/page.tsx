@@ -76,6 +76,8 @@ async function BookDetail({ params, searchParams }: Props) {
   })
   if (priceError) console.error('price_summary failed', priceError)
   const prices = (priceRows ?? []) as PriceSummary[]
+  // The Longbox recommended price for this copy, when Longbox has set one.
+  const { data: longbox } = await supabase.from('book_prices').select('cents, set_at').eq('book_id', b.id).maybeSingle()
   // An AI estimate can be asked for here when the site has its Claude key.
   // Other copies of the same issue. Each copy is its own book, with its own photos, grade and price.
   const { data: copyRows } = await supabase
@@ -90,7 +92,7 @@ async function BookDetail({ params, searchParams }: Props) {
   const otherCopies = (copyRows ?? []) as Pick<Book, 'id' | 'grade' | 'grade_source' | 'variant'>[]
   const copyLink = `/add?${new URLSearchParams({ title: b.title, issue: b.issue, publisher: b.publisher ?? '', year: b.year ? String(b.year) : '', copy: '1' })}`
   const aiOn = Boolean(process.env.ANTHROPIC_API_KEY)
-  const ai = aiOn ? await aiGrades(supabase, userId) : { left: 0, limit: 0 }
+  const ai = aiOn ? await aiGrades(supabase, userId) : { left: 0, limit: 0, unlimited: false }
   const aiLeft = ai.left
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
@@ -155,7 +157,15 @@ async function BookDetail({ params, searchParams }: Props) {
             <div><span className="lbl">{value.fromPaid ? 'Value (what you paid)' : 'Value'}</span><b>{money(value.cents)}</b></div>
             <div><span className="lbl">Paid</span><b>{money(b.paid_cents)}</b></div>
             <div><span className="lbl">Gain</span><b>{money(value.cents - b.paid_cents)}</b></div>
+            {longbox ? (
+              <div id="longbox-price"><span className="lbl">Longbox recommended price</span><b>{money(longbox.cents)}</b></div>
+            ) : null}
           </div>
+          {longbox ? (
+            <p className="muted small">
+              The Longbox recommended price is set by Longbox for this copy. It does not change your own value.
+            </p>
+          ) : null}
 
           <div className="box" id="price-data">
             <h3>Longbox price data for this issue</h3>
@@ -227,7 +237,7 @@ async function BookDetail({ params, searchParams }: Props) {
                   </p>
                   <div className="acts">
                     <SubmitButton className="btn key" busy="Grading. This takes a few seconds">Get an AI estimate</SubmitButton>
-                    <span className="muted small">{aiLeft} of {ai.limit} AI grades left this month</span>
+                    <span className="muted small">{ai.unlimited ? 'Unlimited AI grades' : `${aiLeft} of ${ai.limit} AI grades left this month`}</span>
                   </div>
                 </>
               )}
