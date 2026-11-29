@@ -1,7 +1,9 @@
 'use server'
 
 import { refresh } from 'next/cache'
+import { after } from 'next/server'
 import { requireUser } from '@/lib/auth'
+import { autoMatch } from '@/lib/auto-match'
 import { isOnScale, toCents, toDate } from '@/lib/books'
 import { issueKey, titleKey } from '@/lib/series'
 
@@ -62,6 +64,15 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
   }
   // Now that the member owns it, it comes off their wishlist.
   await supabase.from('wishlist').delete().eq('owner_id', userId).eq('title_key', titleKey(title)).eq('issue', issue)
+  // Once the answer has gone back to the member, try to match the book's series to the
+  // catalog, so its missing issues are waiting on the Series page. Never holds up the save.
+  after(async () => {
+    try {
+      await autoMatch(supabase, userId, titleKey(title))
+    } catch (problem) {
+      console.error('Automatic catalog match failed', problem)
+    }
+  })
   refresh()
   return { error: null }
 }

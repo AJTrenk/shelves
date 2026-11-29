@@ -19,8 +19,11 @@ export async function trackSeries(catalogId: number, forKey: string, forTitle: s
     title_key: key,
     title: (forTitle || found.name).slice(0, 120),
     catalog_series_id: found.id,
+    auto_matched: false,
     updated_at: new Date().toISOString(),
   })
+  // The member has chosen for themselves, so Longbox may match this series again later if it is ever cleared.
+  if (!error) await supabase.from('series_match_declines').delete().eq('owner_id', userId).eq('title_key', key)
   if (error) {
     console.error('trackSeries failed', error)
     redirect('/catalog?error=save')

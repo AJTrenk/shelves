@@ -259,4 +259,18 @@ assert.ok((await points(`member_id = '${A}'`)).length > 0)
 await db.query(`delete from auth.users where id = $1`, [A])
 assert.equal((await points(`member_id = '${A}'`)).length, 0)
 
+// Automatic catalog matches are marked, and a member's removed matches are theirs alone.
+// (Member A's account was closed above, so B, C and D do the talking.)
+const runB = (await as('authenticated', B, `select auto_matched from public.series_runs where title_key = 'daredevil'`)).rows[0]
+assert.equal(runB.auto_matched, false)
+await as('authenticated', B, `update public.series_runs set auto_matched = true where title_key = 'daredevil'`)
+await as('authenticated', B, `insert into public.series_match_declines (title_key) values ('daredevil')`)
+await fails(as('authenticated', B, `insert into public.series_match_declines (title_key) values ('daredevil')`), /duplicate key/)
+await fails(as('authenticated', B, `insert into public.series_match_declines (owner_id, title_key) values ($1, 'x')`, [C]), /row-level security/)
+assert.equal((await as('authenticated', B, 'select count(*)::int n from public.series_match_declines')).rows[0].n, 1)
+assert.equal((await as('authenticated', C, 'select count(*)::int n from public.series_match_declines')).rows[0].n, 0)
+assert.equal((await as('authenticated', C, 'delete from public.series_match_declines returning 1')).rows.length, 0)
+await fails(as('anon', null, 'select * from public.series_match_declines'), /permission denied/)
+assert.equal((await as('authenticated', B, `delete from public.series_match_declines where title_key = 'daredevil' returning 1`)).rows.length, 1)
+
 console.log('Database rules: all checks passed')

@@ -1,0 +1,92 @@
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { namePublishers, searchCatalog } from '@/lib/catalog'
+import { compactKey, joinedTitle, ownedBySeries, pickSeries } from '@/lib/match'
+import { issueKey } from '@/lib/series'
+
+// Matches a member's series to the catalog without being asked, so missing
+// issues show up by themselves. Longbox only matches when exactly one catalog
+// series fits (see match.ts); anything less certain is left for the member.
+
+export type AutoMatchOutcome = {
+  matched: number
+  /** Series where none, or more than one, catalog series fits. */
+  unsure: number
+  /** Series not reached this time. */
+  left: number
+  /** Set when the catalog could not be asked. */
+  stopped: 'off' | 'busy' | 'down' | null
+}
+
+/** New catalog searches per run, to stay inside the Grand Comics Database's request limit. */
+const FRESH_PER_RUN = 6
+/** Series looked at per run, however many searches Longbox already holds. */
+const SERIES_PER_RUN = 300
+
+export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKey?: string): Promise<AutoMatchOutcome> {
+  const outcome: AutoMatchOutcome = { matched: 0, unsure: 0, left: 0, stopped: null }
+  const [books, runs, declines] = await Promise.all([
+    supabase.from('books').select('title, issue, publisher, year').eq('owner_id', userId).limit(5000),
+    supabase.from('series_runs').select('title_key, catalog_series_id').eq('owner_id', userId),
+    supabase.from('series_match_declines').select('title_key').eq('owner_id', userId),
+  ])
+  if (books.error || runs.error || declines.error) throw new Error((books.error ?? runs.error ?? declines.error)?.message)
+
+  const skip = new Set([
+    ...(runs.data ?? []).filter((r) => r.catalog_series_id !== null).map((r) => r.title_key as string),
+    ...(declines.data ?? []).map((d) => d.title_key as string),
+  ])
+  const owned = ownedBySeries(books.data ?? [], issueKey)
+  const todo = [...owned.keys()].filter((key) => !skip.has(key) && (!onlyKey || key === onlyKey)).slice(0, SERIES_PER_RUN)
+  let fresh = 0
+
+  for (const [index, key] of todo.entries()) {
+    outcome.left = todo.length - index
+    if (fresh >= FRESH_PER_RUN) break
+    const mine = owned.get(key)!
+    const found = await searchCatalog(mine.title, null, 0)
+    if (!found.ok && found.reason !== 'short') {
+      outcome.stopped = found.reason
+      break
+    }
+    outcome.left--
+    if (!found.ok) {
+      outcome.unsure++
+      continue
+    }
+    if (found.fresh) fresh++
+    let series = found.series
+    // Nothing by that name: the catalog may write it as one word ("Cyberforce" for "Cyber Force").
+    const joined = joinedTitle(mine.title)
+    if (joined && !series.some((s) => s.name_key.replace(/ /g, '') === compactKey(mine.title))) {
+      const again = await searchCatalog(joined, null, 0)
+      if (again.ok) {
+        if (again.fresh) fresh++
+        series = [...series, ...again.series.filter((s) => !series.some((x) => x.id === s.id))]
+      }
+    }
+    let pick = pickSeries(series, mine)
+    if (pick.needsPublishers) {
+      const named = new Map((await namePublishers(pick.finalists)).map((s) => [s.id, s]))
+      pick = pickSeries(series.map((s) => named.get(s.id) ?? s), mine)
+    }
+    if (!pick.match) {
+      outcome.unsure++
+      continue
+    }
+    // One more question to the catalog, so the member can see whose series it is.
+    if (!pick.match.publisher && pick.match.publisher_id !== null) await namePublishers([pick.match], 1)
+    // Only the match is written, so a first and last issue the member set stay as they are.
+    const { error } = await supabase.from('series_runs').upsert({
+      owner_id: userId,
+      title_key: key,
+      title: mine.title.slice(0, 120),
+      catalog_series_id: pick.match.id,
+      auto_matched: true,
+      updated_at: new Date().toISOString(),
+    })
+    if (error) throw new Error(error.message)
+    outcome.matched++
+  }
+  return outcome
+}

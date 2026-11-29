@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { SubmitButton } from '@/components/submit-button'
 import { requireUser } from '@/lib/auth'
+import { savedCandidates } from '@/lib/catalog'
 import { loadSeries, loadWishlist, wishKey } from '@/lib/collection'
-import { formatRanges, MAX_RUN, seriesAnchor, type Series } from '@/lib/series'
-import { checkForNewIssues, clearRun, saveRun, unmatchCatalog, wishMissing } from './actions'
+import type { CatalogSeries } from '@/lib/gcd-parse'
+import { ownedBySeries, pickSeries } from '@/lib/match'
+import { formatRanges, issueKey, MAX_RUN, seriesAnchor, type Series } from '@/lib/series'
+import { trackSeries } from '../catalog/actions'
+import { checkForNewIssues, clearRun, matchMySeries, saveRun, unmatchCatalog, wishMissing } from './actions'
 
 export const metadata: Metadata = { title: 'Series' }
 
@@ -19,9 +24,9 @@ export default function SeriesPage(props: Props) {
       <section className="stack">
         <h1>Series</h1>
         <p className="muted lede-sm">
-          Your books grouped by series, with the issues you are missing. Match a series to the catalog for an exact
-          list of every issue. Until you do, Longbox checks between the lowest and highest issue you own, or the first
-          and last issue you set.
+          Your books grouped by series, with the issues you are missing. Longbox matches each series to the catalog
+          when it can tell which one it is, for an exact list of every issue. Until a series is matched, Longbox checks
+          between the lowest and highest issue you own, or the first and last issue you set.
         </p>
         <div>
           <Link className="btn ghost small" href="/catalog">Find a series in the catalog</Link>
@@ -40,6 +45,24 @@ async function SeriesList({ searchParams }: Props) {
   const wanted = new Set(wishes.map((w) => wishKey(w.title_key, w.issue)))
   const open = typeof query.open === 'string' ? query.open : null
   const missing = series.reduce((sum, s) => sum + s.missing.length, 0)
+
+  // For series with no catalog match yet: the catalog series it could be, from searches Longbox already holds.
+  const unmatched = series.filter((s) => !s.catalog && s.books.length)
+  const [saved, declines] = await Promise.all([
+    savedCandidates(unmatched.map((s) => s.key)),
+    supabase.from('series_match_declines').select('title_key').eq('owner_id', userId),
+  ])
+  // Series Longbox has not yet tried to match: never searched, and not one whose match the member removed.
+  const declined = new Set((declines.data ?? []).map((d) => d.title_key as string))
+  const untried = unmatched.filter((s) => s.key.length >= 2 && !saved.has(s.key) && !declined.has(s.key))
+  const owned = ownedBySeries(unmatched.flatMap((s) => s.books.map((b) => ({ ...b, year: b.year ?? null }))), issueKey)
+  const suggestions = new Map<string, CatalogSeries[]>()
+  for (const s of unmatched) {
+    const mine = owned.get(s.key)
+    if (mine && saved.has(s.key)) suggestions.set(s.key, pickSeries(saved.get(s.key)!, mine).finalists)
+  }
+  const count = (value: string | string[] | undefined) => (typeof value === 'string' && /^\d{1,4}$/.test(value) ? Number(value) : 0)
+  const [matched, unsure, left] = [count(query.matched), count(query.unsure), count(query.left)]
 
   if (series.length === 0) {
     return (
@@ -72,16 +95,36 @@ async function SeriesList({ searchParams }: Props) {
           {query.checked === 'updated' ? 'Checked the catalog and updated the list of issues.' : 'This series was already checked today.'}
         </p>
       ) : null}
+      {typeof query.matched === 'string' ? (
+        <p className="note good" role="status">
+          {matched ? `Matched ${matched} series to the catalog.` : 'No new matches this time.'}
+          {unsure ? ` ${unsure} could be more than one series, or are not in the catalog. Open the ones marked Choose series to pick.` : ''}
+          {left ? ` ${left} still to check: press the button again.` : ''}
+        </p>
+      ) : null}
+      {untried.length ? (
+        <form className="acts" action={matchMySeries}>
+          <SubmitButton className="btn small" busy="Checking the catalog. This can take a minute">
+            Match my series to the catalog
+          </SubmitButton>
+          <span className="muted small">
+            {untried.length} of your series {untried.length === 1 ? 'has' : 'have'} not been checked against the catalog yet.
+            Longbox checks up to six at a time.
+          </span>
+        </form>
+      ) : null}
       <section className="series-list">
         {series.map((s) => (
-          <SeriesBlock key={s.key} s={s} wanted={wanted} open={s.key === open} />
+          <SeriesBlock key={s.key} s={s} wanted={wanted} open={s.key === open} suggestions={suggestions.get(s.key) ?? []} />
         ))}
       </section>
     </>
   )
 }
 
-function SeriesBlock({ s, wanted, open }: { s: Series; wanted: Set<string>; open: boolean }) {
+const years = (c: { year_began: number | null; year_ended: number | null }) => (c.year_began ? `${c.year_began} to ${c.year_ended ?? 'now'}` : null)
+
+function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<string>; open: boolean; suggestions: CatalogSeries[] }) {
   const percent = s.total ? Math.round((s.have / s.total) * 100) : 0
   const toWish = s.missing.filter((issue) => !wanted.has(wishKey(s.key, issue)))
   const ranged = s.hasGoal && s.first !== null
@@ -102,6 +145,7 @@ function SeriesBlock({ s, wanted, open }: { s: Series; wanted: Set<string>; open
             <span className="meter" role="img" aria-label={`${percent}% of the run`}><i style={{ width: `${percent}%` }} /></span>
           </span>
         ) : null}
+        {!s.catalog && suggestions.length ? <span className="chip sale">Choose series</span> : null}
         {s.total === 0 ? (
           <span className="chip quiet">No numbered issues</span>
         ) : s.missing.length ? (
@@ -118,12 +162,17 @@ function SeriesBlock({ s, wanted, open }: { s: Series; wanted: Set<string>; open
           <div className="stack">
             <p className="small">
               <span className="chip ok">Catalog</span>{' '}
-              Matched to <b>{c.name}</b>
+              {s.auto ? 'Matched automatically to' : 'Matched to'} <b>{c.name}</b>
               {[c.publisher, c.year_began ? `${c.year_began} to ${c.year_ended ?? 'now'}` : null].filter(Boolean).length
                 ? ` (${[c.publisher, c.year_began ? `${c.year_began} to ${c.year_ended ?? 'now'}` : null].filter(Boolean).join(', ')})`
                 : ''}
               , {c.issues.length} {c.issues.length === 1 ? 'issue' : 'issues'}.
               {ranged ? ` You are collecting #${s.first} to #${s.last}.` : ''}
+              {s.auto ? (
+                <>
+                  {' '}Wrong series? <Link href={matchLink}>Pick another</Link>.
+                </>
+              ) : null}
             </p>
             <form className="acts">
               <button className="btn ghost small" type="submit" formAction={checkForNewIssues.bind(null, s.key, c.id)}>Check for new issues</button>
@@ -131,13 +180,33 @@ function SeriesBlock({ s, wanted, open }: { s: Series; wanted: Set<string>; open
             </form>
           </div>
         ) : (
-          <p className="small">
-            {s.total ? (
-              <span className="muted">{s.hasGoal ? 'The run you set' : 'Run worked out from what you own'}: #{s.first} to #{s.last}. </span>
+          <div className="stack">
+            <p className="small">
+              {s.total ? (
+                <span className="muted">{s.hasGoal ? 'The run you set' : 'Run worked out from what you own'}: #{s.first} to #{s.last}. </span>
+              ) : null}
+              {suggestions.length ? (
+                <b>{suggestions.length === 1 ? 'Is this the series?' : 'Which series is this?'} Choose it for the exact list of issues.</b>
+              ) : (
+                <>
+                  <Link href={matchLink}>Match this series to the catalog</Link>
+                  <span className="muted"> for the exact list of issues.</span>
+                </>
+              )}
+            </p>
+            {suggestions.length ? (
+              <form className="acts">
+                {suggestions.map((option) => (
+                  <button className="btn ghost small" type="submit" key={option.id} formAction={trackSeries.bind(null, option.id, s.key, s.title)}>
+                    {option.name}
+                    {[option.publisher, years(option)].filter(Boolean).length ? ` (${[option.publisher, years(option)].filter(Boolean).join(', ')})` : ''}
+                    , {option.issue_count} {option.issue_count === 1 ? 'issue' : 'issues'}
+                  </button>
+                ))}
+                <Link className="small" href={matchLink}>None of these: search the catalog</Link>
+              </form>
             ) : null}
-            <Link href={matchLink}>Match this series to the catalog</Link>
-            <span className="muted"> for the exact list of issues.</span>
-          </p>
+          </div>
         )}
 
         {s.missing.length ? (

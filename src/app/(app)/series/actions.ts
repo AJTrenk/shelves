@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
+import { autoMatch } from '@/lib/auto-match'
 import { refreshCatalogSeries } from '@/lib/catalog'
 import { loadSeries } from '@/lib/collection'
 import { MAX_RUN, seriesAnchor } from '@/lib/series'
@@ -38,9 +39,25 @@ export async function clearRun(key: string) {
   back(key, error ? '&error=save' : '')
 }
 
+/** Tries to match every series that has no catalog match yet. */
+export async function matchMySeries() {
+  const { supabase, userId } = await requireUser()
+  let note: string
+  try {
+    const { matched, unsure, left, stopped } = await autoMatch(supabase, userId)
+    note = `matched=${matched}&unsure=${unsure}&left=${left}${stopped ? `&error=catalog-${stopped}` : ''}`
+  } catch (problem) {
+    console.error('matchMySeries failed', problem)
+    note = 'error=save'
+  }
+  redirect(`/series?${note}`)
+}
+
 /** Removes the catalog match. A first and last issue the member typed stay. */
 export async function unmatchCatalog(key: string) {
   const { supabase, userId } = await requireUser()
+  // Remembered, so Longbox does not match this series again by itself.
+  await supabase.from('series_match_declines').upsert({ owner_id: userId, title_key: key }, { ignoreDuplicates: true })
   const { data: run } = await supabase.from('series_runs').select('first_issue').eq('owner_id', userId).eq('title_key', key).maybeSingle()
   const { error } =
     run && run.first_issue !== null
