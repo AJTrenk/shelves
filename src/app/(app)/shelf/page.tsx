@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
 import { aiGradesLeft } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { AI_MONTHLY_ALLOWANCE, money, type Book } from '@/lib/books'
+import { AI_MONTHLY_ALLOWANCE, bookValue, money, type Book } from '@/lib/books'
 import { RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, type Run } from '@/lib/series'
@@ -44,14 +44,15 @@ async function Shelf() {
   let total = 0, paid = 0, gradeSum = 0, graded = 0
   const byPublisher = new Map<string, number>()
   for (const b of rows) {
-    total += b.value_cents
+    const value = bookValue(b).cents
+    total += value
     paid += b.paid_cents
     if (b.grade !== null) {
       gradeSum += Number(b.grade)
       graded++
     }
     const key = b.publisher || 'Other'
-    byPublisher.set(key, (byPublisher.get(key) ?? 0) + b.value_cents)
+    byPublisher.set(key, (byPublisher.get(key) ?? 0) + value)
   }
   const publishers = [...byPublisher].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5)
   const gain = total - paid
@@ -69,7 +70,7 @@ async function Shelf() {
     photo: photoUrl(b.photo_front),
     askCents: b.for_sale ? b.ask_cents : null,
     forTrade: b.for_trade,
-    valueCents: b.value_cents,
+    valueCents: bookValue(b).cents,
   }))
 
   return (
@@ -84,7 +85,8 @@ async function Shelf() {
             {rows.length ? <span className={gain >= 0 ? 'up' : undefined}>{gain >= 0 ? 'Up' : 'Down'} {money(Math.abs(gain))}</span> : null}
           </p>
           <p className="muted small" style={{ marginTop: 10 }}>
-            Adds up the value you entered for each book. Market prices arrive when a price feed is connected.
+            Adds up your value for each book. Where you have not set one, it counts what you paid. Market prices
+            arrive when a price feed is connected.
           </p>
         </div>
         <div className="panel">

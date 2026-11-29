@@ -42,6 +42,14 @@ export function toCents(input: unknown): number {
   return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100), 2_000_000_000) : 0
 }
 
+/**
+ * What a book counts for: the member's own value estimate, or, when they have
+ * not set one, what they paid for it.
+ */
+export function bookValue(b: { value_cents: number; paid_cents: number }) {
+  return b.value_cents > 0 ? { cents: b.value_cents, fromPaid: false } : { cents: b.paid_cents, fromPaid: b.paid_cents > 0 }
+}
+
 export const bookName = (b: { title: string; issue: string }) => `${b.title} #${b.issue}`
 
 export type Defect = { area: string; note: string; severity: 'minor' | 'moderate' | 'major' }

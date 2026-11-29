@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { requireUser } from '@/lib/auth'
-import { bookName, formatGrade, gradeLabel, money, SCALE, SOURCE_LABEL, type Book } from '@/lib/books'
+import { bookName, bookValue, formatGrade, gradeLabel, money, SCALE, SOURCE_LABEL, type Book } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
 import { seriesAnchor, titleKey } from '@/lib/series'
 import { removeBook, saveDetails, saveGrade, saveListing, restoreAiGrade } from './actions'
@@ -48,6 +48,7 @@ async function BookDetail({ params, searchParams }: Props) {
   const b = data as Book
   const grade = b.grade === null ? null : Number(b.grade)
   const key = titleKey(b.title)
+  const value = bookValue(b)
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
   const problem = typeof query.error === 'string' ? ERRORS[query.error] : null
@@ -85,9 +86,9 @@ async function BookDetail({ params, searchParams }: Props) {
           {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
 
           <div className="kv">
-            <div><span className="lbl">Value</span><b>{money(b.value_cents)}</b></div>
+            <div><span className="lbl">{value.fromPaid ? 'Value (what you paid)' : 'Value'}</span><b>{money(value.cents)}</b></div>
             <div><span className="lbl">Paid</span><b>{money(b.paid_cents)}</b></div>
-            <div><span className="lbl">Gain</span><b>{money(b.value_cents - b.paid_cents)}</b></div>
+            <div><span className="lbl">Gain</span><b>{money(value.cents - b.paid_cents)}</b></div>
           </div>
 
           {b.defects.length ? (
@@ -129,7 +130,7 @@ async function BookDetail({ params, searchParams }: Props) {
               <div className="field"><label htmlFor="d-year">Year</label><input id="d-year" name="year" type="number" min={1900} max={2100} defaultValue={b.year ?? ''} /></div>
             </div>
             <div className="row2">
-              <div className="field"><label htmlFor="d-value">Your value estimate ($)</label><input id="d-value" name="value" type="number" min={0} step={1} inputMode="decimal" defaultValue={dollars(b.value_cents)} /></div>
+              <div className="field"><label htmlFor="d-value">Your value estimate ($)</label><input id="d-value" name="value" type="number" min={0} step={1} inputMode="decimal" placeholder="Same as what you paid" defaultValue={dollars(b.value_cents)} /></div>
               <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={1} inputMode="decimal" defaultValue={dollars(b.paid_cents)} /></div>
             </div>
             <div className="field"><label htmlFor="d-note">Note (shown on your listing)</label><input id="d-note" name="note" type="text" maxLength={280} placeholder="First appearance, signed, variant cover" defaultValue={b.note ?? ''} /></div>
@@ -145,7 +146,7 @@ async function BookDetail({ params, searchParams }: Props) {
             </label>
             <div className="field">
               <label htmlFor="l-ask">Asking price ($)</label>
-              <input id="l-ask" name="ask" type="number" min={1} step={1} inputMode="decimal" defaultValue={dollars(b.ask_cents ?? b.value_cents)} />
+              <input id="l-ask" name="ask" type="number" min={1} step={1} inputMode="decimal" defaultValue={dollars(b.ask_cents ?? value.cents)} />
             </div>
             <label className="check">
               <input type="checkbox" name="for_trade" defaultChecked={b.for_trade} />
