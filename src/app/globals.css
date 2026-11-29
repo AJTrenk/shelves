@@ -44,7 +44,7 @@ a { color: inherit }
 .nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 600 }
 .nav a:hover { color: var(--ink) }
 .nav a[aria-current="page"] { color: var(--ink); background: var(--paper) }
-.out { margin: 0 }
+.out { margin: 0; display: flex; gap: 8px; align-items: center }
 summary { cursor: pointer }
 .pub { display: flex; gap: 10px; margin-left: auto; align-items: center }
 main.wrap { padding-top: 28px; display: grid; gap: 28px }
@@ -60,7 +60,7 @@ main.wrap { padding-top: 28px; display: grid; gap: 28px }
 .linkbtn { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; font-weight: 600 }
 .field { display: grid; gap: 4px }
 .field label, .lbl { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted) }
-input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea { background: var(--card); border: 1.5px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; min-width: 0 }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=date], select, textarea { background: var(--card); border: 1.5px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; min-width: 0 }
 input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .chip { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid currentColor; border-radius: 999px; padding: 1px 9px; font: 500 11px/1.6 var(--num); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap }
 .chip.sale { color: var(--sale) } .chip.trade { color: var(--trade) } .chip.ok { color: var(--good) } .chip.quiet { color: var(--muted) }

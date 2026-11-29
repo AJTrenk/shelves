@@ -4,10 +4,10 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { requireUser } from '@/lib/auth'
-import { bookName, bookValue, formatGrade, gradeLabel, money, SCALE, SOURCE_LABEL, type Book } from '@/lib/books'
+import { bookName, bookValue, formatGrade, gradeLabel, money, SCALE, SOURCE_LABEL, type Book, type PriceSummary } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
-import { seriesAnchor, titleKey } from '@/lib/series'
-import { removeBook, saveDetails, saveGrade, saveListing, restoreAiGrade } from './actions'
+import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
+import { removeBook, saveDetails, saveGrade, saveListing, sellBook, restoreAiGrade } from './actions'
 
 export const metadata: Metadata = { title: 'Book' }
 
@@ -20,6 +20,7 @@ const ERRORS: Record<string, string> = {
   price: 'Set an asking price of at least $1 to put the book up for sale.',
   title: 'A book needs a title.',
   grade: 'Pick a grade from the list.',
+  sold: 'Enter what the book sold for, at least $1.',
   save: 'That change could not be saved. Try again.',
 }
 
@@ -36,6 +37,8 @@ export default function BookPage(props: Props) {
   )
 }
 
+const PRICE_LABEL = { paid: 'What members paid', asking: 'Asking prices', sold: 'Sold for' }
+
 const dollars = (cents: number | null) => (cents ? String(Math.round(cents / 100)) : '')
 
 async function BookDetail({ params, searchParams }: Props) {
@@ -49,6 +52,13 @@ async function BookDetail({ params, searchParams }: Props) {
   const grade = b.grade === null ? null : Number(b.grade)
   const key = titleKey(b.title)
   const value = bookValue(b)
+  // Combined figures from members' prices for this issue. Empty until three members have one.
+  const { data: priceRows, error: priceError } = await supabase.rpc('price_summary', {
+    p_title_key: key,
+    p_issue_key: issueKey(b.issue),
+  })
+  if (priceError) console.error('price_summary failed', priceError)
+  const prices = (priceRows ?? []) as PriceSummary[]
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
   const problem = typeof query.error === 'string' ? ERRORS[query.error] : null
@@ -89,6 +99,42 @@ async function BookDetail({ params, searchParams }: Props) {
             <div><span className="lbl">{value.fromPaid ? 'Value (what you paid)' : 'Value'}</span><b>{money(value.cents)}</b></div>
             <div><span className="lbl">Paid</span><b>{money(b.paid_cents)}</b></div>
             <div><span className="lbl">Gain</span><b>{money(value.cents - b.paid_cents)}</b></div>
+          </div>
+
+          <div className="box" id="price-data">
+            <h3>Longbox price data for this issue</h3>
+            {prices.length ? (
+              <ul className="rows" style={{ marginTop: 0 }}>
+                {prices.map((p) => (
+                  <li key={p.kind}>
+                    <div>
+                      <b>{PRICE_LABEL[p.kind]}</b>
+                      <p className="muted small">
+                        {p.members} members
+                        {p.low_grade !== null && p.high_grade !== null
+                          ? ` · grades ${formatGrade(Number(p.low_grade))}${Number(p.high_grade) > Number(p.low_grade) ? ` to ${formatGrade(Number(p.high_grade))}` : ''}`
+                          : ''}
+                      </p>
+                    </div>
+                    <div className="num">
+                      <b>{money(p.mid_cents)}</b>
+                      {p.low_cents !== null && p.high_cents !== null ? (
+                        <span className="muted small"> ({money(p.low_cents)} to {money(p.high_cents)})</span>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">
+                Not enough yet. Figures appear here once three or more members have recorded a price for this issue.
+              </p>
+            )}
+            <p className="muted small">
+              Built from what members paid, asked and sold for, combined so no one&apos;s own prices can be seen. The
+              bold figure is the middle price; the lowest and highest join it once five members have one. Grades are
+              mixed together, so treat it as a guide.
+            </p>
           </div>
 
           {b.defects.length ? (
@@ -133,6 +179,10 @@ async function BookDetail({ params, searchParams }: Props) {
               <div className="field"><label htmlFor="d-value">Your value estimate ($)</label><input id="d-value" name="value" type="number" min={0} step={1} inputMode="decimal" placeholder="Same as what you paid" defaultValue={dollars(b.value_cents)} /></div>
               <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={1} inputMode="decimal" defaultValue={dollars(b.paid_cents)} /></div>
             </div>
+            <div className="field">
+              <label htmlFor="d-bought">When you bought it</label>
+              <input id="d-bought" name="bought" type="date" defaultValue={b.bought_on ?? ''} />
+            </div>
             <div className="field"><label htmlFor="d-note">Note (shown on your listing)</label><input id="d-note" name="note" type="text" maxLength={280} placeholder="First appearance, signed, variant cover" defaultValue={b.note ?? ''} /></div>
             <div><button className="btn" type="submit">Save details</button></div>
           </form>
@@ -158,6 +208,21 @@ async function BookDetail({ params, searchParams }: Props) {
             </p>
             <div><button className="btn" type="submit">Save listing</button></div>
           </form>
+
+          <details>
+            <summary className="muted">I sold this book</summary>
+            <form className="box" style={{ marginTop: 10 }} action={sellBook.bind(null, b.id)}>
+              <p>
+                Record what {bookName(b)} sold for. The book and its photos then leave your collection. The price joins
+                Longbox price data anonymously, unless you switched that off under Account. It cannot be undone.
+              </p>
+              <div className="row2">
+                <div className="field"><label htmlFor="s-sold">Sold for ($)</label><input id="s-sold" name="sold" type="number" min={1} step={1} inputMode="decimal" required /></div>
+                <div className="field"><label htmlFor="s-on">Date sold</label><input id="s-on" name="sold_on" type="date" /></div>
+              </div>
+              <div><button className="btn ghost" type="submit">Record the sale and remove the book</button></div>
+            </form>
+          </details>
 
           <details>
             <summary className="muted">Remove this book</summary>

@@ -2,7 +2,8 @@
 
 import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
-import { isOnScale, toCents } from '@/lib/books'
+import { isOnScale, toCents, toDate } from '@/lib/books'
+import { issueKey, titleKey } from '@/lib/series'
 import { PHOTO_BUCKET } from '@/lib/env'
 
 // Each action checks the login itself, and the database only lets a member
@@ -21,11 +22,15 @@ export async function saveDetails(id: string, form: FormData) {
   const title = str(form, 'title').slice(0, 120)
   if (!title) redirect(`/book/${id}?error=title`)
   const year = parseInt(str(form, 'year'), 10)
+  const issue = str(form, 'issue').replace(/^#/, '').slice(0, 12) || '1'
   await update(
     id,
     {
       title,
-      issue: str(form, 'issue').replace(/^#/, '').slice(0, 12) || '1',
+      issue,
+      title_key: titleKey(title),
+      issue_key: issueKey(issue),
+      bought_on: toDate(form.get('bought')),
       publisher: str(form, 'publisher').slice(0, 60) || null,
       year: year >= 1900 && year <= 2100 ? year : null,
       note: str(form, 'note').slice(0, 280) || null,
@@ -67,6 +72,22 @@ export async function removeBook(id: string) {
     console.error('Book removal failed', error)
     redirect(`/book/${id}?error=save`)
   }
+  const photos = [gone?.photo_front, gone?.photo_back, gone?.photo_spine].filter((p): p is string => Boolean(p))
+  if (photos.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos)
+  redirect('/shelf')
+}
+
+/** The member sold the book: record the price and take it out of their collection. */
+export async function sellBook(id: string, form: FormData) {
+  const { supabase } = await requireUser()
+  const cents = toCents(form.get('sold'))
+  if (cents < 100) redirect(`/book/${id}?error=sold`)
+  const { data, error } = await supabase.rpc('record_sale', { p_book: id, p_cents: cents, p_on: toDate(form.get('sold_on')) })
+  if (error) {
+    console.error('record_sale failed', error)
+    redirect(`/book/${id}?error=save`)
+  }
+  const gone = (Array.isArray(data) ? data[0] : data) as Record<string, string | null> | null
   const photos = [gone?.photo_front, gone?.photo_back, gone?.photo_spine].filter((p): p is string => Boolean(p))
   if (photos.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos)
   redirect('/shelf')
