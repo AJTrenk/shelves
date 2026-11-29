@@ -21,9 +21,13 @@ export type CatalogSeries = {
   issue_count: number
 }
 
-/** The number at the end of a GCD address such as ".../api/series/7096/". */
+/**
+ * The number in a GCD address such as ".../api/series/7096/". The GCD adds
+ * "?format=json" to the addresses in its answers, so anything after the
+ * number's slash is ignored.
+ */
 export function idFromUrl(url: unknown, kind: 'series' | 'publisher') {
-  const match = typeof url === 'string' ? new RegExp(`/api/${kind}/(\\d+)/?$`).exec(url) : null
+  const match = typeof url === 'string' ? new RegExp(`/api/${kind}/(\\d+)/?(?:[?#].*)?$`).exec(url) : null
   return match ? Number(match[1]) : null
 }
 

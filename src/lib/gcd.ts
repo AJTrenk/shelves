@@ -47,9 +47,16 @@ export async function searchGcdSeries(name: string, year: number | null, maxPage
     const body: Record<string, unknown> | null = await get(url)
     if (!body) break
     total = typeof body.count === 'number' ? body.count : total
-    for (const raw of Array.isArray(body.results) ? body.results : []) {
+    const results = Array.isArray(body.results) ? body.results : []
+    for (const raw of results) {
       const parsed = parseSeries(raw)
       if (parsed) series.push(parsed)
+    }
+    // Matches came back but none could be read: the GCD has changed its format.
+    // Say so, instead of telling the member there is no such series.
+    if (results.length && !series.length) {
+      console.error('Grand Comics Database answer could not be read', JSON.stringify(results[0]).slice(0, 400))
+      throw new GcdError('down')
     }
     // Only follow a "next page" address that stays on the GCD API.
     url = typeof body.next === 'string' && body.next.startsWith(BASE) ? body.next : null
