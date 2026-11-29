@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { requireUser } from '@/lib/auth'
 import { bookName, bookValue, formatGrade, gradeLabel, money, SCALE, SOURCE_LABEL, type Book, type PriceSummary } from '@/lib/books'
+import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
 import { removeBook, saveDetails, saveGrade, saveListing, sellBook, restoreAiGrade } from './actions'
@@ -134,6 +135,16 @@ async function BookDetail({ params, searchParams }: Props) {
               Built from what members paid, asked and sold for, combined so no one&apos;s own prices can be seen. The
               bold figure is the middle price; the lowest and highest join it once five members have one. Grades are
               mixed together, so treat it as a guide.
+            </p>
+            <div>
+              <a className="btn ghost small" href={ebaySoldUrl(b.title, b.issue)} target="_blank" rel={ebayLinksEarn() ? 'noopener sponsored' : 'noopener'}>
+                Check sold prices on eBay
+              </a>
+            </div>
+            <p className="muted small">
+              Opens eBay&apos;s recently sold listings for this issue in a new tab. They cover every grade, so compare
+              with copies in the same condition as yours.
+              {ebayLinksEarn() ? ' Longbox may earn a commission if you buy on eBay after following this link.' : ''}
             </p>
           </div>
 
