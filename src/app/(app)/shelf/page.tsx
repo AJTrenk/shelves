@@ -7,7 +7,7 @@ import { requireUser } from '@/lib/auth'
 import { AI_MONTHLY_ALLOWANCE, bookValue, money, type Book } from '@/lib/books'
 import { RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
-import { buildSeries, type Run } from '@/lib/series'
+import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
 
 export const metadata: Metadata = { title: 'My collection' }
 
@@ -59,8 +59,14 @@ async function Shelf() {
   const series = buildSeries(rows, (runsQuery.data ?? []) as unknown as Run[])
   const missing = series.reduce((sum, s) => sum + s.missing.length, 0)
 
+  // Copies of the same issue are separate books; each card says how many there are.
+  const copyKey = (b: Row) => `${titleKey(b.title)}|${issueKey(b.issue)}`
+  const copies = new Map<string, number>()
+  for (const b of rows) copies.set(copyKey(b), (copies.get(copyKey(b)) ?? 0) + 1)
+
   const books: GridBook[] = rows.map((b) => ({
     id: b.id,
+    copies: copies.get(copyKey(b)),
     title: b.title,
     issue: b.issue,
     publisher: b.publisher,

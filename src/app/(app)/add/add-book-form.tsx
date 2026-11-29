@@ -39,8 +39,8 @@ export function AddBookForm({
 }: {
   userId: string
   aiLeft: number
-  /** Details already known, for a book coming from the wishlist. */
-  known: { title: string; issue: string; publisher: string }
+  /** Details already known, for a book coming from the wishlist or another copy of one already owned. */
+  known: { title: string; issue: string; publisher: string; year: string }
 }) {
   const [photos, setPhotos] = useState<Partial<Record<SlotKey, Photo>>>({})
   const [fields, setFields] = useState({ ...BLANK, ...known })

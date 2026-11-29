@@ -12,6 +12,8 @@ export type GridBook = {
   publisher: string | null
   /** Which variant cover, if it is not the regular one. */
   variantNote?: string | null
+  /** How many copies of this issue the member owns, when more than one. */
+  copies?: number
   year: number | null
   grade: number | null
   source: GradeSource | null
@@ -97,6 +99,7 @@ export function BookGrid({
                 <Cover book={b} src={b.photo} />
                 <span className="t">{bookName(b)}</span>
                 {b.variantNote ? <span className="muted small">{variantLabel(b.variantNote)}</span> : null}
+                {shelf && (b.copies ?? 1) > 1 ? <span className="muted small">You own {b.copies} copies</span> : null}
                 <span className="m">
                   <span className="num">
                     {shelf ? money(b.valueCents ?? 0) : b.askCents ? money(b.askCents) : 'Trade only'}
