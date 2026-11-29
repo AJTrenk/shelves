@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
+import { refreshCatalogSeries } from '@/lib/catalog'
 import { loadSeries } from '@/lib/collection'
 import { MAX_RUN, seriesAnchor } from '@/lib/series'
 
@@ -22,12 +23,38 @@ export async function saveRun(key: string, title: string, form: FormData) {
   back(key, error ? '&error=save' : '')
 }
 
-/** Goes back to working the run out from what the member owns. */
+/**
+ * Drops the first and last issue the member typed. A series matched to the
+ * catalog goes back to the whole catalog run; any other goes back to being
+ * worked out from what the member owns.
+ */
 export async function clearRun(key: string) {
   const { supabase, userId } = await requireUser()
-  const { error } = await supabase.from('series_runs').delete().eq('owner_id', userId).eq('title_key', key)
+  const { data: run } = await supabase.from('series_runs').select('catalog_series_id').eq('owner_id', userId).eq('title_key', key).maybeSingle()
+  const { error } = run?.catalog_series_id
+    ? await supabase.from('series_runs').update({ first_issue: null, last_issue: null }).eq('owner_id', userId).eq('title_key', key)
+    : await supabase.from('series_runs').delete().eq('owner_id', userId).eq('title_key', key)
   if (error) console.error('clearRun failed', error)
   back(key, error ? '&error=save' : '')
+}
+
+/** Removes the catalog match. A first and last issue the member typed stay. */
+export async function unmatchCatalog(key: string) {
+  const { supabase, userId } = await requireUser()
+  const { data: run } = await supabase.from('series_runs').select('first_issue').eq('owner_id', userId).eq('title_key', key).maybeSingle()
+  const { error } =
+    run && run.first_issue !== null
+      ? await supabase.from('series_runs').update({ catalog_series_id: null }).eq('owner_id', userId).eq('title_key', key)
+      : await supabase.from('series_runs').delete().eq('owner_id', userId).eq('title_key', key)
+  if (error) console.error('unmatchCatalog failed', error)
+  back(key, error ? '&error=save' : '')
+}
+
+/** Checks the Grand Comics Database for new issues of a matched series. */
+export async function checkForNewIssues(key: string, catalogId: number) {
+  await requireUser()
+  const outcome = await refreshCatalogSeries(catalogId)
+  back(key, outcome === 'updated' || outcome === 'fresh' ? `&checked=${outcome}` : `&error=catalog-${outcome}`)
 }
 
 /** Puts one missing issue, or every missing issue of the series, on the wishlist. */
@@ -36,10 +63,10 @@ export async function wishMissing(key: string, form: FormData) {
   // The list of missing issues is worked out again here, never taken from the browser.
   const series = (await loadSeries(supabase, userId)).find((s) => s.key === key)
   const asked = String(form.get('issue'))
-  const issues = (series?.missing ?? []).filter((n) => asked === 'all' || String(n) === asked).slice(0, 500)
+  const issues = (series?.missing ?? []).filter((issue) => asked === 'all' || issue === asked).slice(0, 500)
   if (series && issues.length) {
     const { error } = await supabase.from('wishlist').upsert(
-      issues.map((n) => ({ owner_id: userId, title_key: key, title: series.title, issue: String(n), publisher: series.publisher })),
+      issues.map((issue) => ({ owner_id: userId, title_key: key, title: series.title, issue, publisher: series.publisher })),
       { onConflict: 'owner_id,title_key,issue', ignoreDuplicates: true },
     )
     if (error) {

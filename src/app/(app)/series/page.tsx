@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { requireUser } from '@/lib/auth'
 import { loadSeries, loadWishlist, wishKey } from '@/lib/collection'
 import { formatRanges, MAX_RUN, seriesAnchor, type Series } from '@/lib/series'
-import { clearRun, saveRun, wishMissing } from './actions'
+import { checkForNewIssues, clearRun, saveRun, unmatchCatalog, wishMissing } from './actions'
 
 export const metadata: Metadata = { title: 'Series' }
 
@@ -19,10 +19,13 @@ export default function SeriesPage(props: Props) {
       <section className="stack">
         <h1>Series</h1>
         <p className="muted lede-sm">
-          Your books grouped by series, with the issues you are missing. Tell Longbox which run you are collecting,
-          for example issues 1 to 50, and it tracks the gaps. Until you do, it checks between the lowest and highest
-          issue you own.
+          Your books grouped by series, with the issues you are missing. Match a series to the catalog for an exact
+          list of every issue. Until you do, Longbox checks between the lowest and highest issue you own, or the first
+          and last issue you set.
         </p>
+        <div>
+          <Link className="btn ghost small" href="/catalog">Find a series in the catalog</Link>
+        </div>
       </section>
       <Suspense fallback={<p className="muted">Loading your series</p>}>
         <SeriesList {...props} />
@@ -58,7 +61,15 @@ async function SeriesList({ searchParams }: Props) {
         <p className="note bad" role="alert">
           {query.error === 'run'
             ? `A run needs a first and last issue number, with the last no lower than the first and at most ${MAX_RUN.toLocaleString('en-US')} issues.`
-            : 'That change could not be saved. Try again.'}
+            : query.error === 'catalog-busy'
+              ? 'The Grand Comics Database limits how often it can be asked, and that limit has been reached. Try again in a few minutes.'
+              : query.error === 'catalog-down' || query.error === 'catalog-off'
+                ? 'The catalog could not be checked just now. Try again later.'
+                : 'That change could not be saved. Try again.'}
+        </p>
+      ) : query.checked ? (
+        <p className="note good" role="status">
+          {query.checked === 'updated' ? 'Checked the catalog and updated the list of issues.' : 'This series was already checked today.'}
         </p>
       ) : null}
       <section className="series-list">
@@ -72,7 +83,10 @@ async function SeriesList({ searchParams }: Props) {
 
 function SeriesBlock({ s, wanted, open }: { s: Series; wanted: Set<string>; open: boolean }) {
   const percent = s.total ? Math.round((s.have / s.total) * 100) : 0
-  const toWish = s.missing.filter((n) => !wanted.has(wishKey(s.key, String(n))))
+  const toWish = s.missing.filter((issue) => !wanted.has(wishKey(s.key, issue)))
+  const ranged = s.hasGoal && s.first !== null
+  const c = s.catalog
+  const matchLink = `/catalog?q=${encodeURIComponent(s.title)}&for=${encodeURIComponent(s.key)}&title=${encodeURIComponent(s.title)}`
   return (
     <details className="panel series" id={seriesAnchor(s.key)} open={open}>
       <summary>
@@ -100,23 +114,43 @@ function SeriesBlock({ s, wanted, open }: { s: Series; wanted: Set<string>; open
       </summary>
 
       <div className="series-body">
-        {s.total ? (
-          <p className="muted small">
-            {s.hasGoal ? 'The run you set' : 'Run worked out from what you own'}: #{s.first} to #{s.last}.
+        {c ? (
+          <div className="stack">
+            <p className="small">
+              <span className="chip ok">Catalog</span>{' '}
+              Matched to <b>{c.name}</b>
+              {[c.publisher, c.year_began ? `${c.year_began} to ${c.year_ended ?? 'now'}` : null].filter(Boolean).length
+                ? ` (${[c.publisher, c.year_began ? `${c.year_began} to ${c.year_ended ?? 'now'}` : null].filter(Boolean).join(', ')})`
+                : ''}
+              , {c.issues.length} {c.issues.length === 1 ? 'issue' : 'issues'}.
+              {ranged ? ` You are collecting #${s.first} to #${s.last}.` : ''}
+            </p>
+            <form className="acts">
+              <button className="btn ghost small" type="submit" formAction={checkForNewIssues.bind(null, s.key, c.id)}>Check for new issues</button>
+              <button className="btn ghost small" type="submit" formAction={unmatchCatalog.bind(null, s.key)}>Remove the match</button>
+            </form>
+          </div>
+        ) : (
+          <p className="small">
+            {s.total ? (
+              <span className="muted">{s.hasGoal ? 'The run you set' : 'Run worked out from what you own'}: #{s.first} to #{s.last}. </span>
+            ) : null}
+            <Link href={matchLink}>Match this series to the catalog</Link>
+            <span className="muted"> for the exact list of issues.</span>
           </p>
-        ) : null}
+        )}
 
         {s.missing.length ? (
           <form className="stack" action={wishMissing.bind(null, s.key)}>
             <p className="lbl">Missing. Choose an issue to put it on your wishlist</p>
             {s.missing.length <= BUTTON_LIMIT ? (
               <div className="issues">
-                {s.missing.map((n) =>
-                  wanted.has(wishKey(s.key, String(n))) ? (
-                    <span className="issue wished" key={n} title="On your wishlist">#{n}</span>
+                {s.missing.map((issue) =>
+                  wanted.has(wishKey(s.key, issue)) ? (
+                    <span className="issue wished" key={issue} title="On your wishlist">#{issue}</span>
                   ) : (
-                    <button className="issue gap" key={n} type="submit" name="issue" value={n} aria-label={`Add issue ${n} to my wishlist`}>
-                      + #{n}
+                    <button className="issue gap" key={issue} type="submit" name="issue" value={issue} aria-label={`Add issue ${issue} to my wishlist`}>
+                      + #{issue}
                     </button>
                   ),
                 )}
@@ -151,19 +185,19 @@ function SeriesBlock({ s, wanted, open }: { s: Series; wanted: Set<string>; open
         ) : null}
 
         <form className="run-form" action={saveRun.bind(null, s.key, s.title)}>
-          <span className="lbl">The run I am collecting</span>
+          <span className="lbl">{c ? 'Only collect part of this series' : 'The run I am collecting'}</span>
           <label>
             <span className="muted small">From #</span>
-            <input name="first" type="number" min={0} max={99999} required defaultValue={s.first ?? 1} aria-label="First issue of the run" />
+            <input name="first" type="number" min={0} max={99999} required defaultValue={s.first ?? (c ? '' : 1)} aria-label="First issue of the run" />
           </label>
           <label>
             <span className="muted small">to #</span>
             <input name="last" type="number" min={0} max={99999} required defaultValue={s.last ?? ''} aria-label="Last issue of the run" />
           </label>
           <button className="btn small" type="submit">Save run</button>
-          {s.hasGoal ? (
+          {ranged ? (
             <button className="btn ghost small" type="submit" formAction={clearRun.bind(null, s.key)} formNoValidate>
-              Work it out from my books
+              {c ? 'Collect the whole series' : 'Work it out from my books'}
             </button>
           ) : null}
         </form>

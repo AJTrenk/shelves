@@ -132,4 +132,25 @@ for (const table of ['series_runs', 'wishlist']) {
   await fails(as('anon', null, `select * from public.${table}`), /permission denied/)
 }
 
+// Catalog: every member can read it, only the server can write to it.
+await as('service_role', null, `insert into public.catalog_series (id, name, name_key, issues, issue_count) values (1001, 'Daredevil', 'daredevil', '["1","2","3"]', 3)`)
+await as('service_role', null, `insert into public.catalog_publishers (id, name) values (78, 'Marvel')`)
+await as('service_role', null, `insert into public.catalog_searches (query_key, series_ids, total) values ('daredevil|', '{1001}', 1)`)
+assert.equal((await as('authenticated', B, 'select count(*)::int n from public.catalog_series')).rows[0].n, 1)
+assert.equal((await as('authenticated', B, 'select count(*)::int n from public.catalog_publishers')).rows[0].n, 1)
+await fails(as('authenticated', B, `insert into public.catalog_series (id, name, name_key) values (9, 'Fake', 'fake')`), /permission denied/)
+await fails(as('authenticated', B, `update public.catalog_series set name = 'Fake'`), /permission denied/)
+await fails(as('authenticated', B, `delete from public.catalog_series`), /permission denied/)
+await fails(as('authenticated', B, `insert into public.catalog_publishers (id, name) values (9, 'Fake')`), /permission denied/)
+await fails(as('authenticated', B, 'select * from public.catalog_searches'), /permission denied/)
+await fails(as('anon', null, 'select * from public.catalog_series'), /permission denied/)
+
+// A run can be a catalog match, a first and last issue, or both, but never nothing or half a range.
+await as('authenticated', B, `insert into public.series_runs (title_key, title, catalog_series_id) values ('daredevil', 'Daredevil', 1001)`)
+await as('authenticated', B, `update public.series_runs set first_issue = 1, last_issue = 2 where title_key = 'daredevil'`)
+await fails(as('authenticated', B, `insert into public.series_runs (title_key, title) values ('nothing', 'Nothing')`), /check constraint/)
+await fails(as('authenticated', B, `insert into public.series_runs (title_key, title, catalog_series_id, first_issue) values ('half', 'Half', 1001, 1)`), /check constraint/)
+await fails(as('authenticated', B, `insert into public.series_runs (title_key, title, catalog_series_id) values ('ghost', 'Ghost', 4242)`), /foreign key/)
+await fails(as('authenticated', B, `update public.series_runs set catalog_series_id = null, first_issue = null, last_issue = null where title_key = 'daredevil'`), /check constraint/)
+
 console.log('Database rules: all checks passed')

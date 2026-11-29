@@ -5,6 +5,7 @@ import { BookGrid, type GridBook } from '@/components/book-grid'
 import { aiGradesLeft } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { AI_MONTHLY_ALLOWANCE, money, type Book } from '@/lib/books'
+import { RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, type Run } from '@/lib/series'
 
@@ -34,7 +35,7 @@ async function Shelf() {
       .limit(5000),
     aiGradesLeft(supabase, userId),
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
-    supabase.from('series_runs').select('title_key, title, first_issue, last_issue').eq('owner_id', userId),
+    supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
     supabase.from('wishlist').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
@@ -51,7 +52,7 @@ async function Shelf() {
   }
   const publishers = [...byPublisher].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5)
   const gain = total - paid
-  const series = buildSeries(rows, (runsQuery.data ?? []) as Run[])
+  const series = buildSeries(rows, (runsQuery.data ?? []) as unknown as Run[])
   const missing = series.reduce((sum, s) => sum + s.missing.length, 0)
 
   const books: GridBook[] = rows.map((b) => ({

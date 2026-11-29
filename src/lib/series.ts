@@ -1,8 +1,10 @@
 // Groups a member's books into series and works out which issues are missing.
 //
-// There is no comic catalog connected yet, so "missing" means a gap in a run:
-// either the run the member says they are collecting, or, when they have not
-// said, everything between the lowest and highest issue number they own.
+// A series' run comes from one of three places, best first:
+//   1. the catalog, when the member has matched the series to a catalog series
+//      (optionally narrowed to a first and last issue);
+//   2. the first and last issue the member typed in;
+//   3. failing both, everything between the lowest and highest issue they own.
 
 /** Longest run a member can set, matching the database's limit. */
 export const MAX_RUN = 2000
@@ -17,6 +19,18 @@ export function titleKey(title: string) {
 /** The id of a series' block on the series page, so links can jump to it. */
 export const seriesAnchor = (key: string) => 's-' + key.replace(/[^\p{L}\p{N}]+/gu, '-')
 
+/**
+ * Plain form of an issue, so a member's "#007" matches the catalog's "7" and a
+ * variant such as "1 [Second Printing]" or "1 - The Zoo" counts as issue 1.
+ * Empty when there is no number at all ("[nn]").
+ */
+export function issueKey(issue: string) {
+  let text = issue.trim().replace(/^#/, '')
+  while (/\[[^\]]*\]\s*$/.test(text)) text = text.replace(/\s*\[[^\]]*\]\s*$/, '')
+  text = text.split(' - ')[0].trim().toLowerCase()
+  return (/^\d+$/.test(text) ? String(Number(text)) : text).slice(0, 12)
+}
+
 /** "300" as a number; null for issues that are not plain numbers ("Annual 1", "1A"). */
 export function issueNumber(issue: string) {
   const text = issue.trim().replace(/^#/, '')
@@ -24,7 +38,25 @@ export function issueNumber(issue: string) {
 }
 
 export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null }
-export type Run = { title_key: string; title: string; first_issue: number; last_issue: number }
+
+/** The catalog series a member's series is matched to. */
+export type CatalogMatch = {
+  id: number
+  name: string
+  publisher: string | null
+  year_began: number | null
+  year_ended: number | null
+  issues: string[]
+  fetched_at: string
+}
+
+export type Run = {
+  title_key: string
+  title: string
+  first_issue: number | null
+  last_issue: number | null
+  catalog: CatalogMatch | null
+}
 
 export type Series = {
   key: string
@@ -32,15 +64,18 @@ export type Series = {
   publisher: string | null
   /** The member's copies, in issue order. */
   books: SeriesBook[]
-  /** True when the member set the run; false when it is inferred from what they own. */
+  /** True when the run comes from the catalog or from the member; false when it is inferred. */
   hasGoal: boolean
+  catalog: CatalogMatch | null
+  /** The first and last issue of the run. Null for a whole catalog series, or when there is nothing to go on. */
   first: number | null
   last: number | null
   /** Issues in the run the member has at least one copy of. */
   have: number
-  /** Issues in the run. Zero when the series has no numbered issues to go on. */
+  /** Issues in the run. Zero when there are no numbered issues to go on. */
   total: number
-  missing: number[]
+  /** The issues still needed, as written on a cover: "6", "8", "annual 1". */
+  missing: string[]
 }
 
 const byIssue = (a: SeriesBook, b: SeriesBook) =>
@@ -59,46 +94,56 @@ export function buildSeries(books: SeriesBook[], runs: Run[]): Series[] {
   const all = [...keys].map((key): Series => {
     const owned = (groups.get(key) ?? []).sort(byIssue)
     const goal = goals.get(key)
-    const numbers = new Set(owned.map((b) => issueNumber(b.issue)).filter((n): n is number => n !== null))
+    const ownedKeys = new Set(owned.map((b) => issueKey(b.issue)))
+    const numbers = [...ownedKeys].map(issueNumber).filter((n): n is number => n !== null)
 
-    let first: number | null = null
-    let last: number | null = null
-    if (goal) {
-      first = goal.first_issue
-      last = goal.last_issue
-    } else if (numbers.size) {
-      first = Math.min(...numbers)
-      last = Math.min(Math.max(...numbers), first + MAX_RUN - 1)
+    let first = goal?.first_issue ?? null
+    let last = goal?.last_issue ?? null
+    let run: string[] = []
+    if (goal?.catalog) {
+      // Every issue the catalog lists, or only those inside the member's first and last issue.
+      const [from, to] = [first, last]
+      run = goal.catalog.issues.filter((issue) => {
+        const n = issueNumber(issue)
+        return from === null || to === null || (n !== null && n >= from && n <= to)
+      })
+    } else {
+      if (first === null && numbers.length) {
+        first = Math.min(...numbers)
+        last = Math.max(...numbers)
+      }
+      if (first !== null && last !== null) {
+        for (let n = first; n <= Math.min(last, first + MAX_RUN - 1); n++) run.push(String(n))
+        last = Math.min(last, first + MAX_RUN - 1)
+      }
     }
+    const missing = run.filter((issue) => !ownedKeys.has(issue))
 
-    const missing: number[] = []
-    if (first !== null && last !== null) {
-      for (let n = first; n <= last; n++) if (!numbers.has(n)) missing.push(n)
-    }
-    const total = first !== null && last !== null ? last - first + 1 : 0
     return {
       key,
       title: owned[0]?.title ?? goal?.title ?? key,
-      publisher: owned.find((b) => b.publisher)?.publisher ?? null,
+      publisher: owned.find((b) => b.publisher)?.publisher ?? goal?.catalog?.publisher ?? null,
       books: owned,
       hasGoal: Boolean(goal),
+      catalog: goal?.catalog ?? null,
       first,
       last,
-      have: total - missing.length,
-      total,
+      have: run.length - missing.length,
+      total: run.length,
       missing,
     }
   })
   return all.sort((a, b) => a.title.localeCompare(b.title))
 }
 
-/** [6, 8, 9, 12] as "#6, #8–9, #12". */
-export function formatRanges(numbers: number[]) {
+/** ["6", "8", "9", "12", "annual 1"] as "#6, #8–9, #12, #annual 1". */
+export function formatRanges(issues: string[]) {
   const parts: string[] = []
-  for (let i = 0; i < numbers.length; i++) {
+  for (let i = 0; i < issues.length; i++) {
+    const start = issueNumber(issues[i])
     let j = i
-    while (numbers[j + 1] === numbers[j] + 1) j++
-    parts.push(j > i ? `#${numbers[i]}–${numbers[j]}` : `#${numbers[i]}`)
+    while (start !== null && j + 1 < issues.length && issueNumber(issues[j + 1]) === start + (j + 1 - i)) j++
+    parts.push(j > i ? `#${issues[i]}–${issues[j]}` : `#${issues[i]}`)
     i = j
   }
   return parts.join(', ')
