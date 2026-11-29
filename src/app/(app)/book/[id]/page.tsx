@@ -123,7 +123,7 @@ async function BookDetail({ params, searchParams }: Props) {
         <div className="detail-main">
           <div className="stack">
             <h1>{bookName(b)}</h1>
-            <p className="muted">{[b.publisher, b.year, b.variant ? variantLabel(b.variant) : null, ...markLabels(b), b.note].filter(Boolean).join(' · ')}</p>
+            <p className="muted">{[b.publisher, b.year, b.variant ? variantLabel(b.variant) : null, ...markLabels(b), b.cover_price_cents ? `Cover price ${money(b.cover_price_cents)}` : null, b.note].filter(Boolean).join(' · ')}</p>
             <p className="small">
               <Link href={`/series?open=${encodeURIComponent(key)}#${seriesAnchor(key)}`}>See this series and what you are missing</Link>
             </p>
@@ -284,9 +284,15 @@ async function BookDetail({ params, searchParams }: Props) {
               id="d-marks"
               defaultValue={{ signed: b.signature !== null, signedBy: b.signed_by ?? '', kind: b.signature ?? 'uncertified', remarked: b.remarked, remarkBy: b.remark_by ?? '' }}
             />
-            <div className="field">
-              <label htmlFor="d-bought">When you bought it</label>
-              <input id="d-bought" name="bought" type="date" defaultValue={b.bought_on ?? ''} />
+            <div className="row2">
+              <div className="field">
+                <label htmlFor="d-cover-price">Original cover price ($)</label>
+                <input id="d-cover-price" name="cover_price" type="number" min={0} step={0.01} inputMode="decimal" placeholder="1.00" defaultValue={dollars(b.cover_price_cents)} />
+              </div>
+              <div className="field">
+                <label htmlFor="d-bought">When you bought it</label>
+                <input id="d-bought" name="bought" type="date" defaultValue={b.bought_on ?? ''} />
+              </div>
             </div>
             <div className="field"><label htmlFor="d-note">Note (shown on your listing)</label><input id="d-note" name="note" type="text" maxLength={280} placeholder="First appearance, signed" defaultValue={b.note ?? ''} /></div>
             <div><button className="btn" type="submit">Save details</button></div>

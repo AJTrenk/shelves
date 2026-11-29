@@ -152,6 +152,8 @@ export type Book = {
   photo_spine: string | null
   /** When the member bought it, if they said. */
   bought_on: string | null
+  /** What the comic sold for new, as printed on its cover. */
+  cover_price_cents: number | null
   created_at: string
 }
 
@@ -191,6 +193,6 @@ export type GradeResult = {
   defects: Defect[]
   summary: string
   photoNotes: string
-  identified: { title: string | null; issue: string | null; publisher: string | null; year: number | null; variant: string | null }
+  identified: { title: string | null; issue: string | null; publisher: string | null; year: number | null; variant: string | null; coverPriceCents: number | null }
   left: number
 }

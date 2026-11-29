@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { MarksPicker, NO_MARKS, PublisherPicker, VariantPicker, variantValue } from '@/components/book-fields'
 import { DefectList, Stamp } from '@/components/book-bits'
-import { formatGrade, gradeLabel, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
+import { formatGrade, gradeLabel, priceInput, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
 import { PHOTO_BUCKET } from '@/lib/env'
 import { createClient } from '@/lib/supabase/client'
 import { addBook } from './actions'
@@ -17,7 +17,7 @@ const SLOTS = [
 type SlotKey = (typeof SLOTS)[number]['key']
 type Photo = { blob: Blob; preview: string }
 
-const BLANK = { title: '', issue: '', publisher: '', variant: '', year: '', value: '', paid: '', boughtOn: '' }
+const BLANK = { title: '', issue: '', publisher: '', variant: '', year: '', coverPrice: '', value: '', paid: '', boughtOn: '' }
 
 /** Shrinks a phone photo to a size that uploads fast and that Claude reads well. */
 async function shrink(file: File): Promise<Photo> {
@@ -92,7 +92,7 @@ export function AddBookForm({
   }
 
   /** Fills in what Claude read from the cover, without overwriting what the member typed. */
-  function fillFrom({ title, issue, publisher, year, variant }: GradeResult['identified']) {
+  function fillFrom({ title, issue, publisher, year, variant, coverPriceCents }: GradeResult['identified']) {
     setFields((f) => ({
       ...f,
       title: f.title || title || '',
@@ -100,6 +100,7 @@ export function AddBookForm({
       publisher: f.publisher || tidyPublisher(publisher),
       year: f.year || (year ? String(year) : ''),
       variant: f.variant || variant || '',
+      coverPrice: f.coverPrice || priceInput(coverPriceCents),
     }))
     if (variant) setIsVariant(true)
   }
@@ -249,7 +250,7 @@ export function AddBookForm({
           <span className="muted small">{unlimited ? 'Unlimited AI grades' : `${left} of ${aiLimit} AI grades left this month`}</span>
         </div>
         <p className="muted small">
-          Read the cover fills in the title, issue, publisher and year from your photo. It does not grade the book and
+          Read the cover fills in the title, issue, publisher, year and original cover price from your photo. It does not grade the book and
           does not use an AI grade. {unlimited ? 'Your account reads as many covers as you like.' : `Your plan reads ${readLimit} covers a month.`}
         </p>
         {readNote ? <p className={readNote.good ? 'note good' : 'note bad'} role={readNote.good ? 'status' : 'alert'}>{readNote.text}</p> : null}
@@ -285,9 +286,15 @@ export function AddBookForm({
             <input id="a-paid" type="number" min={0} step={0.01} inputMode="decimal" placeholder="0.00" value={fields.paid} onChange={set('paid')} />
           </div>
         </div>
-        <div className="field">
-          <label htmlFor="a-bought">When you bought it</label>
-          <input id="a-bought" type="date" value={fields.boughtOn} onChange={set('boughtOn')} />
+        <div className="row2">
+          <div className="field">
+            <label htmlFor="a-cover-price">Original cover price ($)</label>
+            <input id="a-cover-price" type="number" min={0} step={0.01} inputMode="decimal" placeholder="1.00" value={fields.coverPrice} onChange={set('coverPrice')} />
+          </div>
+          <div className="field">
+            <label htmlFor="a-bought">When you bought it</label>
+            <input id="a-bought" type="date" value={fields.boughtOn} onChange={set('boughtOn')} />
+          </div>
         </div>
         <p className="muted small">
           Leave the value blank and Longbox counts what you paid. No other member ever sees your value or what you paid.

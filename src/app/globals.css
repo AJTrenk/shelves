@@ -146,6 +146,12 @@ a.book:hover .cover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px r
 .book .t { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere }
 .book .m { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; flex-wrap: wrap }
 .book .chips { display: flex; gap: 4px; flex-wrap: wrap }
+.book-in { display: grid; gap: 8px; align-content: start; min-width: 0; text-decoration: none }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+.quick input { flex: 1 1 70px; min-width: 0; padding: 5px 8px }
+.quick .small { flex-basis: 100% }
+.quick .btn.small { flex-basis: auto }
+.quick .bad { color: var(--sale); font-weight: 700 }
 .empty { padding: 32px; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; grid-column: 1 / -1 }
 
 /* forms: add a book, book page, login */
