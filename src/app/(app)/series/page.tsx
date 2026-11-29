@@ -172,7 +172,8 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
                 <>
                   {' '}Wrong series? <Link href={matchLink}>Pick another</Link>.
                 </>
-              ) : null}
+              ) : null}{' '}
+              <a href={`https://www.comics.org/series/${c.id}/covers/`} target="_blank" rel="noopener">See the covers at comics.org</a>.
             </p>
             <form className="acts">
               <button className="btn ghost small" type="submit" formAction={checkForNewIssues.bind(null, s.key, c.id)}>Check for new issues</button>
@@ -202,6 +203,11 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
                     {[option.publisher, years(option)].filter(Boolean).length ? ` (${[option.publisher, years(option)].filter(Boolean).join(', ')})` : ''}
                     , {option.issue_count} {option.issue_count === 1 ? 'issue' : 'issues'}
                   </button>
+                ))}
+                {suggestions.map((option, index) => (
+                  <a className="small" key={option.id} href={`https://www.comics.org/series/${option.id}/covers/`} target="_blank" rel="noopener">
+                    Covers of {suggestions.length === 1 ? 'this one' : `choice ${index + 1}`}
+                  </a>
                 ))}
                 <Link className="small" href={matchLink}>None of these: search the catalog</Link>
               </form>

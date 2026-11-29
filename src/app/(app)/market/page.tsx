@@ -33,7 +33,7 @@ async function Listings({ searchParams }: Props) {
   const q = typeof query.q === 'string' ? query.q.slice(0, 140) : ''
   const { data, error } = await supabase
     .from('listings')
-    .select('id, seller, title, issue, publisher, year, grade, grade_source, ask_cents, for_trade, photo_front')
+    .select('id, seller, title, issue, publisher, variant, year, grade, grade_source, ask_cents, for_trade, photo_front')
     .neq('owner_id', userId)
     .order('updated_at', { ascending: false })
     .limit(500)
@@ -44,6 +44,7 @@ async function Listings({ searchParams }: Props) {
     title: l.title,
     issue: l.issue,
     publisher: l.publisher,
+    variantNote: l.variant,
     year: l.year,
     grade: l.grade === null ? null : Number(l.grade),
     source: l.grade_source,

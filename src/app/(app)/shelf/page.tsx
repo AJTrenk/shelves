@@ -21,7 +21,7 @@ export default function ShelfPage() {
 
 type Row = Pick<
   Book,
-  'id' | 'title' | 'issue' | 'publisher' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front'
 >
 
 async function Shelf() {
@@ -29,7 +29,7 @@ async function Shelf() {
   const [booksQuery, left, profileQuery, runsQuery, wishQuery] = await Promise.all([
     supabase
       .from('books')
-      .select('id, title, issue, publisher, year, grade, grade_source, value_cents, paid_cents, for_sale, ask_cents, for_trade, photo_front')
+      .select('id, title, issue, publisher, variant, year, grade, grade_source, value_cents, paid_cents, for_sale, ask_cents, for_trade, photo_front')
       .eq('owner_id', userId)
       .order('created_at', { ascending: false })
       .limit(5000),
@@ -64,6 +64,7 @@ async function Shelf() {
     title: b.title,
     issue: b.issue,
     publisher: b.publisher,
+    variantNote: b.variant,
     year: b.year,
     grade: b.grade === null ? null : Number(b.grade),
     source: b.grade_source,

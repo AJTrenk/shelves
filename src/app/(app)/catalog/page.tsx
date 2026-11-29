@@ -98,7 +98,10 @@ async function Results({ searchParams }: Props) {
                 <li key={s.id}>
                   <div>
                     <b>{s.name}</b>
-                    <p className="muted small">{describe(s)}</p>
+                    <p className="muted small">
+                      {describe(s)} ·{' '}
+                      <a href={`https://www.comics.org/series/${s.id}/covers/`} target="_blank" rel="noopener">See the covers at comics.org</a>
+                    </p>
                   </div>
                   <form action={trackSeries.bind(null, s.id, forKey, forTitle)}>
                     <button className="btn small" type="submit">{forTitle ? 'This is the one' : 'Track this series'}</button>

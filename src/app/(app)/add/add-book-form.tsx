@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
+import { PublisherPicker, VariantPicker, variantValue } from '@/components/book-fields'
 import { DefectList, Stamp } from '@/components/book-bits'
-import { AI_MONTHLY_ALLOWANCE, formatGrade, gradeLabel, SCALE, type GradeResult } from '@/lib/books'
+import { AI_MONTHLY_ALLOWANCE, formatGrade, gradeLabel, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
 import { PHOTO_BUCKET } from '@/lib/env'
 import { createClient } from '@/lib/supabase/client'
 import { addBook } from './actions'
@@ -16,7 +17,7 @@ const SLOTS = [
 type SlotKey = (typeof SLOTS)[number]['key']
 type Photo = { blob: Blob; preview: string }
 
-const BLANK = { title: '', issue: '', publisher: '', year: '', value: '', paid: '', boughtOn: '' }
+const BLANK = { title: '', issue: '', publisher: '', variant: '', year: '', value: '', paid: '', boughtOn: '' }
 
 /** Shrinks a phone photo to a size that uploads fast and that Claude reads well. */
 async function shrink(file: File): Promise<Photo> {
@@ -46,6 +47,9 @@ export function AddBookForm({
   // 'later' (save ungraded), 'ai' (use the estimate) or a grade the member picked.
   const [gradeChoice, setGradeChoice] = useState('later')
   const [certified, setCertified] = useState(false)
+  const [isVariant, setIsVariant] = useState(false)
+  // Bumped after each save, so the pickers start fresh for the next book.
+  const [round, setRound] = useState(0)
   const [result, setResult] = useState<GradeResult | null>(null)
   const [left, setLeft] = useState(aiLeft)
   const [grading, setGrading] = useState(false)
@@ -93,14 +97,16 @@ export function AddBookForm({
       setResult(estimate)
       setGradeChoice('ai')
       // Fill in what Claude read from the cover, without overwriting what the member typed.
-      const { title, issue, publisher, year } = estimate.identified
+      const { title, issue, publisher, year, variant } = estimate.identified
       setFields((f) => ({
         ...f,
         title: f.title || title || '',
         issue: f.issue || issue || '',
-        publisher: f.publisher || publisher || '',
+        publisher: f.publisher || tidyPublisher(publisher),
         year: f.year || (year ? String(year) : ''),
+        variant: f.variant || variant || '',
       }))
+      if (variant) setIsVariant(true)
     } catch (error) {
       if ((error as Error).name !== 'AbortError') setGradeError('The estimate did not finish. Check your connection and try again.')
     } finally {
@@ -131,6 +137,7 @@ export function AddBookForm({
       }
       const outcome = await addBook({
         ...fields,
+        variant: variantValue(isVariant, fields.variant),
         grading: gradeChoice === 'later' || gradeChoice === 'ai' ? gradeChoice : 'own',
         ownGrade: gradeChoice === 'later' || gradeChoice === 'ai' ? null : Number(gradeChoice),
         certified,
@@ -142,6 +149,8 @@ export function AddBookForm({
         Object.values(photos).forEach((p) => URL.revokeObjectURL(p.preview))
         setPhotos({})
         setFields(BLANK)
+        setIsVariant(false)
+        setRound((n) => n + 1)
         setGradeChoice('later')
         setCertified(false)
         setResult(null)
@@ -208,13 +217,14 @@ export function AddBookForm({
         <div className="row2">
           <div className="field">
             <label htmlFor="a-pub">Publisher</label>
-            <input id="a-pub" type="text" autoComplete="off" maxLength={60} placeholder="Marvel" value={fields.publisher} onChange={set('publisher')} />
+            <PublisherPicker key={round} id="a-pub" value={fields.publisher} onChange={(publisher) => setFields((f) => ({ ...f, publisher }))} />
           </div>
           <div className="field">
             <label htmlFor="a-year">Year</label>
             <input id="a-year" type="number" min={1900} max={2100} placeholder="1988" value={fields.year} onChange={set('year')} />
           </div>
         </div>
+        <VariantPicker id="a-variant" on={isVariant} text={fields.variant} onToggle={setIsVariant} onText={(variant) => setFields((f) => ({ ...f, variant }))} />
         <div className="row2">
           <div className="field">
             <label htmlFor="a-value">Your value estimate ($)</label>

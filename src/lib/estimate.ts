@@ -54,6 +54,7 @@ export function checkEstimate(d: Record<string, unknown> | null, model: string):
         issue: textOrNull(d.issue, 12)?.replace(/^#/, '') ?? null,
         publisher: textOrNull(d.publisher, 60),
         year: Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : null,
+        variant: textOrNull(d.variant, 60),
       },
     },
   }

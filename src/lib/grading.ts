@@ -16,6 +16,10 @@ const tool: Anthropic.Tool = {
       issue: { type: ['string', 'null'], description: 'Issue number without the # sign, if readable.' },
       publisher: { type: ['string', 'null'] },
       year: { type: ['integer', 'null'], description: 'Cover year, if known.' },
+      variant: {
+        type: ['string', 'null'],
+        description: 'Only if the cover itself shows this copy is not the regular edition (a printed variant label, a newsstand barcode on a book also sold direct, a later printing notice): which one, in at most 6 words. Otherwise null.',
+      },
       grade: { type: 'number', description: `One of: ${SCALE.join(', ')}` },
       low: { type: 'number', description: 'Lowest plausible grade.' },
       high: { type: 'number', description: 'Highest plausible grade.' },

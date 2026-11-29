@@ -3,13 +3,15 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Cover, ListingChips, Stamp } from '@/components/book-bits'
-import { bookName, money, SOURCE_LABEL, type GradeSource } from '@/lib/books'
+import { bookName, money, SOURCE_LABEL, variantLabel, type GradeSource } from '@/lib/books'
 
 export type GridBook = {
   id: string
   title: string
   issue: string
   publisher: string | null
+  /** Which variant cover, if it is not the regular one. */
+  variantNote?: string | null
   year: number | null
   grade: number | null
   source: GradeSource | null
@@ -51,7 +53,7 @@ export function BookGrid({
     if (filter === 'sale' && !b.askCents) return false
     if (filter === 'trade' && !b.forTrade) return false
     if (filter === 'unlisted' && (b.askCents || b.forTrade)) return false
-    return !needle || `${b.title} ${b.issue} ${b.publisher ?? ''} ${b.seller ?? ''}`.toLowerCase().includes(needle)
+    return !needle || `${b.title} ${b.issue} ${b.publisher ?? ''} ${b.variantNote ?? ''} ${b.seller ?? ''}`.toLowerCase().includes(needle)
   })
   // Books arrive newest first, so "new" keeps the order as it is.
   if (sort === 'value') shown.sort((a, b) => (b.valueCents ?? b.askCents ?? 0) - (a.valueCents ?? a.askCents ?? 0))
@@ -94,6 +96,7 @@ export function BookGrid({
                 <Stamp grade={b.grade} />
                 <Cover book={b} src={b.photo} />
                 <span className="t">{bookName(b)}</span>
+                {b.variantNote ? <span className="muted small">{variantLabel(b.variantNote)}</span> : null}
                 <span className="m">
                   <span className="num">
                     {shelf ? money(b.valueCents ?? 0) : b.askCents ? money(b.askCents) : 'Trade only'}

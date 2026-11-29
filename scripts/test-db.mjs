@@ -273,4 +273,19 @@ assert.equal((await as('authenticated', C, 'delete from public.series_match_decl
 await fails(as('anon', null, 'select * from public.series_match_declines'), /permission denied/)
 assert.equal((await as('authenticated', B, `delete from public.series_match_declines where title_key = 'daredevil' returning 1`)).rows.length, 1)
 
+// Variant covers: marked on the book, shown on listings, and kept out of the combined price figures.
+// (Member B switched price sharing off above, so C owns the variant.)
+const v1 = (await as('authenticated', C, `insert into public.books (title, issue, title_key, issue_key, paid_cents, variant) values ('Spawn', '1', 'spawn', '1', 900000, 'Black and white') returning id`)).rows[0]
+for (const uid of [C, D, E]) await as('authenticated', uid, `insert into public.books (title, issue, title_key, issue_key, paid_cents) values ('Spawn', '1', 'spawn', '1', 1000)`)
+assert.equal((await points(`title_key = 'spawn' and variant`)).length, 1)
+const spawn = (await as('authenticated', D, `select * from public.price_summary('spawn', '1')`)).rows
+assert.equal(spawn.length, 1); assert.equal(spawn[0].members, 3); assert.equal(spawn[0].mid_cents, 1000)   // the $9,000 variant is not in it
+await as('authenticated', C, `update public.books set variant = null where id = $1`, [v1.id])
+assert.equal((await points(`title_key = 'spawn' and variant`)).length, 0)
+await as('authenticated', C, `update public.books set variant = 'Black and white', for_trade = true where id = $1`, [v1.id])
+assert.equal((await as('authenticated', D, `select variant from public.listings where id = $1`, [v1.id])).rows[0].variant, 'Black and white')
+await fails(as('authenticated', C, `update public.books set variant = '' where id = $1`, [v1.id]), /check constraint/)
+await as('authenticated', C, `select * from public.record_sale($1, 800000, null)`, [v1.id])
+assert.equal((await points(`book_id = '${v1.id}' and kind = 'sold'`))[0].variant, true)
+
 console.log('Database rules: all checks passed')

@@ -34,6 +34,22 @@ export function snapToScale(value: unknown): number | null {
   return SCALE.reduce((best, step) => (Math.abs(step - n) < Math.abs(best - n) ? step : best), SCALE[0] as number)
 }
 
+/** What is saved for a variant the member ticked but did not describe. */
+export const PLAIN_VARIANT = 'Variant cover'
+
+/** "Variant: Cover B", or just "Variant cover" when the member did not say which. */
+export const variantLabel = (variant: string) => (variant === PLAIN_VARIANT ? variant : `Variant: ${variant}`)
+
+/** The publishers offered by name. Any other is typed in. */
+export const PUBLISHERS = ['Marvel', 'DC Comics', 'Dark Horse Comics', 'Image']
+
+/** "Marvel Comics", "DC" and "dark horse" become the names in the list; anything else is kept as typed. */
+export function tidyPublisher(raw: string | null | undefined) {
+  const name = (raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)
+  const key = name.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ comics?$/, '')
+  return PUBLISHERS.find((p) => p.toLowerCase().replace(/ comics$/, '') === key) ?? name
+}
+
 /** 1250 as "$12.50". Always dollars and cents. */
 export function money(cents: number) {
   const dollars = (cents || 0) / 100
@@ -67,6 +83,8 @@ export type Book = {
   title: string
   issue: string
   publisher: string | null
+  /** Which variant cover this copy is. Null for the regular cover. */
+  variant: string | null
   year: number | null
   note: string | null
   /** Null until the member grades the book. */
@@ -113,7 +131,7 @@ export type PriceSummary = {
 /** A listed book as other members see it. */
 export type Listing = Pick<
   Book,
-  'id' | 'owner_id' | 'title' | 'issue' | 'publisher' | 'year' | 'note' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'owner_id' | 'title' | 'issue' | 'publisher' | 'variant' | 'year' | 'note' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front'
 > & { seller: string }
 
 /** The result of one AI estimate, as the browser receives it. */
@@ -125,6 +143,6 @@ export type GradeResult = {
   defects: Defect[]
   summary: string
   photoNotes: string
-  identified: { title: string | null; issue: string | null; publisher: string | null; year: number | null }
+  identified: { title: string | null; issue: string | null; publisher: string | null; year: number | null; variant: string | null }
   left: number
 }
