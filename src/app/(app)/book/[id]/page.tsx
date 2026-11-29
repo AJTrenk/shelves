@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { requireUser } from '@/lib/auth'
-import { bookName, bookValue, formatGrade, gradeLabel, money, SCALE, SOURCE_LABEL, type Book, type PriceSummary } from '@/lib/books'
+import { bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, type Book, type PriceSummary } from '@/lib/books'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
@@ -40,7 +40,7 @@ export default function BookPage(props: Props) {
 
 const PRICE_LABEL = { paid: 'What members paid', asking: 'Asking prices', sold: 'Sold for' }
 
-const dollars = (cents: number | null) => (cents ? String(Math.round(cents / 100)) : '')
+const dollars = priceInput
 
 async function BookDetail({ params, searchParams }: Props) {
   const [{ id }, query, { supabase, userId }] = await Promise.all([params, searchParams, requireUser()])
@@ -187,8 +187,8 @@ async function BookDetail({ params, searchParams }: Props) {
               <div className="field"><label htmlFor="d-year">Year</label><input id="d-year" name="year" type="number" min={1900} max={2100} defaultValue={b.year ?? ''} /></div>
             </div>
             <div className="row2">
-              <div className="field"><label htmlFor="d-value">Your value estimate ($)</label><input id="d-value" name="value" type="number" min={0} step={1} inputMode="decimal" placeholder="Same as what you paid" defaultValue={dollars(b.value_cents)} /></div>
-              <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={1} inputMode="decimal" defaultValue={dollars(b.paid_cents)} /></div>
+              <div className="field"><label htmlFor="d-value">Your value estimate ($)</label><input id="d-value" name="value" type="number" min={0} step={0.01} inputMode="decimal" placeholder="Same as what you paid" defaultValue={dollars(b.value_cents)} /></div>
+              <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={dollars(b.paid_cents)} /></div>
             </div>
             <div className="field">
               <label htmlFor="d-bought">When you bought it</label>
@@ -207,7 +207,7 @@ async function BookDetail({ params, searchParams }: Props) {
             </label>
             <div className="field">
               <label htmlFor="l-ask">Asking price ($)</label>
-              <input id="l-ask" name="ask" type="number" min={1} step={1} inputMode="decimal" defaultValue={dollars(b.ask_cents ?? value.cents)} />
+              <input id="l-ask" name="ask" type="number" min={1} step={0.01} inputMode="decimal" defaultValue={dollars(b.ask_cents ?? value.cents)} />
             </div>
             <label className="check">
               <input type="checkbox" name="for_trade" defaultChecked={b.for_trade} />
@@ -228,7 +228,7 @@ async function BookDetail({ params, searchParams }: Props) {
                 Longbox price data anonymously, unless you switched that off under Account. It cannot be undone.
               </p>
               <div className="row2">
-                <div className="field"><label htmlFor="s-sold">Sold for ($)</label><input id="s-sold" name="sold" type="number" min={1} step={1} inputMode="decimal" required /></div>
+                <div className="field"><label htmlFor="s-sold">Sold for ($)</label><input id="s-sold" name="sold" type="number" min={1} step={0.01} inputMode="decimal" required /></div>
                 <div className="field"><label htmlFor="s-on">Date sold</label><input id="s-on" name="sold_on" type="date" /></div>
               </div>
               <div><button className="btn ghost" type="submit">Record the sale and remove the book</button></div>

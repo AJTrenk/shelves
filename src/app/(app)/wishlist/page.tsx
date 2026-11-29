@@ -32,7 +32,7 @@ export default function WishlistPage(props: Props) {
             <div className="field"><label htmlFor="w-issue">Issue</label><input id="w-issue" name="issue" type="text" required maxLength={12} autoComplete="off" placeholder="168" /></div>
           </div>
           <div className="row2">
-            <div className="field"><label htmlFor="w-max">Most I would pay ($)</label><input id="w-max" name="max" type="number" min={0} step={1} inputMode="decimal" placeholder="Optional" /></div>
+            <div className="field"><label htmlFor="w-max">Most I would pay ($)</label><input id="w-max" name="max" type="number" min={0} step={0.01} inputMode="decimal" placeholder="Optional" /></div>
             <div className="field"><label htmlFor="w-note">Note</label><input id="w-note" name="note" type="text" maxLength={280} placeholder="Optional" /></div>
           </div>
           <p className="muted small">Only you see your wishlist.</p>

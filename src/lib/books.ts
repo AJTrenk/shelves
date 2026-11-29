@@ -34,7 +34,14 @@ export function snapToScale(value: unknown): number | null {
   return SCALE.reduce((best, step) => (Math.abs(step - n) < Math.abs(best - n) ? step : best), SCALE[0] as number)
 }
 
-export const money = (cents: number) => '$' + Math.round((cents || 0) / 100).toLocaleString('en-US')
+/** 1250 as "$12.50". Always dollars and cents. */
+export function money(cents: number) {
+  const dollars = (cents || 0) / 100
+  return (dollars < 0 ? '-$' : '$') + Math.abs(dollars).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+/** 1250 as "12.50", for a price box. Blank when there is no price. */
+export const priceInput = (cents: number | null | undefined) => (cents ? (cents / 100).toFixed(2) : '')
 
 /** "$1,250" or "1250.50" typed by a member, as whole cents. Blank or invalid is 0. */
 export function toCents(input: unknown): number {

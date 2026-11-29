@@ -218,11 +218,11 @@ export function AddBookForm({
         <div className="row2">
           <div className="field">
             <label htmlFor="a-value">Your value estimate ($)</label>
-            <input id="a-value" type="number" min={0} step={1} inputMode="decimal" placeholder="Same as what you paid" value={fields.value} onChange={set('value')} />
+            <input id="a-value" type="number" min={0} step={0.01} inputMode="decimal" placeholder="Same as what you paid" value={fields.value} onChange={set('value')} />
           </div>
           <div className="field">
             <label htmlFor="a-paid">What you paid ($)</label>
-            <input id="a-paid" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={fields.paid} onChange={set('paid')} />
+            <input id="a-paid" type="number" min={0} step={0.01} inputMode="decimal" placeholder="0.00" value={fields.paid} onChange={set('paid')} />
           </div>
         </div>
         <div className="field">

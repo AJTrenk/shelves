@@ -17,12 +17,12 @@ export const wishKey = (titleKeyValue: string, issue: string) => `${titleKeyValu
 
 /** A member's runs, each with the catalog series it is matched to (if any). */
 export const RUN_COLUMNS =
-  'title_key, title, first_issue, last_issue, catalog:catalog_series(id, name, publisher, year_began, year_ended, issues, fetched_at)'
+  'title_key, title, first_issue, last_issue, auto_matched, catalog:catalog_series(id, name, publisher, year_began, year_ended, issues, fetched_at)'
 
 /** The member's books grouped into series, with missing issues worked out. */
 export async function loadSeries(supabase: SupabaseClient, userId: string) {
   const [books, runs] = await Promise.all([
-    supabase.from('books').select('id, title, issue, publisher').eq('owner_id', userId).limit(5000),
+    supabase.from('books').select('id, title, issue, publisher, year').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
   ])
   if (books.error) throw new Error(books.error.message)

@@ -37,7 +37,7 @@ export function issueNumber(issue: string) {
   return /^\d{1,5}$/.test(text) ? Number(text) : null
 }
 
-export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null }
+export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null }
 
 /** The catalog series a member's series is matched to. */
 export type CatalogMatch = {
@@ -55,6 +55,8 @@ export type Run = {
   title: string
   first_issue: number | null
   last_issue: number | null
+  /** True when Longbox made the catalog match itself. */
+  auto_matched?: boolean
   catalog: CatalogMatch | null
 }
 
@@ -67,6 +69,8 @@ export type Series = {
   /** True when the run comes from the catalog or from the member; false when it is inferred. */
   hasGoal: boolean
   catalog: CatalogMatch | null
+  /** True when Longbox matched the series to the catalog by itself. */
+  auto: boolean
   /** The first and last issue of the run. Null for a whole catalog series, or when there is nothing to go on. */
   first: number | null
   last: number | null
@@ -126,6 +130,7 @@ export function buildSeries(books: SeriesBook[], runs: Run[]): Series[] {
       books: owned,
       hasGoal: Boolean(goal),
       catalog: goal?.catalog ?? null,
+      auto: Boolean(goal?.catalog && goal.auto_matched),
       first,
       last,
       have: run.length - missing.length,
