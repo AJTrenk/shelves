@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { Logo } from '@/components/book-bits'
 import { Links, NavLinks } from '@/components/nav-links'
@@ -15,6 +16,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <NavLinks />
           </Suspense>
           <form action={logout} className="out">
+            <Link className="btn ghost small" href="/account">Account</Link>
             <button className="btn ghost small" type="submit">Log out</button>
           </form>
         </div>

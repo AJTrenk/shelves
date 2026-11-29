@@ -161,4 +161,102 @@ await fails(as('authenticated', B, `insert into public.series_runs (title_key, t
 await fails(as('authenticated', B, `insert into public.series_runs (title_key, title, catalog_series_id) values ('ghost', 'Ghost', 4242)`), /foreign key/)
 await fails(as('authenticated', B, `update public.series_runs set catalog_series_id = null, first_issue = null, last_issue = null where title_key = 'daredevil'`), /check constraint/)
 
+// Price data. Members never read price points; they get combined figures once three members have a price.
+const D = 'dddddddd-0000-4000-8000-000000000004'
+const E = 'eeeeeeee-0000-4000-8000-000000000005'
+await db.query(`insert into auth.users values ($1, '{"handle":"dee"}'), ($2, '{"handle":"eve"}')`, [D, E])
+const points = async (where = 'true') => (await db.query(`select * from public.price_points where ${where} order by kind, cents`)).rows
+const before = (await points()).length
+const hulk = (uid, paid, extra = '', vals = '') =>
+  as('authenticated', uid, `insert into public.books (title, issue, title_key, issue_key, paid_cents${extra}) values ('Hulk', '181', 'hulk', '181', ${paid}${vals}) returning *`)
+const summary = async (uid) => (await as('authenticated', uid, `select * from public.price_summary('hulk', '181')`)).rows
+const hA = (await hulk(A, 30000, ', bought_on, grade, grade_source', `, '2020-05-01', 6.0, 'owner'`)).rows[0]
+const hB = (await hulk(B, 50000)).rows[0]
+assert.equal((await points()).length, before + 2)
+assert.deepEqual(await summary(A), []) // two members: nothing shown
+await fails(as('authenticated', A, 'select * from public.price_points'), /permission denied/)
+await fails(as('authenticated', A, `insert into public.price_points (member_id, book_id, kind, title_key, issue_key, cents) values ($1, $2, 'paid', 'hulk', '181', 1)`, [A, hA.id]), /permission denied/)
+await fails(as('anon', null, `select * from public.price_summary('hulk', '181')`), /permission denied/)
+await fails(as('authenticated', A, `select public.price_points_fill(null)`), /permission denied/)
+
+// One member with several copies still counts once.
+await hulk(A, 90000)
+assert.deepEqual(await summary(A), [])
+await as('authenticated', A, `delete from public.books where title_key = 'hulk' and paid_cents = 90000`)
+assert.equal((await points(`title_key = 'hulk'`)).length, 2) // a removed book takes its prices with it
+
+const hC = (await hulk(C, 40000)).rows[0]
+let paid = (await summary(D))[0]
+assert.equal(paid.kind, 'paid'); assert.equal(paid.members, 3); assert.equal(paid.mid_cents, 40000)
+assert.equal(paid.low_cents, null); assert.equal(paid.high_cents, null) // lowest and highest wait for five members
+assert.equal(Number(paid.low_grade), 6); assert.equal(Number(paid.high_grade), 6)
+assert.equal((await points(`book_id = '${hA.id}'`))[0].happened_on.toISOString().slice(0, 10), '2020-05-01')
+
+// Editing the book edits its price point; a book with no purchase price has none.
+await as('authenticated', C, `update public.books set paid_cents = 44000 where id = $1`, [hC.id])
+assert.equal((await summary(A))[0].mid_cents, 44000)
+await as('authenticated', C, `update public.books set paid_cents = 0 where id = $1`, [hC.id])
+assert.deepEqual(await summary(A), [])
+await as('authenticated', C, `update public.books set paid_cents = 40000 where id = $1`, [hC.id])
+
+// Opting out removes what a member paid; opting back in restores it. Only their own switch moves.
+await as('authenticated', B, `select public.set_price_sharing(false)`)
+assert.deepEqual(await summary(A), [])
+await as('authenticated', B, `update public.books set paid_cents = 51000 where id = $1`, [hB.id]) // stays out while off
+assert.equal((await points(`member_id = '${B}'`)).length, 0)
+assert.equal((await db.query(`select count(*)::int n from public.profiles where share_prices`)).rows[0].n, 4)
+await as('authenticated', B, `select public.set_price_sharing(true)`)
+assert.equal((await summary(A))[0].members, 3)
+await fails(as('anon', null, `select public.set_price_sharing(false)`), /permission denied/)
+await fails(as('authenticated', A, 'select share_prices from public.profiles'), /permission denied/) // who shares is private
+assert.equal((await as('authenticated', A, 'select count(*)::int n from (select id, handle from public.profiles) p')).rows[0].n, 5)
+assert.equal((await as('authenticated', B, 'select public.price_sharing() on_')).rows[0].on_, true)
+// Changing the switch on the profile row directly has the same effect.
+await as('authenticated', B, `update public.profiles set share_prices = false where id = $1`, [B])
+assert.equal((await points(`member_id = '${B}'`)).length, 0)
+assert.equal((await as('authenticated', A, `update public.profiles set share_prices = false where id = $1 returning id`, [B])).rows.length, 0)
+await as('authenticated', B, `select public.set_price_sharing(true)`)
+assert.equal((await points(`member_id = '${B}'`)).length, 1)
+
+// Five members: the range appears.
+await hulk(D, 20000); await hulk(E, 60000)
+paid = (await summary(A))[0]
+assert.equal(paid.members, 5); assert.equal(paid.low_cents, 20000); assert.equal(paid.mid_cents, 40000); assert.equal(paid.high_cents, 60000)
+
+// Asking prices: logged when a book is listed, kept when the member opts out, dated when the price moves.
+for (const [uid, id, ask] of [[A, hA.id, 70000], [B, hB.id, 80000], [C, hC.id, 90000]]) {
+  await as('authenticated', uid, `update public.books set for_sale = true, ask_cents = $2 where id = $1`, [id, ask])
+}
+await db.query(`update public.price_points set happened_on = '2026-01-01' where kind = 'asking'`)
+await as('authenticated', A, `update public.books set note = 'signed' where id = $1`, [hA.id])
+assert.equal((await points(`book_id = '${hA.id}' and kind = 'asking'`))[0].happened_on.toISOString().slice(0, 10), '2026-01-01')
+await as('authenticated', A, `update public.books set ask_cents = 75000 where id = $1`, [hA.id])
+assert.notEqual((await points(`book_id = '${hA.id}' and kind = 'asking'`))[0].happened_on.toISOString().slice(0, 10), '2026-01-01')
+await as('authenticated', C, `select public.set_price_sharing(false)`)
+const kinds = Object.fromEntries((await summary(E)).map((r) => [r.kind, r]))
+assert.equal(kinds.asking.members, 3); assert.equal(kinds.asking.mid_cents, 80000)
+assert.equal(kinds.paid.members, 4)
+await as('authenticated', C, `select public.set_price_sharing(true)`)
+
+// Selling: only the owner can, the book leaves, and its paid, asking and sold prices stay.
+await fails(as('authenticated', B, `select * from public.record_sale($1, 65000, null)`, [hA.id]), /not in your collection/)
+await fails(as('authenticated', A, `select * from public.record_sale($1, 0, null)`, [hA.id]), /needs a price/)
+await fails(as('anon', null, `select * from public.record_sale($1, 65000, null)`, [hA.id]), /permission denied/)
+await as('authenticated', A, `update public.books set photo_front = $2 where id = $1`, [hA.id, `${A}/hulk.jpg`])
+const sale = (await as('authenticated', A, `select * from public.record_sale($1, 65000, '2026-11-20')`, [hA.id])).rows[0]
+assert.equal(sale.photo_front, `${A}/hulk.jpg`)
+assert.equal((await db.query(`select count(*)::int n from public.books where id = $1`, [hA.id])).rows[0].n, 0)
+assert.deepEqual((await points(`book_id = '${hA.id}'`)).map((r) => [r.kind, r.cents]), [['paid', 30000], ['asking', 75000], ['sold', 65000]])
+assert.equal((await summary(E)).some((r) => r.kind === 'sold'), false) // one sale: not shown
+
+// A member who opted out can sell without leaving a price behind.
+await as('authenticated', B, `select public.set_price_sharing(false)`)
+await as('authenticated', B, `select * from public.record_sale($1, 99000, null)`, [hB.id])
+assert.deepEqual((await points(`book_id = '${hB.id}'`)).map((r) => r.kind), ['asking'])
+
+// Closing an account takes the member's prices with it.
+assert.ok((await points(`member_id = '${A}'`)).length > 0)
+await db.query(`delete from auth.users where id = $1`, [A])
+assert.equal((await points(`member_id = '${A}'`)).length, 0)
+
 console.log('Database rules: all checks passed')

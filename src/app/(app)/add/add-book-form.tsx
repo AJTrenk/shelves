@@ -16,7 +16,7 @@ const SLOTS = [
 type SlotKey = (typeof SLOTS)[number]['key']
 type Photo = { blob: Blob; preview: string }
 
-const BLANK = { title: '', issue: '', publisher: '', year: '', value: '', paid: '' }
+const BLANK = { title: '', issue: '', publisher: '', year: '', value: '', paid: '', boughtOn: '' }
 
 /** Shrinks a phone photo to a size that uploads fast and that Claude reads well. */
 async function shrink(file: File): Promise<Photo> {
@@ -225,7 +225,14 @@ export function AddBookForm({
             <input id="a-paid" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={fields.paid} onChange={set('paid')} />
           </div>
         </div>
-        <p className="muted small">There is no price feed yet, so you enter the value yourself. Leave it blank and Longbox counts what you paid. Only you see the value and what you paid.</p>
+        <div className="field">
+          <label htmlFor="a-bought">When you bought it</label>
+          <input id="a-bought" type="date" value={fields.boughtOn} onChange={set('boughtOn')} />
+        </div>
+        <p className="muted small">
+          Leave the value blank and Longbox counts what you paid. Nobody else ever sees your value or what you paid.
+          What you paid helps build Longbox price data, anonymously; you can switch that off under Account.
+        </p>
         <div className="field">
           <label htmlFor="a-own">Grade</label>
           <select id="a-own" value={gradeChoice} onChange={(e) => setGradeChoice(e.target.value)}>

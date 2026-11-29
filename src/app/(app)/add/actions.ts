@@ -2,8 +2,8 @@
 
 import { refresh } from 'next/cache'
 import { requireUser } from '@/lib/auth'
-import { isOnScale, toCents } from '@/lib/books'
-import { titleKey } from '@/lib/series'
+import { isOnScale, toCents, toDate } from '@/lib/books'
+import { issueKey, titleKey } from '@/lib/series'
 
 export type NewBook = {
   title: string
@@ -12,6 +12,7 @@ export type NewBook = {
   year: string
   value: string
   paid: string
+  boughtOn: string
   /** 'later' saves the book ungraded, 'ai' uses the estimate in `aiGradeId`, 'own' uses `ownGrade`. */
   grading: 'later' | 'ai' | 'own'
   ownGrade: number | null
@@ -40,6 +41,9 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
     owner_id: userId,
     title,
     issue,
+    title_key: titleKey(title),
+    issue_key: issueKey(issue),
+    bought_on: toDate(input.boughtOn),
     publisher: input.publisher.trim().slice(0, 60) || null,
     year: year >= 1900 && year <= 2100 ? year : null,
     // For an AI grade the database fills in the real numbers from the estimate.

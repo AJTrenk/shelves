@@ -77,7 +77,30 @@ export type Book = {
   photo_front: string | null
   photo_back: string | null
   photo_spine: string | null
+  /** When the member bought it, if they said. */
+  bought_on: string | null
   created_at: string
+}
+
+/** "2026-11-28" from a date field, or null when it is blank, malformed or in the future. */
+export function toDate(input: unknown) {
+  const text = String(input ?? '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text))) return null
+  return text >= '1930-01-01' && Date.parse(text) <= Date.now() + 86_400_000 ? text : null
+}
+
+/**
+ * Combined price figures for one issue, shown only when 3 or more members
+ * stand behind them. The lowest and highest arrive once 5 do.
+ */
+export type PriceSummary = {
+  kind: 'paid' | 'asking' | 'sold'
+  members: number
+  low_cents: number | null
+  mid_cents: number
+  high_cents: number | null
+  low_grade: number | null
+  high_grade: number | null
 }
 
 /** A listed book as other members see it. */
