@@ -1,14 +1,21 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AI_MONTHLY_ALLOWANCE } from '@/lib/books'
+import { PLANS, type PlanId } from '@/lib/books'
 
-/** Free AI grades the member has left this calendar month (UTC, matching the database). */
-export async function aiGradesLeft(supabase: SupabaseClient, userId: string) {
+/** The plan a member is on. No membership record means the free plan. */
+export async function memberPlan(supabase: SupabaseClient, userId: string): Promise<PlanId> {
+  const { data } = await supabase.from('memberships').select('plan').eq('member_id', userId).maybeSingle()
+  const plan = data?.plan as PlanId | undefined
+  return plan && plan in PLANS ? plan : 'free'
+}
+
+/** AI grades the member has left this calendar month (UTC, matching the database), and their monthly limit. */
+export async function aiGrades(supabase: SupabaseClient, userId: string) {
   const now = new Date()
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
-  const { count } = await supabase
-    .from('ai_grades')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .gte('created_at', monthStart)
-  return Math.max(0, AI_MONTHLY_ALLOWANCE - (count ?? 0))
+  const [plan, { count }] = await Promise.all([
+    memberPlan(supabase, userId),
+    supabase.from('ai_grades').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', monthStart),
+  ])
+  const limit = PLANS[plan].grades
+  return { plan, limit, left: Math.max(0, limit - (count ?? 0)) }
 }

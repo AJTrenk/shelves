@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
-import { aiGradesLeft } from '@/lib/allowance'
+import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { AI_MONTHLY_ALLOWANCE, bookValue, money, type Book } from '@/lib/books'
+import { bookValue, money, type Book } from '@/lib/books'
 import { RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
@@ -26,14 +26,14 @@ type Row = Pick<
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, left, profileQuery, runsQuery, wishQuery] = await Promise.all([
+  const [booksQuery, grades, profileQuery, runsQuery, wishQuery] = await Promise.all([
     supabase
       .from('books')
       .select('id, title, issue, publisher, variant, year, grade, grade_source, value_cents, paid_cents, for_sale, ask_cents, for_trade, photo_front')
       .eq('owner_id', userId)
       .order('created_at', { ascending: false })
       .limit(5000),
-    aiGradesLeft(supabase, userId),
+    aiGrades(supabase, userId),
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
     supabase.from('wishlist').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
@@ -115,8 +115,8 @@ async function Shelf() {
               <b>{wishQuery.count ?? 0}</b>
             </Link>
             <div className="tile wide">
-              <span className="lbl">Free AI grades left this month</span>
-              <b>{left} <span>of {AI_MONTHLY_ALLOWANCE}</span></b>
+              <span className="lbl">AI grades left this month</span>
+              <b>{grades.left} <span>of {grades.limit}</span></b>
             </div>
           </div>
           {publishers.length ? (

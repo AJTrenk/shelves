@@ -301,4 +301,33 @@ await fails(as('authenticated', C, 'delete from public.cover_reads'), /permissio
 await as('service_role', null, `update public.cover_reads set model = 'claude-haiku-5-5', input_tokens = 2300, output_tokens = 90 where user_id = $1`, [D])
 await as('service_role', null, `update public.ai_grades set input_tokens = 6500, output_tokens = 700`)
 
+// Accounts: name and phone are private to the member; a new login gets them from sign-up.
+const F = 'ffffffff-0000-4000-8000-000000000006'
+const G = '99999999-0000-4000-8000-000000000007'
+await db.query(`insert into auth.users values ($1, '{"handle":"fay","full_name":"  Fay Wray ","phone":"+12015550123"}'), ($2, '{"handle":"gus","full_name":"","phone":"201-555-0123"}')`, [F, G])
+assert.deepEqual((await as('authenticated', F, 'select full_name, phone from public.member_details')).rows, [{ full_name: 'Fay Wray', phone: '+12015550123' }])
+assert.deepEqual((await as('authenticated', G, 'select full_name, phone from public.member_details')).rows, [{ full_name: null, phone: null }])   // not in shape: left blank
+await as('authenticated', G, `update public.member_details set full_name = 'Gus G', phone = '+442071234567'`)
+assert.equal((await as('authenticated', G, 'select count(*)::int n from public.member_details')).rows[0].n, 1)   // only their own row
+assert.equal((await as('authenticated', F, `update public.member_details set full_name = 'x' where id = $1 returning id`, [G])).rows.length, 0)
+await fails(as('authenticated', G, `update public.member_details set phone = '2015550123'`), /check constraint/)
+await fails(as('authenticated', G, 'delete from public.member_details'), /permission denied/)
+await fails(as('anon', null, 'select * from public.member_details'), /permission denied/)
+assert.equal((await as('authenticated', C, 'select count(*)::int n from public.member_details')).rows[0].n, 1)   // members from before the change have a blank row
+
+// Plans: a member sees their own, and cannot change it.
+assert.deepEqual((await as('authenticated', F, 'select plan from public.memberships')).rows, [])   // no row means free
+await fails(as('authenticated', F, `insert into public.memberships (member_id, plan) values ($1, 'business')`, [F]), /permission denied/)
+await as('service_role', null, `insert into public.memberships (member_id, plan) values ($1, 'pro')`, [F])
+assert.deepEqual((await as('authenticated', F, 'select plan from public.memberships')).rows, [{ plan: 'pro' }])
+assert.deepEqual((await as('authenticated', G, 'select plan from public.memberships')).rows, [])
+await fails(as('authenticated', F, `update public.memberships set plan = 'business'`), /permission denied/)
+await fails(as('authenticated', F, 'delete from public.memberships'), /permission denied/)
+
+// Usage this month, for the Account page.
+await readClaim(F, 99); await readClaim(F, 99); await claim(F, 99)
+assert.deepEqual((await as('authenticated', F, 'select * from public.my_usage()')).rows, [{ grades_used: 1, reads_used: 2 }])
+assert.deepEqual((await as('authenticated', G, 'select * from public.my_usage()')).rows, [{ grades_used: 0, reads_used: 0 }])
+await fails(as('anon', null, 'select * from public.my_usage()'), /permission denied/)
+
 console.log('Database rules: all checks passed')

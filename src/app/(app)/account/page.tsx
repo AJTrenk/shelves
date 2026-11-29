@@ -1,11 +1,23 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
+import { memberPlan } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { setPriceSharing } from './actions'
+import { money, PLAN_IDS, PLANS } from '@/lib/books'
+import { saveDetails, setPriceSharing } from './actions'
 
 export const metadata: Metadata = { title: 'Account' }
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
+
+const SAVED: Record<string, string> = {
+  details: 'Your details are saved.',
+  password: 'Your password is changed.',
+}
+const ERRORS: Record<string, string> = {
+  name: 'Enter your name.',
+  phone: 'Enter a phone number with its area code, such as 201 555 0123.',
+}
 
 export default function AccountPage(props: Props) {
   return (
@@ -21,25 +33,74 @@ export default function AccountPage(props: Props) {
 }
 
 async function Account({ searchParams }: Props) {
-  const [query, { supabase, userId }] = await Promise.all([searchParams, requireUser()])
-  const [{ data, error }, sharing] = await Promise.all([
+  const [query, { supabase, userId, email }] = await Promise.all([searchParams, requireUser()])
+  const [profile, details, sharing, usage, plan] = await Promise.all([
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
+    supabase.from('member_details').select('full_name, phone').eq('id', userId).maybeSingle(),
     supabase.rpc('price_sharing'),
+    supabase.rpc('my_usage'),
+    memberPlan(supabase, userId),
   ])
-  if (error || sharing.error) throw new Error((error ?? sharing.error)?.message)
+  if (profile.error || sharing.error) throw new Error((profile.error ?? sharing.error)?.message)
+  const used = (Array.isArray(usage.data) ? usage.data[0] : usage.data) as { grades_used: number; reads_used: number } | null
+  const mine = PLANS[plan]
+  const saved = typeof query.saved === 'string' ? (SAVED[query.saved] ?? 'Saved.') : null
+  const problem = typeof query.error === 'string' ? (ERRORS[query.error] ?? 'That change could not be saved. Try again.') : null
 
   return (
-    <section className="auth" style={{ margin: 0, maxWidth: 620 }}>
-      {query.error ? (
-        <p className="note bad" role="alert">That change could not be saved. Try again.</p>
-      ) : query.saved ? (
-        <p className="note good" role="status">Saved.</p>
-      ) : null}
-      <div className="panel stack">
-        <span className="lbl">Member name</span>
-        <b>{data?.handle}</b>
-        <span className="muted small">Other members see this on books you list.</span>
+    <section className="auth" style={{ margin: 0, maxWidth: 680 }}>
+      {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
+
+      <form className="panel form" id="details" action={saveDetails}>
+        <h2>Your details</h2>
+        <div className="row2">
+          <div className="field">
+            <label htmlFor="ac-name">Name</label>
+            <input id="ac-name" name="name" type="text" autoComplete="name" required minLength={2} maxLength={80} defaultValue={details.data?.full_name ?? ''} />
+          </div>
+          <div className="field">
+            <label htmlFor="ac-phone">Phone number</label>
+            <input id="ac-phone" name="phone" type="tel" autoComplete="tel" required maxLength={30} placeholder="201 555 0123" defaultValue={details.data?.phone ?? ''} />
+          </div>
+        </div>
+        <div className="kv">
+          <div><span className="lbl">Email</span><b>{email ?? 'Not available'}</b></div>
+          <div><span className="lbl">Username</span><b>{profile.data?.handle}</b></div>
+          <div><span className="lbl">Password</span><b><Link href="/account/password">Change password</Link></b></div>
+        </div>
+        <p className="muted small">
+          Your name, email and phone number are private. Other members only ever see your username, on books you list.
+        </p>
+        <div><button className="btn" type="submit">Save details</button></div>
+      </form>
+
+      <div className="panel stack" id="plan">
+        <h2>Your plan: {mine.name}</h2>
+        <div className="kv">
+          <div><span className="lbl">AI grades this month</span><b>{used?.grades_used ?? 0} <span className="muted small">of {mine.grades} used</span></b></div>
+          <div><span className="lbl">Covers read this month</span><b>{used?.reads_used ?? 0} <span className="muted small">of {mine.reads} used</span></b></div>
+          <div><span className="lbl">Books in your collection</span><b>No limit</b></div>
+        </div>
+        <ul className="rows" style={{ marginTop: 0 }}>
+          {PLAN_IDS.map((id) => {
+            const p = PLANS[id]
+            return (
+              <li key={id}>
+                <div>
+                  <b>{p.name}</b>
+                  {id === plan ? <> <span className="chip ok">Your plan</span></> : null}
+                  <p className="muted small">
+                    {[`${p.grades} AI grades a month`, `${p.reads.toLocaleString('en-US')} covers read a month`, 'As many books as you like', ...p.extras].join(' · ')}
+                  </p>
+                </div>
+                <div className="num"><b>{p.monthlyCents ? `${money(p.monthlyCents)} a month` : 'Free'}</b></div>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="muted small">Paid plans are not open yet. When they are, you will be able to change plan here.</p>
       </div>
+
       <form className="panel form" action={setPriceSharing}>
         <h2>Longbox price data</h2>
         <p className="muted">
