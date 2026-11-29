@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Cover, ListingChips, Stamp } from '@/components/book-bits'
-import { bookName, money, SOURCE_LABEL, variantLabel, type GradeSource } from '@/lib/books'
+import { quickList, quickUnlist } from '@/app/(app)/shelf/actions'
+import { bookName, money, priceInput, SOURCE_LABEL, variantLabel, type GradeSource } from '@/lib/books'
 
 export type GridBook = {
   id: string
@@ -53,6 +54,8 @@ export function BookGrid({
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('new')
   const shelf = variant === 'shelf'
+  // Collection only: shows a price box under every book, to list several without opening each one.
+  const [listing, setListing] = useState(false)
 
   const needle = q.trim().toLowerCase()
   const shown = books.filter((b) => {
@@ -94,7 +97,18 @@ export function BookGrid({
           <option value="title">Title A to Z, then issue</option>
           <option value="issue">Issue number, low to high</option>
         </select>
+        {shelf && books.length ? (
+          <button className={listing ? 'btn small' : 'btn ghost small'} type="button" aria-pressed={listing} onClick={() => setListing((on) => !on)}>
+            {listing ? 'Done listing' : 'List books for sale'}
+          </button>
+        ) : null}
       </div>
+      {listing ? (
+        <p className="note" role="status">
+          Type an asking price under a book and press List. It goes on sale straight away, and other members see it in
+          the Marketplace. Unlist takes it off sale.
+        </p>
+      ) : null}
       <div className="grid">
         {shown.length === 0 ? (
           <p className="empty">{books.length === 0 ? empty : 'No books match. Clear the search or change the filter.'}</p>
@@ -124,7 +138,12 @@ export function BookGrid({
                 )}
               </>
             )
-            return shelf ? (
+            return shelf && listing ? (
+              <div className="book" key={b.id}>
+                <Link className="book-in" href={`/book/${b.id}`}>{card}</Link>
+                <QuickList book={b} />
+              </div>
+            ) : shelf ? (
               <Link className="book" key={b.id} href={`/book/${b.id}`}>{card}</Link>
             ) : (
               <div className="book" key={b.id}>{card}</div>
@@ -133,5 +152,53 @@ export function BookGrid({
         )}
       </div>
     </>
+  )
+}
+
+/** A price box under a collection card: list the book, change its asking price, or take it off sale. */
+function QuickList({ book }: { book: GridBook }) {
+  const [price, setPrice] = useState(priceInput(book.askCents))
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ good: boolean; text: string } | null>(null)
+  const listed = Boolean(book.askCents)
+
+  async function run(action: () => Promise<{ error: string | null }>, done: string) {
+    setBusy(true)
+    setNote(null)
+    try {
+      const { error } = await action()
+      setNote(error ? { good: false, text: error } : { good: true, text: done })
+      return !error
+    } catch {
+      setNote({ good: false, text: 'That did not go through. Try again.' })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      className="quick"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(() => quickList(book.id, price), listed ? 'Price updated' : 'Listed for sale')
+      }}
+    >
+      <input
+        type="number" min={0} step={0.01} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
+        placeholder="Price $" aria-label={`Asking price for ${bookName(book)}`} disabled={busy}
+      />
+      <button className="btn small" type="submit" disabled={busy}>{listed ? 'Update' : 'List'}</button>
+      {listed ? (
+        <button
+          className="btn ghost small" type="button" disabled={busy}
+          onClick={async () => { if (await run(() => quickUnlist(book.id), 'Taken off sale')) setPrice('') }}
+        >
+          Unlist
+        </button>
+      ) : null}
+      {note ? <span className={note.good ? 'small up' : 'small bad'} role={note.good ? 'status' : 'alert'}>{note.text}</span> : null}
+    </form>
   )
 }
