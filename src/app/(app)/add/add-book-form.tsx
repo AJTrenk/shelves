@@ -53,6 +53,8 @@ export function AddBookForm({
   const [result, setResult] = useState<GradeResult | null>(null)
   const [left, setLeft] = useState(aiLeft)
   const [grading, setGrading] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [readNote, setReadNote] = useState<{ good: boolean; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [gradeError, setGradeError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -71,11 +73,45 @@ export function AddBookForm({
         return { ...p, [key]: photo }
       })
       // A new photo makes the old estimate stale.
+      setReadNote(null)
       setResult(null)
       setGradeChoice((g) => (g === 'ai' ? 'later' : g))
       setGradeError(null)
     } catch {
       setGradeError('That photo could not be read. Try a JPEG or PNG.')
+    }
+  }
+
+  /** Fills in what Claude read from the cover, without overwriting what the member typed. */
+  function fillFrom({ title, issue, publisher, year, variant }: GradeResult['identified']) {
+    setFields((f) => ({
+      ...f,
+      title: f.title || title || '',
+      issue: f.issue || issue || '',
+      publisher: f.publisher || tidyPublisher(publisher),
+      year: f.year || (year ? String(year) : ''),
+      variant: f.variant || variant || '',
+    }))
+    if (variant) setIsVariant(true)
+  }
+
+  /** Reads the title, issue, publisher and year from the front cover. No grade, and no AI grade used. */
+  async function readCover() {
+    if (!photos.front) return setReadNote({ good: false, text: 'Add a front cover photo first.' })
+    setReading(true)
+    setReadNote(null)
+    const body = new FormData()
+    body.set('front', photos.front.blob, 'front.jpg')
+    try {
+      const response = await fetch('/api/read-cover', { method: 'POST', body })
+      const data = await response.json()
+      if (!response.ok) return setReadNote({ good: false, text: data.message ?? 'The cover could not be read. Try again.' })
+      fillFrom(data.identified)
+      setReadNote({ good: true, text: 'Filled in from the cover. Check it before you save.' })
+    } catch {
+      setReadNote({ good: false, text: 'The cover could not be read. Check your connection and try again.' })
+    } finally {
+      setReading(false)
     }
   }
 
@@ -96,17 +132,7 @@ export function AddBookForm({
       const estimate = data as GradeResult
       setResult(estimate)
       setGradeChoice('ai')
-      // Fill in what Claude read from the cover, without overwriting what the member typed.
-      const { title, issue, publisher, year, variant } = estimate.identified
-      setFields((f) => ({
-        ...f,
-        title: f.title || title || '',
-        issue: f.issue || issue || '',
-        publisher: f.publisher || tidyPublisher(publisher),
-        year: f.year || (year ? String(year) : ''),
-        variant: f.variant || variant || '',
-      }))
-      if (variant) setIsVariant(true)
+      fillFrom(estimate.identified)
     } catch (error) {
       if ((error as Error).name !== 'AbortError') setGradeError('The estimate did not finish. Check your connection and try again.')
     } finally {
@@ -155,6 +181,7 @@ export function AddBookForm({
         setCertified(false)
         setResult(null)
         setGradeError(null)
+        setReadNote(null)
         setSaving(false)
         return router.push('/shelf')
       }
@@ -201,9 +228,17 @@ export function AddBookForm({
           </div>
         </div>
         <div className="acts">
-          <button className="btn key" type="button" onClick={grade} disabled={grading || left <= 0}>Identify and grade</button>
+          <button className="btn" type="button" onClick={readCover} disabled={reading || grading}>
+            {reading ? 'Reading the cover' : 'Read the cover'}
+          </button>
+          <button className="btn key" type="button" onClick={grade} disabled={grading || reading || left <= 0}>Identify and grade</button>
           <span className="muted small">{left} of {AI_MONTHLY_ALLOWANCE} free AI grades left this month</span>
         </div>
+        <p className="muted small">
+          Read the cover fills in the title, issue, publisher and year from your photo. It does not grade the book and
+          does not use an AI grade.
+        </p>
+        {readNote ? <p className={readNote.good ? 'note good' : 'note bad'} role={readNote.good ? 'status' : 'alert'}>{readNote.text}</p> : null}
         <div className="row2">
           <div className="field">
             <label htmlFor="a-title">Title</label>

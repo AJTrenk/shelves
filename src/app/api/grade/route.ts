@@ -52,9 +52,9 @@ export async function POST(request: Request) {
 
   const known = Object.fromEntries(['title', 'issue', 'publisher', 'year'].map((k) => [k, String(form.get(k) ?? '').trim()]))
 
-  let outcome
+  let outcome, usage
   try {
-    outcome = await gradeFromPhotos(photos, known)
+    ;({ outcome, usage } = await gradeFromPhotos(photos, known))
   } catch (error) {
     // The request itself failed, so hand the grade back to the member.
     await admin.from('ai_grades').delete().eq('id', claimId)
@@ -64,6 +64,8 @@ export async function POST(request: Request) {
       : fail(502, 'ai_failed', 'The estimate did not finish. Try again.')
   }
 
+  // What the request cost is kept even when no grade came back, so the real price per grade can be checked.
+  await admin.from('ai_grades').update({ input_tokens: usage.inputTokens, output_tokens: usage.outputTokens }).eq('id', claimId)
   const left = await aiGradesLeft(admin, user.userId)
 
   if (!outcome.ok) {
