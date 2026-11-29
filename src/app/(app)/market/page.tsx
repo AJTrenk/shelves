@@ -45,7 +45,7 @@ async function Listings({ searchParams }: Props) {
     issue: l.issue,
     publisher: l.publisher,
     year: l.year,
-    grade: Number(l.grade),
+    grade: l.grade === null ? null : Number(l.grade),
     source: l.grade_source,
     photo: photoUrl(l.photo_front),
     askCents: l.ask_cents,

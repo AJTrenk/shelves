@@ -41,12 +41,15 @@ async function Shelf() {
   if (booksQuery.error) throw new Error(booksQuery.error.message)
   const rows = booksQuery.data as Row[]
 
-  let total = 0, paid = 0, gradeSum = 0
+  let total = 0, paid = 0, gradeSum = 0, graded = 0
   const byPublisher = new Map<string, number>()
   for (const b of rows) {
     total += b.value_cents
     paid += b.paid_cents
-    gradeSum += Number(b.grade)
+    if (b.grade !== null) {
+      gradeSum += Number(b.grade)
+      graded++
+    }
     const key = b.publisher || 'Other'
     byPublisher.set(key, (byPublisher.get(key) ?? 0) + b.value_cents)
   }
@@ -61,7 +64,7 @@ async function Shelf() {
     issue: b.issue,
     publisher: b.publisher,
     year: b.year,
-    grade: Number(b.grade),
+    grade: b.grade === null ? null : Number(b.grade),
     source: b.grade_source,
     photo: photoUrl(b.photo_front),
     askCents: b.for_sale ? b.ask_cents : null,
@@ -88,7 +91,7 @@ async function Shelf() {
           <div className="tiles">
             <div className="tile">
               <span className="lbl">Average grade</span>
-              <b>{rows.length ? (gradeSum / rows.length).toFixed(1) : '0.0'}</b>
+              <b>{graded ? (gradeSum / graded).toFixed(1) : '–'}</b>
             </div>
             <Link className="tile" href="/series">
               <span className="lbl">Series</span>

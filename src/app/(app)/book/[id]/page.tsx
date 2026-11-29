@@ -19,6 +19,7 @@ const SAVED: Record<string, string> = {
 const ERRORS: Record<string, string> = {
   price: 'Set an asking price of at least $1 to put the book up for sale.',
   title: 'A book needs a title.',
+  grade: 'Pick a grade from the list.',
   save: 'That change could not be saved. Try again.',
 }
 
@@ -45,7 +46,7 @@ async function BookDetail({ params, searchParams }: Props) {
   if (error) throw new Error(error.message)
   if (!data) notFound()
   const b = data as Book
-  const grade = Number(b.grade)
+  const grade = b.grade === null ? null : Number(b.grade)
   const key = titleKey(b.title)
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
@@ -60,7 +61,7 @@ async function BookDetail({ params, searchParams }: Props) {
           <div className="stack">
             <Stamp grade={grade} big />
             <p className="muted small">
-              {SOURCE_LABEL[b.grade_source]}
+              {b.grade_source ? SOURCE_LABEL[b.grade_source] : 'Not graded yet. Set a grade below whenever you are ready'}
               {b.grade_low && b.grade_high ? `. Likely range ${formatGrade(b.grade_low)} to ${formatGrade(b.grade_high)}` : ''}
               {b.grade_source === 'ai' ? '. Not a certified grade.' : '.'}
             </p>
@@ -97,10 +98,11 @@ async function BookDetail({ params, searchParams }: Props) {
           ) : null}
 
           <form className="box" action={saveGrade.bind(null, b.id)}>
-            <h3>Set your own grade</h3>
+            <h3>{grade === null ? 'Grade this book' : 'Set your own grade'}</h3>
             <div className="field">
               <label htmlFor="g-grade">Grade</label>
-              <select id="g-grade" name="grade" defaultValue={grade}>
+              <select id="g-grade" name="grade" defaultValue={grade ?? ''} required>
+                {grade === null ? <option value="">Choose a grade</option> : null}
                 {SCALE.map((g) => <option key={g} value={g}>{formatGrade(g)} {gradeLabel(g)}</option>)}
               </select>
             </div>

@@ -12,7 +12,8 @@ export type NewBook = {
   year: string
   value: string
   paid: string
-  /** The member's own grade, or null to use the AI estimate in `aiGradeId`. */
+  /** 'later' saves the book ungraded, 'ai' uses the estimate in `aiGradeId`, 'own' uses `ownGrade`. */
+  grading: 'later' | 'ai' | 'own'
   ownGrade: number | null
   certified: boolean
   aiGradeId: string | null
@@ -26,9 +27,10 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
   const title = input.title.trim().slice(0, 120)
   if (!title) return { error: 'Add a title first.' }
   const year = parseInt(input.year, 10)
-  const useAi = input.ownGrade === null
-  if (useAi && !input.aiGradeId) return { error: 'Grade it with AI or set your own grade.' }
-  if (!useAi && !isOnScale(input.ownGrade!)) return { error: 'Pick a grade from the list.' }
+  const useAi = input.grading === 'ai'
+  const useOwn = input.grading === 'own'
+  if (useAi && !input.aiGradeId) return { error: 'Run Identify and grade first, or pick another grade option.' }
+  if (useOwn && (input.ownGrade === null || !isOnScale(input.ownGrade))) return { error: 'Pick a grade from the list.' }
 
   // A photo path only counts if it sits in this member's own folder.
   const own = (path: string | null) => (path && path.startsWith(`${userId}/`) ? path : null)
@@ -41,9 +43,9 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
     publisher: input.publisher.trim().slice(0, 60) || null,
     year: year >= 1900 && year <= 2100 ? year : null,
     // For an AI grade the database fills in the real numbers from the estimate.
-    grade: useAi ? 0.5 : input.ownGrade,
-    grade_source: useAi ? 'ai' : input.certified ? 'certified' : 'owner',
-    ai_grade_id: input.aiGradeId,
+    grade: useAi ? 0.5 : useOwn ? input.ownGrade : null,
+    grade_source: useAi ? 'ai' : useOwn ? (input.certified ? 'certified' : 'owner') : null,
+    ai_grade_id: useAi ? input.aiGradeId : null,
     value_cents: toCents(input.value),
     paid_cents: toCents(input.paid),
     photo_front: own(input.photos.front),
