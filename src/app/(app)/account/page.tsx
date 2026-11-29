@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { isAdmin } from '@/lib/admin'
-import { memberPlan } from '@/lib/allowance'
+import { memberLimits } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { money, PLAN_IDS, PLANS } from '@/lib/books'
 import { saveDetails, setPriceSharing } from './actions'
@@ -35,16 +35,17 @@ export default function AccountPage(props: Props) {
 
 async function Account({ searchParams }: Props) {
   const [query, { supabase, userId, email }] = await Promise.all([searchParams, requireUser()])
-  const [profile, details, sharing, usage, plan, admin] = await Promise.all([
+  const [profile, details, sharing, usage, limits, admin] = await Promise.all([
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
     supabase.from('member_details').select('full_name, phone').eq('id', userId).maybeSingle(),
     supabase.rpc('price_sharing'),
     supabase.rpc('my_usage'),
-    memberPlan(supabase, userId),
+    memberLimits(supabase, userId),
     isAdmin(userId),
   ])
   if (profile.error || sharing.error) throw new Error((profile.error ?? sharing.error)?.message)
   const used = (Array.isArray(usage.data) ? usage.data[0] : usage.data) as { grades_used: number; reads_used: number } | null
+  const { plan, unlimited } = limits
   const mine = PLANS[plan]
   const saved = typeof query.saved === 'string' ? (SAVED[query.saved] ?? 'Saved.') : null
   const problem = typeof query.error === 'string' ? (ERRORS[query.error] ?? 'That change could not be saved. Try again.') : null
@@ -80,6 +81,7 @@ async function Account({ searchParams }: Props) {
         </div>
         <p className="muted small">
           Your name, email and phone number are private. Other members only ever see your username, on books you list.
+          Longbox staff can see your details and your collection, to run the site and help you.
         </p>
         <div><button className="btn" type="submit">Save details</button></div>
       </form>
@@ -87,8 +89,8 @@ async function Account({ searchParams }: Props) {
       <div className="panel stack" id="plan">
         <h2>Your plan: {mine.name}</h2>
         <div className="kv">
-          <div><span className="lbl">AI grades this month</span><b>{used?.grades_used ?? 0} <span className="muted small">of {mine.grades} used</span></b></div>
-          <div><span className="lbl">Covers read this month</span><b>{used?.reads_used ?? 0} <span className="muted small">of {mine.reads} used</span></b></div>
+          <div><span className="lbl">AI grades this month</span><b>{used?.grades_used ?? 0} <span className="muted small">{unlimited ? 'used, no limit' : `of ${mine.grades} used`}</span></b></div>
+          <div><span className="lbl">Covers read this month</span><b>{used?.reads_used ?? 0} <span className="muted small">{unlimited ? 'used, no limit' : `of ${mine.reads} used`}</span></b></div>
           <div><span className="lbl">Books in your collection</span><b>No limit</b></div>
         </div>
         <ul className="rows" style={{ marginTop: 0 }}>
@@ -116,7 +118,7 @@ async function Account({ searchParams }: Props) {
         <p className="muted">
           Longbox builds its own price guide from what members paid for their books, asked for them and sold them for.
           Your prices are only ever used in combined figures, such as the typical price paid for an issue, and only
-          once three or more members have a price for it. Nobody is shown what you paid.
+          once three or more members have a price for it. No other member is shown what you paid.
         </p>
         <label className="check">
           <input type="checkbox" name="share" defaultChecked={sharing.data !== false} />

@@ -1,8 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse } from 'next/server'
 import { getUser } from '@/lib/auth'
-import { memberPlan } from '@/lib/allowance'
-import { PLANS } from '@/lib/books'
+import { memberLimits } from '@/lib/allowance'
 import { readCover } from '@/lib/cover-reading'
 import { createAdminClient } from '@/lib/supabase/server'
 
@@ -31,7 +30,7 @@ export async function POST(request: Request) {
     return fail(400, 'bad_photo', 'That photo could not be read. Try a JPEG or PNG.')
   }
 
-  const limit = PLANS[await memberPlan(admin, user.userId)].reads
+  const limit = (await memberLimits(admin, user.userId)).reads
   const { data: claimId, error: claimError } = await admin.rpc('claim_cover_read', { p_user: user.userId, p_limit: limit })
   if (claimError) {
     console.error('claim_cover_read failed', claimError)

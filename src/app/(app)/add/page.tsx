@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { PLANS, tidyPublisher } from '@/lib/books'
+import { tidyPublisher } from '@/lib/books'
 import { AddBookForm } from './add-book-form'
 
 export const metadata: Metadata = { title: 'Add a book' }
@@ -49,7 +49,8 @@ async function Form({ searchParams }: Props) {
         userId={userId}
         aiLeft={grades.left}
         aiLimit={grades.limit}
-        readLimit={PLANS[grades.plan].reads}
+        readLimit={grades.reads}
+        unlimited={grades.unlimited}
         known={known}
       />
     </>

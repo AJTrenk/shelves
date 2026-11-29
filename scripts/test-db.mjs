@@ -351,7 +351,7 @@ await as('authenticated', C, `update public.books set signed_by = 'Greg Capullo'
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)
 await fails(as('anon', null, 'select * from public.admins'), /permission denied/)
-for (const call of ['admin_overview()', 'admin_members()', `admin_books('', null, 10, 0)`]) {
+for (const call of ['admin_overview()', 'admin_member_list()', `admin_book_list('', null, 10, 0, false, false)`]) {
   await fails(as('authenticated', F, `select * from public.${call}`), /permission denied/)
   await fails(as('anon', null, `select * from public.${call}`), /permission denied/)
 }
@@ -363,25 +363,72 @@ const ov = (await as('service_role', null, 'select * from public.admin_overview(
 assert.equal(ov.members, everyone); assert.equal(ov.books, everyBook)
 assert.ok(ov.grades_month >= 1 && ov.reads_month >= 2)
 assert.ok(Number(ov.read_tokens_in) >= 2300 && Number(ov.read_tokens_out) >= 90)
-const mem = (await as('service_role', null, 'select * from public.admin_members()')).rows
+const mem = (await as('service_role', null, 'select * from public.admin_member_list()')).rows
 assert.equal(mem.length, everyone)
 const mf = mem.find((m) => m.id === F), mg = mem.find((m) => m.id === G)
 assert.deepEqual([mf.email, mf.confirmed, mf.plan, mf.is_admin, mf.grades_month, mf.reads_month], ['f@example.com', true, 'pro', true, 1, 2])
 assert.deepEqual([mg.email, mg.confirmed, mg.plan, mg.is_admin, mg.last_login], [null, false, 'free', false, null])
+// Unlimited AI: members can see the mark but not set it; the dashboard shows it, with what each member paid and values.
+assert.deepEqual([mf.unlimited_ai, mg.unlimited_ai], [false, false])
+await fails(as('authenticated', F, 'update public.memberships set unlimited_ai = true'), /permission denied/)
+await as('service_role', null, 'update public.memberships set unlimited_ai = true where member_id = $1', [F])
+assert.deepEqual((await as('authenticated', F, 'select plan, unlimited_ai from public.memberships')).rows, [{ plan: 'pro', unlimited_ai: true }])
+assert.equal((await as('service_role', null, 'select * from public.admin_member_list()')).rows.find((m) => m.id === F).unlimited_ai, true)
+const sums = (await db.query('select owner_id, sum(paid_cents)::bigint paid, sum(case when value_cents > 0 then value_cents else paid_cents end)::bigint worth from public.books group by owner_id')).rows
+assert.ok(sums.length >= 1 && sums.some((r) => Number(r.paid) > 0))
+for (const r of sums) { const m = mem.find((x) => x.id === r.owner_id); assert.equal(Number(m.paid_cents), Number(r.paid)); assert.equal(Number(m.value_cents), Number(r.worth)) }
+assert.deepEqual([Number(mg.paid_cents), Number(mg.value_cents)], [0, 0])
 assert.equal(mem.reduce((n, m) => n + m.books, 0), everyBook)
-const all = (await as('service_role', null, `select * from public.admin_books('', null, 500, 0)`)).rows
+const all = (await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, false, false)`)).rows
 assert.equal(all.length, everyBook); assert.ok(all.every((b) => Number(b.total) === everyBook && b.handle))
-assert.ok(!('paid_cents' in all[0]) && !('value_cents' in all[0]))
+const raw = (await db.query('select id, paid_cents, value_cents, bought_on from public.books')).rows
+for (const b of all) { const r = raw.find((x) => x.id === b.id); assert.deepEqual([b.paid_cents, b.value_cents, String(b.bought_on)], [r.paid_cents, r.value_cents, String(r.bought_on)]) }
 const someone = all[0]
-const theirs = (await as('service_role', null, `select * from public.admin_books(null, $1, 500, 0)`, [someone.owner_id])).rows
+const theirs = (await as('service_role', null, `select * from public.admin_book_list(null, $1, 500, 0, false, false)`, [someone.owner_id])).rows
 assert.ok(theirs.length >= 1 && theirs.every((b) => b.owner_id === someone.owner_id) && Number(theirs[0].total) === theirs.length)
-const found = (await as('service_role', null, `select * from public.admin_books($1, null, 500, 0)`, ['  ' + someone.title.toUpperCase() + ' #' + someone.issue])).rows
+const found = (await as('service_role', null, `select * from public.admin_book_list($1, null, 500, 0, false, false)`, ['  ' + someone.title.toUpperCase() + ' #' + someone.issue])).rows
 assert.ok(found.some((b) => b.id === someone.id) && found.every((b) => b.title.toLowerCase() === someone.title.toLowerCase()))
-assert.equal((await as('service_role', null, `select * from public.admin_books('100%', null, 500, 0)`)).rows.length, 0)   // % is not a wildcard
-const capullo = (await as('service_role', null, `select * from public.admin_books('capullo', null, 500, 0)`)).rows
+assert.equal((await as('service_role', null, `select * from public.admin_book_list('100%', null, 500, 0, false, false)`)).rows.length, 0)   // % is not a wildcard
+const capullo = (await as('service_role', null, `select * from public.admin_book_list('capullo', null, 500, 0, false, false)`)).rows
 assert.deepEqual(capullo.map((b) => [b.title, b.issue, b.signature, b.signed_by, b.remarked]), [['Spawn', '2', 'uncertified', 'Greg Capullo', false]])
-assert.equal((await as('service_role', null, `select * from public.admin_books($1, null, 500, 0)`, [someone.handle])).rows.length, theirs.length)
-const paged = (await as('service_role', null, `select * from public.admin_books('', null, 1, 1)`)).rows
-assert.equal(paged.length, Math.min(1, everyBook - 1)); if (paged.length) assert.equal(paged[0].id, all[1].id)
+assert.equal((await as('service_role', null, `select * from public.admin_book_list($1, null, 500, 0, false, false)`, [someone.handle])).rows.length, theirs.length)
+// The Longbox recommended price: set by the server only; a member reads it for their own book and nobody else's.
+const priceMe = all.find((b) => b.owner_id === C), other = all.find((b) => b.owner_id !== C)
+assert.ok(priceMe && other && all.every((b) => b.longbox_cents === null))
+await fails(as('authenticated', C, 'insert into public.book_prices (book_id, cents) values ($1, 100)', [priceMe.id]), /permission denied/)
+await as('service_role', null, 'insert into public.book_prices (book_id, cents, set_by) values ($1, 12550, $2), ($3, 999, $2)', [priceMe.id, F, other.id])
+await fails(as('authenticated', C, 'update public.book_prices set cents = 9999999'), /permission denied/)
+await fails(as('authenticated', C, 'delete from public.book_prices'), /permission denied/)
+await fails(as('anon', null, 'select * from public.book_prices'), /permission denied/)
+assert.deepEqual((await as('authenticated', C, 'select book_id, cents from public.book_prices')).rows, [{ book_id: priceMe.id, cents: 12550 }])
+await fails(as('service_role', null, 'update public.book_prices set cents = 0 where book_id = $1', [priceMe.id]), /check constraint/)
+const afterPrice = (await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, false, false)`)).rows
+assert.equal(afterPrice.find((b) => b.id === priceMe.id).longbox_cents, 12550); assert.equal(afterPrice.filter((b) => b.longbox_cents !== null).length, 2)
+const unpriced = (await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, true, false)`)).rows
+assert.equal(unpriced.length, everyBook - 2); assert.ok(unpriced.every((b) => b.longbox_cents === null && Number(b.total) === everyBook - 2))
+await as('authenticated', other.owner_id, 'delete from public.books where id = $1', [other.id])   // the price goes with the book
+assert.equal((await db.query('select count(*)::int n from public.book_prices')).rows[0].n, 1)
+
+// Possible duplicates: the same member holding the same title, issue and variant more than once.
+const base = (await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, false, false)`)).rows
+const dupBefore = base.filter((b) => b.copies > 1).length
+const lone = base.find((b) => b.copies === 1 && b.variant === null)
+const twin = (await as('authenticated', lone.owner_id, `insert into public.books (title, issue, title_key, issue_key) select upper(title), issue, title_key, issue_key from public.books where id = $1 returning id`, [lone.id])).rows[0]
+const cousin = (await as('authenticated', lone.owner_id, `insert into public.books (title, issue, title_key, issue_key, variant) select title, issue, title_key, issue_key, 'Cover B' from public.books where id = $1 returning id`, [lone.id])).rows[0]
+const dups = (await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, false, true)`)).rows
+assert.equal(dups.length, dupBefore + 2); assert.ok(dups.every((b) => b.copies > 1 && Number(b.total) === dups.length))
+assert.deepEqual(dups.filter((b) => [lone.id, twin.id, cousin.id].includes(b.id)).map((b) => b.copies), [2, 2])   // the variant is not a duplicate
+const withTwin = (await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, false, false)`)).rows
+assert.equal(withTwin.find((b) => b.id === cousin.id).copies, 1)
+// The server deleting one of them (the admin's Delete button) clears the flag on the other.
+await as('service_role', null, 'delete from public.books where id = any($1)', [[twin.id, cousin.id]])
+assert.equal((await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, false, true)`)).rows.length, dupBefore)
+// The functions this replaced are still there, and still closed to members.
+await fails(as('authenticated', F, `select * from public.admin_books('', null, 10, 0)`), /permission denied/)
+await fails(as('authenticated', F, 'select * from public.admin_members()'), /permission denied/)
+
+const paged = (await as('service_role', null, `select * from public.admin_book_list('', null, 1, 1, false, false)`)).rows
+const left = all.filter((b) => b.id !== other.id)
+assert.equal(paged.length, Math.min(1, left.length - 1)); if (paged.length) assert.equal(paged[0].id, left[1].id)
 
 console.log('Database rules: all checks passed')

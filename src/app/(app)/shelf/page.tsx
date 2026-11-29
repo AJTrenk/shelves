@@ -116,8 +116,8 @@ async function Shelf() {
               <b>{wishQuery.count ?? 0}</b>
             </Link>
             <div className="tile wide">
-              <span className="lbl">AI grades left this month</span>
-              <b>{grades.left} <span>of {grades.limit}</span></b>
+              <span className="lbl">{grades.unlimited ? 'AI grades' : 'AI grades left this month'}</span>
+              <b>{grades.unlimited ? 'Unlimited' : <>{grades.left} <span>of {grades.limit}</span></>}</b>
             </div>
           </div>
           {publishers.length ? (

@@ -29,7 +29,11 @@ export default function AdminPage() {
 
 async function Dashboard() {
   const { admin } = await requireAdmin()
-  const [overview, members] = await Promise.all([admin.rpc('admin_overview'), admin.rpc('admin_members')])
+  const [overview, members, priced] = await Promise.all([
+    admin.rpc('admin_overview'),
+    admin.rpc('admin_member_list'),
+    admin.from('book_prices').select('book_id', { count: 'exact', head: true }),
+  ])
   if (overview.error || members.error) throw new Error((overview.error ?? members.error)?.message)
   const o = (Array.isArray(overview.data) ? overview.data[0] : overview.data) as AdminOverview
   const list = members.data as AdminMember[]
@@ -37,6 +41,8 @@ async function Dashboard() {
   const readCents = aiCents('read', Number(o.read_tokens_in), Number(o.read_tokens_out))
   const paying = list.filter((m) => m.plan !== 'free')
   const income = paying.reduce((sum, m) => sum + PLANS[m.plan].monthlyCents, 0)
+  const paid = list.reduce((sum, m) => sum + Number(m.paid_cents), 0)
+  const worth = list.reduce((sum, m) => sum + Number(m.value_cents), 0)
 
   return (
     <>
@@ -44,6 +50,8 @@ async function Dashboard() {
         <div><span className="lbl">Members</span><b>{o.members.toLocaleString('en-US')}</b><span className="muted small">{o.members_week} new in 7 days</span></div>
         <div><span className="lbl">Books</span><b>{o.books.toLocaleString('en-US')}</b><span className="muted small">{o.books_week} added in 7 days</span></div>
         <div><span className="lbl">Listed for sale or trade</span><b>{o.listed.toLocaleString('en-US')}</b></div>
+        <div><span className="lbl">Value of all books</span><b>{money(worth)}</b><span className="muted small">members paid {money(paid)}</span></div>
+        <div><span className="lbl">Longbox prices set</span><b>{(priced.count ?? 0).toLocaleString('en-US')}</b><span className="muted small"><Link href="/admin/books?unpriced=1">{Math.max(0, o.books - (priced.count ?? 0)).toLocaleString('en-US')} still to price</Link></span></div>
         <div><span className="lbl">Paying members</span><b>{paying.length}</b><span className="muted small">{money(income)} a month</span></div>
         <div><span className="lbl">AI grades this month</span><b>{o.grades_month.toLocaleString('en-US')}</b><span className="muted small">cost about {money(Math.round(gradeCents))}</span></div>
         <div><span className="lbl">Covers read this month</span><b>{o.reads_month.toLocaleString('en-US')}</b><span className="muted small">cost about {money(Math.round(readCents))}</span></div>
@@ -56,7 +64,7 @@ async function Dashboard() {
             <thead>
               <tr>
                 <th>Username</th><th>Name</th><th>Email</th><th>Phone</th><th>Plan</th>
-                <th className="r">Books</th><th className="r">Listed</th><th className="r">Grades</th><th className="r">Reads</th>
+                <th className="r">Books</th><th className="r">Paid</th><th className="r">Value</th><th className="r">Listed</th><th className="r">Grades</th><th className="r">Reads</th>
                 <th>Joined</th><th>Last login</th>
               </tr>
             </thead>
@@ -73,11 +81,13 @@ async function Dashboard() {
                     {m.confirmed ? null : <> <span className="chip quiet">Not confirmed</span></>}
                   </td>
                   <td className="nowrap">{phoneLabel(m.phone) ?? <span className="muted">Not given</span>}</td>
-                  <td>{PLANS[m.plan].name}</td>
+                  <td>{PLANS[m.plan].name}{m.unlimited_ai ? <> <span className="chip ok">Unlimited AI</span></> : null}</td>
                   <td className="r num">{m.books.toLocaleString('en-US')}</td>
+                  <td className="r num">{money(Number(m.paid_cents))}</td>
+                  <td className="r num">{money(Number(m.value_cents))}</td>
                   <td className="r num">{m.listed.toLocaleString('en-US')}</td>
-                  <td className="r num nowrap">{m.grades_month} <span className="muted">/ {PLANS[m.plan].grades}</span></td>
-                  <td className="r num nowrap">{m.reads_month} <span className="muted">/ {PLANS[m.plan].reads.toLocaleString('en-US')}</span></td>
+                  <td className="r num nowrap">{m.grades_month}{m.unlimited_ai ? null : <span className="muted"> / {PLANS[m.plan].grades}</span>}</td>
+                  <td className="r num nowrap">{m.reads_month}{m.unlimited_ai ? null : <span className="muted"> / {PLANS[m.plan].reads.toLocaleString('en-US')}</span>}</td>
                   <td className="nowrap">{day(m.joined)}</td>
                   <td className="nowrap">{day(m.last_login) ?? <span className="muted">Never</span>}</td>
                 </tr>
@@ -86,7 +96,8 @@ async function Dashboard() {
           </table>
         </div>
         <p className="muted small">
-          Grades and reads are for this calendar month, against the member&apos;s plan limit. Click a username to see
+          Value is each member&apos;s own figure for a book, or what they paid where they set none. Grades and reads
+          are for this calendar month, against the member&apos;s plan limit. Click a username to see
           that member&apos;s books. AI cost is worked out from the tokens each grade and read used.
         </p>
       </section>
