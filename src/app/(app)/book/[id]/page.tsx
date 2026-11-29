@@ -4,9 +4,9 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { SubmitButton } from '@/components/submit-button'
-import { aiGradesLeft } from '@/lib/allowance'
+import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { AI_MONTHLY_ALLOWANCE, bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
+import { bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
 import { PublisherField, VariantField } from '@/components/book-fields'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
@@ -33,7 +33,7 @@ const ERRORS: Record<string, string> = {
   ai_not_configured: 'AI grading is not switched on yet. Set your own grade for now.',
   ai_no_front: 'An AI estimate needs a front cover photo, and this book was saved without one.',
   ai_photo: 'The front cover photo could not be opened. Try again.',
-  ai_allowance_used: "You have used this month's free AI grades. Set your own grade, or wait for next month.",
+  ai_allowance_used: "You have used all of this month's AI grades. Set your own grade, or wait for next month.",
   ai_busy: 'AI grading is busy. Wait a minute, then try again.',
   ai_ai_failed: 'The estimate did not finish. Try again.',
   ai_not_comic: 'The photo saved with this book does not look like a comic book, so there is no estimate.',
@@ -90,7 +90,8 @@ async function BookDetail({ params, searchParams }: Props) {
   const otherCopies = (copyRows ?? []) as Pick<Book, 'id' | 'grade' | 'grade_source' | 'variant'>[]
   const copyLink = `/add?${new URLSearchParams({ title: b.title, issue: b.issue, publisher: b.publisher ?? '', year: b.year ? String(b.year) : '', copy: '1' })}`
   const aiOn = Boolean(process.env.ANTHROPIC_API_KEY)
-  const aiLeft = aiOn ? await aiGradesLeft(supabase, userId) : 0
+  const ai = aiOn ? await aiGrades(supabase, userId) : { left: 0, limit: 0 }
+  const aiLeft = ai.left
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
   const problem = typeof query.error === 'string' ? ERRORS[query.error] : null
@@ -216,7 +217,7 @@ async function BookDetail({ params, searchParams }: Props) {
               {!b.photo_front ? (
                 <p className="muted small">An AI estimate needs a front cover photo, and this book was saved without one.</p>
               ) : aiLeft <= 0 ? (
-                <p className="muted small">You have used this month&apos;s {AI_MONTHLY_ALLOWANCE} free AI grades. They come back next month.</p>
+                <p className="muted small">You have used this month&apos;s {ai.limit} AI grades. They come back next month.</p>
               ) : (
                 <>
                   <p className="muted small">
@@ -226,7 +227,7 @@ async function BookDetail({ params, searchParams }: Props) {
                   </p>
                   <div className="acts">
                     <SubmitButton className="btn key" busy="Grading. This takes a few seconds">Get an AI estimate</SubmitButton>
-                    <span className="muted small">{aiLeft} of {AI_MONTHLY_ALLOWANCE} free AI grades left this month</span>
+                    <span className="muted small">{aiLeft} of {ai.limit} AI grades left this month</span>
                   </div>
                 </>
               )}

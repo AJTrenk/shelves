@@ -13,7 +13,7 @@ export async function getUser() {
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
   const userId = data?.claims.sub
-  return userId ? { supabase, userId } : null
+  return userId ? { supabase, userId, email: typeof data?.claims.email === 'string' ? data.claims.email : null } : null
 }
 
 /** For pages and actions that need a member: sends everyone else to the login page. */

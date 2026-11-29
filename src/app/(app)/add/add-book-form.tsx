@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { PublisherPicker, VariantPicker, variantValue } from '@/components/book-fields'
 import { DefectList, Stamp } from '@/components/book-bits'
-import { AI_MONTHLY_ALLOWANCE, formatGrade, gradeLabel, SCALE, type GradeResult, tidyPublisher, COVER_READS_MONTHLY } from '@/lib/books'
+import { formatGrade, gradeLabel, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
 import { PHOTO_BUCKET } from '@/lib/env'
 import { createClient } from '@/lib/supabase/client'
 import { addBook } from './actions'
@@ -35,10 +35,15 @@ async function shrink(file: File): Promise<Photo> {
 export function AddBookForm({
   userId,
   aiLeft,
+  aiLimit,
+  readLimit,
   known,
 }: {
   userId: string
   aiLeft: number
+  /** AI grades and cover reads the member's plan gives them each month. */
+  aiLimit: number
+  readLimit: number
   /** Details already known, for a book coming from the wishlist or another copy of one already owned. */
   known: { title: string; issue: string; publisher: string; year: string }
 }) {
@@ -232,11 +237,11 @@ export function AddBookForm({
             {reading ? 'Reading the cover' : 'Read the cover'}
           </button>
           <button className="btn key" type="button" onClick={grade} disabled={grading || reading || left <= 0}>Identify and grade</button>
-          <span className="muted small">{left} of {AI_MONTHLY_ALLOWANCE} free AI grades left this month</span>
+          <span className="muted small">{left} of {aiLimit} AI grades left this month</span>
         </div>
         <p className="muted small">
           Read the cover fills in the title, issue, publisher and year from your photo. It does not grade the book and
-          does not use an AI grade. You can read {COVER_READS_MONTHLY} covers a month.
+          does not use an AI grade. Your plan reads {readLimit} covers a month.
         </p>
         {readNote ? <p className={readNote.good ? 'note good' : 'note bad'} role={readNote.good ? 'status' : 'alert'}>{readNote.text}</p> : null}
         <div className="row2">

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { aiGradesLeft } from '@/lib/allowance'
+import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { AI_MONTHLY_ALLOWANCE, tidyPublisher } from '@/lib/books'
+import { PLANS, tidyPublisher } from '@/lib/books'
 import { AddBookForm } from './add-book-form'
 
 export const metadata: Metadata = { title: 'Add a book' }
@@ -16,8 +16,8 @@ export default function AddPage(props: Props) {
         <h1>Add a book</h1>
         <p className="muted lede-sm">
           Photograph the front cover. Longbox can read the title, issue and publisher from it, and can also check the
-          condition and give you an estimated grade on the standard 0.5 to 10.0 scale. Reading the cover is free. So
-          is grading, up to {AI_MONTHLY_ALLOWANCE} AI grades a month.
+          condition and give you an estimated grade on the standard 0.5 to 10.0 scale. Your plan sets how many covers
+          it reads and how many books it grades each month.
           Setting a grade yourself is always free and unlimited, and you can also add a book now and grade it later.
         </p>
       </section>
@@ -35,6 +35,7 @@ async function Form({ searchParams }: Props) {
   const year = /^(19|20)\d\d$/.test(text('year', 4)) ? text('year', 4) : ''
   const known = { title: text('title', 120), issue: text('issue', 12), publisher: tidyPublisher(text('publisher', 60)), year }
   const anotherCopy = query.copy === '1' && known.title !== ''
+  const grades = await aiGrades(supabase, userId)
   return (
     <>
       {anotherCopy ? (
@@ -46,7 +47,9 @@ async function Form({ searchParams }: Props) {
       <AddBookForm
         key={`${known.title}#${known.issue}#${anotherCopy}`}
         userId={userId}
-        aiLeft={await aiGradesLeft(supabase, userId)}
+        aiLeft={grades.left}
+        aiLimit={grades.limit}
+        readLimit={PLANS[grades.plan].reads}
         known={known}
       />
     </>

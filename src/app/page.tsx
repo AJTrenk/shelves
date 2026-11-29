@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { Cover, DefectList, Logo, Stamp } from '@/components/book-bits'
-import { AI_MONTHLY_ALLOWANCE, bookName, formatGrade, money, type Defect } from '@/lib/books'
+import { PLANS, bookName, formatGrade, money, type Defect } from '@/lib/books'
 
 // The home page a visitor sees before logging in. Every book and number on it
 // is an illustration, and the page says so.
@@ -184,7 +184,7 @@ export default function Home() {
             <div className="cols">
               <div>
                 <b>No subscription</b>
-                <p>Catalog as many books as you own, with {AI_MONTHLY_ALLOWANCE} free AI grades every month.</p>
+                <p>Catalog as many books as you own, with {PLANS.free.grades} free AI grades every month.</p>
               </div>
               <div>
                 <b>Yours and private</b>

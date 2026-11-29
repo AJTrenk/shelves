@@ -2,10 +2,11 @@
 
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { tidyPhone } from '@/lib/books'
 import { isConfigured } from '@/lib/env'
 import { createClient } from '@/lib/supabase/server'
 
-export type AuthState = { error?: string; notice?: string; email?: string; handle?: string }
+export type AuthState = { error?: string; notice?: string; email?: string; handle?: string; name?: string; phone?: string }
 
 const NOT_READY = 'Accounts are not switched on yet. Check back soon.'
 
@@ -35,24 +36,29 @@ export async function signup(_prev: AuthState, form: FormData): Promise<AuthStat
   const email = String(form.get('email') ?? '').trim()
   const password = String(form.get('password') ?? '')
   const handle = String(form.get('handle') ?? '').trim().toLowerCase()
-  const back = { email, handle }
+  const name = String(form.get('name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 80)
+  const phoneTyped = String(form.get('phone') ?? '').trim().slice(0, 30)
+  const phone = tidyPhone(phoneTyped)
+  const back = { email, handle, name, phone: phoneTyped }
   if (!isConfigured) return { error: NOT_READY, ...back }
+  if (name.length < 2) return { error: 'Enter your name.', ...back }
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', ...back }
+  if (!phone) return { error: 'Enter a phone number with its area code, such as 201 555 0123.', ...back }
   if (!/^[a-z0-9_]{3,24}$/.test(handle)) {
-    return { error: 'Pick a member name of 3 to 24 letters, numbers or underscores.', ...back }
+    return { error: 'Pick a username of 3 to 24 letters, numbers or underscores.', ...back }
   }
   if (password.length < 8) return { error: 'Use a password of at least 8 characters.', ...back }
 
   const supabase = await createClient()
   const { data: free } = await supabase.rpc('handle_available', { p_handle: handle })
-  if (free === false) return { error: 'That member name is taken. Try another.', ...back }
+  if (free === false) return { error: 'That username is taken. Try another.', ...back }
 
   const head = await headers()
   const origin = head.get('origin') ?? `https://${head.get('host')}`
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { handle }, emailRedirectTo: `${origin}/auth/confirm` },
+    options: { data: { handle, full_name: name, phone }, emailRedirectTo: `${origin}/auth/confirm` },
   })
   if (error) {
     return {
@@ -68,6 +74,29 @@ export async function signup(_prev: AuthState, form: FormData): Promise<AuthStat
   // With email confirmation switched off in Supabase, the member is logged in at once.
   if (data.session) redirect('/shelf')
   return { notice: `Check ${email} for a link to confirm your account, then log in.` }
+}
+
+/** Emails a link for setting a new password. Says the same thing whether or not the email has an account. */
+export async function requestReset(_prev: AuthState, form: FormData): Promise<AuthState> {
+  const email = String(form.get('email') ?? '').trim()
+  if (!isConfigured) return { error: NOT_READY, email }
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', email }
+
+  const supabase = await createClient()
+  const head = await headers()
+  const origin = head.get('origin') ?? `https://${head.get('host')}`
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/confirm?next=/account/password` })
+  if (error) {
+    console.error('resetPasswordForEmail failed', error.code)
+    return {
+      email,
+      error:
+        error.code === 'over_email_send_rate_limit'
+          ? 'Too many emails right now. Wait a few minutes, then try again.'
+          : 'The reset email could not be sent. Try again in a minute.',
+    }
+  }
+  return { notice: `If ${email} has a Longbox account, a link to set a new password is on its way. Open it in this same browser.` }
 }
 
 export async function logout() {

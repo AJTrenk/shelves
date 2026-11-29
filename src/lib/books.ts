@@ -20,10 +20,29 @@ export const SOURCE_LABEL: Record<GradeSource, string> = {
   certified: 'Certified',
 }
 
-/** Free AI grades each member gets per calendar month. */
-export const AI_MONTHLY_ALLOWANCE = 25
-/** Covers a member can have read each month. */
-export const COVER_READS_MONTHLY = 50
+export type PlanId = 'free' | 'pro' | 'business'
+
+/**
+ * The three plans. `grades` and `reads` are AI grades and cover reads per
+ * calendar month. Every plan keeps as many books as the member likes.
+ */
+export const PLANS: Record<PlanId, { name: string; monthlyCents: number; grades: number; reads: number; extras: string[] }> = {
+  free: { name: 'Free', monthlyCents: 0, grades: 15, reads: 75, extras: [] },
+  pro: { name: 'Pro', monthlyCents: 995, grades: 50, reads: 200, extras: ['More detailed data on your collection'] },
+  business: { name: 'Business', monthlyCents: 2995, grades: 250, reads: 1000, extras: ['More detailed data on your collection', 'Bid on whole collections (coming later)'] },
+}
+export const PLAN_IDS = Object.keys(PLANS) as PlanId[]
+
+/**
+ * A phone number in international form: "+12015550123". Ten digits are taken
+ * as a US or Canadian number. Null when it cannot be a phone number.
+ */
+export function tidyPhone(raw: string | null | undefined) {
+  const text = (raw ?? '').trim()
+  const digits = text.replace(/\D/g, '')
+  const full = text.startsWith('+') ? digits : digits.length === 10 ? `1${digits}` : digits.length === 11 && digits.startsWith('1') ? digits : ''
+  return /^[0-9]{8,15}$/.test(full) ? `+${full}` : null
+}
 
 export const gradeLabel = (grade: number) => LABELS[String(Number(grade))] ?? ''
 export const formatGrade = (grade: number) => Number(grade).toFixed(1)
