@@ -288,4 +288,17 @@ await fails(as('authenticated', C, `update public.books set variant = '' where i
 await as('authenticated', C, `select * from public.record_sale($1, 800000, null)`, [v1.id])
 assert.equal((await points(`book_id = '${v1.id}' and kind = 'sold'`))[0].variant, true)
 
+// Cover reads: only the server records them, and the monthly limit holds.
+const readClaim = (uid, limit) => as('service_role', null, 'select public.claim_cover_read($1, $2) id', [uid, limit])
+assert.ok((await readClaim(C, 2)).rows[0].id); assert.ok((await readClaim(C, 2)).rows[0].id)
+assert.equal((await readClaim(C, 2)).rows[0].id, null)   // limit reached
+assert.ok((await readClaim(D, 2)).rows[0].id)            // another member is unaffected
+await db.query(`update public.cover_reads set created_at = now() - interval '40 days' where user_id = $1`, [C])
+assert.ok((await readClaim(C, 2)).rows[0].id)            // a new month starts fresh
+await fails(as('authenticated', C, 'select public.claim_cover_read($1, 99)', [C]), /permission denied/)
+await fails(as('authenticated', C, 'select * from public.cover_reads'), /permission denied/)
+await fails(as('authenticated', C, 'delete from public.cover_reads'), /permission denied/)
+await as('service_role', null, `update public.cover_reads set model = 'claude-haiku-5-5', input_tokens = 2300, output_tokens = 90 where user_id = $1`, [D])
+await as('service_role', null, `update public.ai_grades set input_tokens = 6500, output_tokens = 700`)
+
 console.log('Database rules: all checks passed')

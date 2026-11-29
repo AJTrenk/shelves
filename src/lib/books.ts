@@ -22,6 +22,8 @@ export const SOURCE_LABEL: Record<GradeSource, string> = {
 
 /** Free AI grades each member gets per calendar month. */
 export const AI_MONTHLY_ALLOWANCE = 25
+/** Covers a member can have read each month. Reading is cheap; the limit is only there to stop abuse. */
+export const COVER_READS_MONTHLY = 200
 
 export const gradeLabel = (grade: number) => LABELS[String(Number(grade))] ?? ''
 export const formatGrade = (grade: number) => Number(grade).toFixed(1)

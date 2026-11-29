@@ -13,6 +13,18 @@ export type GradeOutcome =
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const textOrNull = (v: unknown, max: number) => text(v, max) || null
 
+/** What Claude read from the cover, cleaned up. Anything missing or malformed becomes null. */
+export function identifiedFrom(d: Record<string, unknown>): GradeResult['identified'] {
+  const year = Number(d.year)
+  return {
+    title: textOrNull(d.title, 120),
+    issue: textOrNull(d.issue, 12)?.replace(/^#/, '') ?? null,
+    publisher: textOrNull(d.publisher, 60),
+    year: Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : null,
+    variant: textOrNull(d.variant, 60),
+  }
+}
+
 /**
  * Turns Claude's raw answer into an estimate the site can store. The model's
  * numbers are never trusted as-is: grades are snapped to the scale, the photo
@@ -38,7 +50,6 @@ export function checkEstimate(d: Record<string, unknown> | null, model: string):
     }))
     .filter((x) => x.note)
 
-  const year = Number(d.year)
   return {
     ok: true,
     model,
@@ -49,13 +60,7 @@ export function checkEstimate(d: Record<string, unknown> | null, model: string):
       defects,
       summary: text(d.summary, 240),
       photoNotes: text(d.photoNotes, 240),
-      identified: {
-        title: textOrNull(d.title, 120),
-        issue: textOrNull(d.issue, 12)?.replace(/^#/, '') ?? null,
-        publisher: textOrNull(d.publisher, 60),
-        year: Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : null,
-        variant: textOrNull(d.variant, 60),
-      },
+      identified: identifiedFrom(d),
     },
   }
 }
