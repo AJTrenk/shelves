@@ -5,7 +5,7 @@ import { SubmitButton } from '@/components/submit-button'
 import { day, requireAdmin, type AdminBook } from '@/lib/admin'
 import { formatGrade, markLabels, money, priceInput, SOURCE_LABEL, variantLabel } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
-import { setLongboxPrice } from './actions'
+import { deleteBook, setLongboxPrice } from './actions'
 
 export const metadata: Metadata = { title: 'Admin: all books' }
 
@@ -35,11 +35,15 @@ async function Books({ searchParams }: Props) {
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 80) : ''
   const member = typeof query.member === 'string' && /^[0-9a-f-]{36}$/i.test(query.member) ? query.member : null
   const unpriced = query.unpriced === '1'
+  const duplicates = query.duplicates === '1'
+  // A book waiting for the admin to confirm its deletion.
+  const removing = typeof query.remove === 'string' && /^[0-9a-f-]{36}$/i.test(query.remove) ? query.remove : null
+  const deleted = typeof query.deleted === 'string' ? query.deleted.slice(0, 140) : null
   const page = Math.min(Math.max(Number.parseInt(typeof query.page === 'string' ? query.page : '1', 10) || 1, 1), 10_000)
   const justPriced = typeof query.priced === 'string' ? query.priced : null
 
   const [books, owner] = await Promise.all([
-    admin.rpc('admin_books', { p_search: q, p_owner: member, p_limit: PER_PAGE, p_offset: (page - 1) * PER_PAGE, p_unpriced: unpriced }),
+    admin.rpc('admin_book_list', { p_search: q, p_owner: member, p_limit: PER_PAGE, p_offset: (page - 1) * PER_PAGE, p_unpriced: unpriced, p_duplicates: duplicates }),
     member ? admin.from('profiles').select('handle').eq('id', member).maybeSingle() : null,
   ])
   if (books.error) throw new Error(books.error.message)
@@ -47,15 +51,18 @@ async function Books({ searchParams }: Props) {
   const total = rows.length ? Number(rows[0].total) : 0
   const first = (page - 1) * PER_PAGE + 1
   const handle = owner?.data?.handle as string | undefined
+  const doomed = removing ? rows.find((b) => b.id === removing) : undefined
 
   // The address of this list, optionally with one thing changed. Saving a price comes back to it.
-  const link = (change: { page?: number; unpriced?: boolean } = {}) => {
+  const link = (change: { page?: number; unpriced?: boolean; duplicates?: boolean; remove?: string } = {}) => {
     const params = new URLSearchParams()
     if (q) params.set('q', q)
     if (member) params.set('member', member)
     if (change.unpriced ?? unpriced) params.set('unpriced', '1')
-    const p = change.page ?? (change.unpriced === undefined ? page : 1)
+    if (change.duplicates ?? duplicates) params.set('duplicates', '1')
+    const p = change.page ?? (change.unpriced === undefined && change.duplicates === undefined ? page : 1)
     if (p > 1) params.set('page', String(p))
+    if (change.remove) params.set('remove', change.remove)
     const s = params.toString()
     return `/admin/books${s ? `?${s}` : ''}`
   }
@@ -66,6 +73,7 @@ async function Books({ searchParams }: Props) {
       <form className="toolbar" action="/admin/books" role="search">
         {member ? <input type="hidden" name="member" value={member} /> : null}
         {unpriced ? <input type="hidden" name="unpriced" value="1" /> : null}
+        {duplicates ? <input type="hidden" name="duplicates" value="1" /> : null}
         <div className="grow">
           <input type="search" name="q" defaultValue={q} maxLength={80} placeholder="Title, issue, publisher, signer or username" aria-label="Search books" />
         </div>
@@ -73,10 +81,31 @@ async function Books({ searchParams }: Props) {
         <Link className="btn ghost small" href={link({ unpriced: !unpriced })} aria-pressed={unpriced}>
           {unpriced ? 'Show priced books too' : 'Only books with no Longbox price'}
         </Link>
-        {q || member || unpriced ? <Link className="btn ghost small" href="/admin/books">Show all</Link> : null}
+        <Link className="btn ghost small" href={link({ duplicates: !duplicates })} aria-pressed={duplicates}>
+          {duplicates ? 'Show every book' : 'Only possible duplicates'}
+        </Link>
+        {q || member || unpriced || duplicates ? <Link className="btn ghost small" href="/admin/books">Show all</Link> : null}
       </form>
 
       {query.error === 'price' ? <p className="note bad" role="alert">That price could not be saved. Try again.</p> : null}
+      {query.error === 'delete' ? <p className="note bad" role="alert">That book could not be deleted. It may already be gone.</p> : null}
+      {deleted ? <p className="note good" role="status">Deleted {deleted}.</p> : null}
+      {doomed ? (
+        <form className="box" id="confirm-delete" action={deleteBook.bind(null, doomed.id)}>
+          <h3>Delete {doomed.title} #{doomed.issue} from {doomed.handle}&apos;s collection?</h3>
+          <p className="muted small">
+            This removes the book, its photos and its prices for good. It cannot be undone, and {doomed.handle} is not told.
+            {doomed.copies > 1 ? ` They have ${doomed.copies} copies of this issue; only this one is deleted.` : ''}
+          </p>
+          <input type="hidden" name="back" value={link()} />
+          <div className="acts">
+            <SubmitButton className="btn danger" busy="Deleting">Yes, delete it</SubmitButton>
+            <Link className="btn ghost" href={link()}>Keep it</Link>
+          </div>
+        </form>
+      ) : removing ? (
+        <p className="note bad" role="alert">That book is not in this list any more.</p>
+      ) : null}
       {justPriced ? <p className="note good" role="status">Longbox price saved. The member sees it on that book&apos;s page.</p> : null}
 
       {rows.length ? (
@@ -89,7 +118,7 @@ async function Books({ searchParams }: Props) {
               <thead>
                 <tr>
                   <th>Book</th><th>Grade</th><th className="r">Paid</th><th className="r">Member&apos;s value</th>
-                  <th>Longbox price ($)</th><th>Listing</th><th>Photo</th><th>Member</th><th>Added</th>
+                  <th>Longbox price ($)</th><th>Listing</th><th>Member</th><th>Added</th><th aria-label="Delete" />
                 </tr>
               </thead>
               <tbody>
@@ -100,6 +129,10 @@ async function Books({ searchParams }: Props) {
                       {b.publisher || b.year ? <span className="muted small"><br />{[b.publisher, b.year].filter(Boolean).join(' · ')}</span> : null}
                       {b.variant ? <span className="muted small"><br />{variantLabel(b.variant)}</span> : null}
                       {markLabels(b).map((m) => <span key={m} className="muted small"><br />{m}</span>)}
+                      {b.photo_front ? <span className="small"><br /><a href={photoUrl(b.photo_front) ?? '#'} target="_blank" rel="noreferrer">View photo</a></span> : null}
+                      {b.copies > 1 ? (
+                        <><br /><Link className="chip sale" href={`/admin/books?member=${b.owner_id}&q=${encodeURIComponent(`${b.title} #${b.issue}`)}`}>Duplicate? {b.copies} copies</Link></>
+                      ) : null}
                     </td>
                     <td className="nowrap">
                       {b.grade === null || !b.grade_source ? <span className="muted">Not graded</span> : (
@@ -127,9 +160,9 @@ async function Books({ searchParams }: Props) {
                       {b.for_trade ? <> <span className="chip trade">Trade</span></> : null}
                       {!b.for_sale && !b.for_trade ? <span className="muted">Not listed</span> : null}
                     </td>
-                    <td>{b.photo_front ? <a href={photoUrl(b.photo_front) ?? '#'} target="_blank" rel="noreferrer">View</a> : <span className="muted">None</span>}</td>
                     <td><Link href={`/admin/books?member=${b.owner_id}`}>{b.handle}</Link></td>
                     <td className="nowrap">{day(b.created_at)}</td>
+                    <td><Link className="btn ghost small" href={`${link({ remove: b.id })}#confirm-delete`} aria-label={`Delete ${b.title} #${b.issue} from ${b.handle}'s collection`}>Delete</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -143,10 +176,12 @@ async function Books({ searchParams }: Props) {
           ) : null}
         </>
       ) : (
-        <p className="muted" id="count">{unpriced && !q && !member ? 'Every book has a Longbox price.' : q || member || unpriced ? 'No books match.' : 'No books yet.'}</p>
+        <p className="muted" id="count">{duplicates && !q && !member && !unpriced ? 'No possible duplicates.' : unpriced && !q && !member && !duplicates ? 'Every book has a Longbox price.' : q || member || unpriced || duplicates ? 'No books match.' : 'No books yet.'}</p>
       )}
       <p className="muted small">
-        Longbox price is the Longbox recommended price for that one copy. Type a figure and press Save; the member then
+        &quot;Duplicate?&quot; marks a book the member has more than once with the same title, issue and
+        variant. It may be a real second copy or the same book entered twice: click the mark to see them side by
+        side, then delete the one that should not be there. Longbox price is the Longbox recommended price for that one copy. Type a figure and press Save; the member then
         sees it on the book&apos;s page. Clear the box and save to take it away. Paid is what the member said they paid,
         with the date they bought it where they gave one, and their value is their own estimate. Other members never
         see what a member paid or their value: keep them to yourself.

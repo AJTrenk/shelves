@@ -71,4 +71,6 @@ export type AdminBook = {
   paid_cents: number; value_cents: number; bought_on: string | null
   /** The Longbox recommended price for this copy, when an admin has set one. */
   longbox_cents: number | null
+  /** How many books this member has with the same title, issue and variant, this one included. */
+  copies: number
 }

@@ -56,6 +56,8 @@ main.wrap { padding-top: 28px; display: grid; gap: 28px }
 .btn.key:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--stamp-shadow) }
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line) }
 .btn.small { padding: 5px 11px; font-size: 13px }
+.btn.danger { background: var(--sale); border-color: var(--sale); color: #fff }
+a.chip { text-decoration: none }
 .btn[disabled] { opacity: .5; cursor: not-allowed }
 .linkbtn { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; font-weight: 600 }
 .field { display: grid; gap: 4px }
@@ -183,7 +185,7 @@ table.data td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); v
 table.data tr:last-child td { border-bottom: 0 }
 table.data td:first-child { min-width: 150px }
 .priceform { display: flex; gap: 6px; align-items: center }
-.priceform input { width: 104px; padding: 5px 8px }
+.priceform input { width: 92px; padding: 5px 8px }
 table.data .r { text-align: right }
 .nowrap { white-space: nowrap }
 .detail { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 28px; align-items: start }

@@ -31,7 +31,7 @@ async function Dashboard() {
   const { admin } = await requireAdmin()
   const [overview, members, priced] = await Promise.all([
     admin.rpc('admin_overview'),
-    admin.rpc('admin_members'),
+    admin.rpc('admin_member_list'),
     admin.from('book_prices').select('book_id', { count: 'exact', head: true }),
   ])
   if (overview.error || members.error) throw new Error((overview.error ?? members.error)?.message)

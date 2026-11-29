@@ -1,5 +1,10 @@
 -- Longbox: tools for the owner. Prices on the admin dashboard, unlimited AI
--- for chosen accounts, and the Longbox recommended price.
+-- for chosen accounts, the Longbox recommended price, and possible duplicates.
+--
+-- This migration only adds. The dashboard's two lists get new functions
+-- (admin_member_list, admin_book_list) with more columns; admin_members and
+-- admin_books from 0010 and 0011 are left in place, unused, and can be
+-- dropped in a later clean-up.
 --
 -- The admin lists now carry what each member paid for a book and the value
 -- they put on it. The site's wording changed with this: members are told no
@@ -32,9 +37,9 @@ create policy "Members can see the Longbox price of their own books"
 revoke all on public.book_prices from anon;
 revoke insert, update, delete, truncate on public.book_prices from authenticated;
 
-drop function public.admin_members();
-
-create function public.admin_members()
+-- Every member, newest first, as admin_members in 0010 plus the unlimited mark
+-- and what they paid for and value their collection at.
+create function public.admin_member_list()
 returns table (
   id uuid, handle text, full_name text, phone text, email text,
   joined timestamptz, confirmed boolean, last_login timestamptz,
@@ -68,10 +73,12 @@ as $$
   limit 2000;
 $$;
 
-drop function public.admin_books(text, uuid, integer, integer);
-
--- `p_unpriced` narrows the list to books with no Longbox recommended price yet.
-create function public.admin_books(p_search text, p_owner uuid, p_limit integer, p_offset integer, p_unpriced boolean)
+-- Books across every collection, newest first, for the admin dashboard.
+-- `copies` is how many books that member has with the same title, issue and
+-- variant: more than one may be a second copy, or the same book entered twice.
+-- `p_unpriced` narrows the list to books with no Longbox recommended price,
+-- `p_duplicates` to books with more than one such copy.
+create function public.admin_book_list(p_search text, p_owner uuid, p_limit integer, p_offset integer, p_unpriced boolean, p_duplicates boolean)
 returns table (
   id uuid, owner_id uuid, handle text,
   title text, issue text, publisher text, year smallint, variant text,
@@ -79,7 +86,7 @@ returns table (
   for_sale boolean, ask_cents integer, for_trade boolean,
   photo_front text, created_at timestamptz, total bigint,
   signature public.signature_kind, signed_by text, remarked boolean, remark_by text,
-  paid_cents integer, value_cents integer, bought_on date, longbox_cents integer
+  paid_cents integer, value_cents integer, bought_on date, longbox_cents integer, copies integer
 )
 language sql
 stable
@@ -93,12 +100,20 @@ as $$
     b.for_sale, b.ask_cents, b.for_trade,
     b.photo_front, b.created_at, count(*) over (),
     b.signature, b.signed_by, b.remarked, b.remark_by,
-    b.paid_cents, b.value_cents, b.bought_on, lp.cents
+    b.paid_cents, b.value_cents, b.bought_on, lp.cents, c.copies
   from public.books b
   join public.profiles p on p.id = b.owner_id
   left join public.book_prices lp on lp.book_id = b.id
+  cross join lateral (
+    select count(*)::integer as copies from public.books x
+    where x.owner_id = b.owner_id
+      and coalesce(x.title_key, lower(x.title)) = coalesce(b.title_key, lower(b.title))
+      and coalesce(x.issue_key, lower(x.issue)) = coalesce(b.issue_key, lower(b.issue))
+      and x.variant is not distinct from b.variant
+  ) c
   where (p_owner is null or b.owner_id = p_owner)
     and (not coalesce(p_unpriced, false) or lp.book_id is null)
+    and (not coalesce(p_duplicates, false) or c.copies > 1)
     and (coalesce(btrim(p_search), '') = ''
          or position(lower(btrim(p_search)) in lower(b.title || ' #' || b.issue || ' ' || coalesce(b.publisher, '') || ' ' || p.handle || ' ' || coalesce(b.signed_by, '') || ' ' || coalesce(b.remark_by, ''))) > 0)
   order by b.created_at desc, b.id
@@ -106,7 +121,7 @@ as $$
   offset greatest(coalesce(p_offset, 0), 0);
 $$;
 
-revoke execute on function public.admin_members() from public, anon, authenticated;
-revoke execute on function public.admin_books(text, uuid, integer, integer, boolean) from public, anon, authenticated;
-grant execute on function public.admin_members() to service_role;
-grant execute on function public.admin_books(text, uuid, integer, integer, boolean) to service_role;
+revoke execute on function public.admin_member_list() from public, anon, authenticated;
+revoke execute on function public.admin_book_list(text, uuid, integer, integer, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.admin_member_list() to service_role;
+grant execute on function public.admin_book_list(text, uuid, integer, integer, boolean, boolean) to service_role;
