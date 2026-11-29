@@ -3,19 +3,25 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
+import { SubmitButton } from '@/components/submit-button'
+import { aiGradesLeft } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
+import { AI_MONTHLY_ALLOWANCE, bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
 import { PublisherField, VariantField } from '@/components/book-fields'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
-import { removeBook, saveDetails, saveGrade, saveListing, sellBook, restoreAiGrade } from './actions'
+import { aiGradeBook, removeBook, saveDetails, saveGrade, saveListing, sellBook, restoreAiGrade } from './actions'
 
 export const metadata: Metadata = { title: 'Book' }
+
+// An AI estimate for a saved book runs from this page and can take a while.
+export const maxDuration = 60
 
 const SAVED: Record<string, string> = {
   details: 'Details saved.',
   grade: 'Grade updated.',
+  ai: 'AI estimate added. Check the grade and what it found below.',
   listing: 'Listing saved.',
 }
 const ERRORS: Record<string, string> = {
@@ -24,6 +30,15 @@ const ERRORS: Record<string, string> = {
   grade: 'Pick a grade from the list.',
   sold: 'Enter what the book sold for, at least $1.',
   save: 'That change could not be saved. Try again.',
+  ai_not_configured: 'AI grading is not switched on yet. Set your own grade for now.',
+  ai_no_front: 'An AI estimate needs a front cover photo, and this book was saved without one.',
+  ai_photo: 'The front cover photo could not be opened. Try again.',
+  ai_allowance_used: "You have used this month's free AI grades. Set your own grade, or wait for next month.",
+  ai_busy: 'AI grading is busy. Wait a minute, then try again.',
+  ai_ai_failed: 'The estimate did not finish. Try again.',
+  ai_not_comic: 'The photo saved with this book does not look like a comic book, so there is no estimate.',
+  ai_unreadable: 'The estimate came back incomplete. Try again.',
+  ai_server: 'AI grading is having trouble. Try again in a minute.',
 }
 
 type Props = {
@@ -61,6 +76,9 @@ async function BookDetail({ params, searchParams }: Props) {
   })
   if (priceError) console.error('price_summary failed', priceError)
   const prices = (priceRows ?? []) as PriceSummary[]
+  // An AI estimate can be asked for here when the site has its Claude key.
+  const aiOn = Boolean(process.env.ANTHROPIC_API_KEY)
+  const aiLeft = aiOn ? await aiGradesLeft(supabase, userId) : 0
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
   const problem = typeof query.error === 'string' ? ERRORS[query.error] : null
@@ -155,6 +173,29 @@ async function BookDetail({ params, searchParams }: Props) {
               <p className="lbl" style={{ marginBottom: 4 }}>What the AI found</p>
               <DefectList defects={b.defects} />
             </div>
+          ) : null}
+
+          {aiOn ? (
+            <form className="box" id="ai-grade" action={aiGradeBook.bind(null, b.id)}>
+              <h3>{b.ai_grade_id ? 'Get a new AI estimate' : 'Get an AI estimate'}</h3>
+              {!b.photo_front ? (
+                <p className="muted small">An AI estimate needs a front cover photo, and this book was saved without one.</p>
+              ) : aiLeft <= 0 ? (
+                <p className="muted small">You have used this month&apos;s {AI_MONTHLY_ALLOWANCE} free AI grades. They come back next month.</p>
+              ) : (
+                <>
+                  <p className="muted small">
+                    Longbox sends the {b.photo_back || b.photo_spine ? 'photos' : 'photo'} saved with this book to Claude and sets
+                    the grade from its estimate.
+                    {grade !== null ? ' This replaces the current grade. You can set your own again afterwards.' : ''}
+                  </p>
+                  <div className="acts">
+                    <SubmitButton className="btn key" busy="Grading. This takes a few seconds">Get an AI estimate</SubmitButton>
+                    <span className="muted small">{aiLeft} of {AI_MONTHLY_ALLOWANCE} free AI grades left this month</span>
+                  </div>
+                </>
+              )}
+            </form>
           ) : null}
 
           <form className="box" action={saveGrade.bind(null, b.id)}>

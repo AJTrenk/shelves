@@ -1,10 +1,13 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { PHOTO_TYPES, runAiGrade } from '@/lib/ai-grade'
 import { requireUser } from '@/lib/auth'
 import { isOnScale, toCents, toDate, tidyPublisher } from '@/lib/books'
 import { issueKey, titleKey } from '@/lib/series'
 import { PHOTO_BUCKET } from '@/lib/env'
+import type { Photo } from '@/lib/grading'
+import { createAdminClient } from '@/lib/supabase/server'
 
 // Each action checks the login itself, and the database only lets a member
 // change their own books, so a book id from someone else changes nothing.
@@ -46,6 +49,56 @@ export async function saveGrade(id: string, form: FormData) {
   const grade = Number(form.get('grade'))
   if (!isOnScale(grade)) redirect(`/book/${id}?error=grade`)
   await update(id, { grade, grade_source: form.get('certified') ? 'certified' : 'owner' }, 'grade')
+}
+
+/**
+ * Gets an AI estimate for a book that is already saved, from the photos stored
+ * with it, and sets the book's grade from it. Uses one of the member's monthly
+ * AI grades, exactly as grading while adding a book does.
+ */
+export async function aiGradeBook(id: string) {
+  const { supabase, userId } = await requireUser()
+  const back = (note: string) => redirect(`/book/${id}?${note}`)
+
+  const admin = createAdminClient()
+  if (!admin || !process.env.ANTHROPIC_API_KEY) back('error=ai_not_configured')
+
+  const { data: book, error: readError } = await supabase
+    .from('books')
+    .select('title, issue, publisher, year, photo_front, photo_back, photo_spine')
+    .eq('id', id)
+    .eq('owner_id', userId)
+    .maybeSingle()
+  if (readError || !book) back('error=save')
+  if (!book!.photo_front) back('error=ai_no_front')
+
+  // The same photos the member took when they added the book.
+  const photos: Photo[] = []
+  for (const label of ['front', 'back', 'spine'] as const) {
+    const path = book![`photo_${label}`] as string | null
+    if (!path) continue
+    const { data: blob, error } = await supabase.storage.from(PHOTO_BUCKET).download(path)
+    if (error || !blob) {
+      console.error('Photo download failed', path, error)
+      if (label === 'front') back('error=ai_photo')
+      continue
+    }
+    const type = PHOTO_TYPES.includes(blob.type) ? blob.type : 'image/jpeg'
+    photos.push({ label, file: new File([blob], `${label}.jpg`, { type }) })
+  }
+
+  const known = { title: book!.title, issue: book!.issue, publisher: book!.publisher ?? '', year: book!.year ? String(book!.year) : '' }
+  const attempt = await runAiGrade(admin!, userId, photos, known)
+  if (!attempt.ok) back(`error=ai_${attempt.code}`)
+
+  // Pointing the book at the estimate is all it takes: the database fills in the grade, range and defects from it.
+  const { error } = await supabase
+    .from('books')
+    .update({ ai_grade_id: (attempt as { id: string }).id, grade_source: 'ai' })
+    .eq('id', id)
+    .eq('owner_id', userId)
+  if (error) console.error('Attaching the AI estimate failed', error)
+  back(error ? 'error=save' : 'saved=ai')
 }
 
 /** Goes back to the AI estimate; the database refills the grade from it. */
