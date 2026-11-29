@@ -30,15 +30,25 @@ export default function AddPage(props: Props) {
 
 async function Form({ searchParams }: Props) {
   const [query, { supabase, userId }] = await Promise.all([searchParams, requireUser()])
-  // A wishlist book arrives with its title and issue already known.
+  // A wishlist book, or another copy of a book already owned, arrives with its details already known.
   const text = (key: string, max: number) => (typeof query[key] === 'string' ? (query[key] as string).slice(0, max) : '')
-  const known = { title: text('title', 120), issue: text('issue', 12), publisher: tidyPublisher(text('publisher', 60)) }
+  const year = /^(19|20)\d\d$/.test(text('year', 4)) ? text('year', 4) : ''
+  const known = { title: text('title', 120), issue: text('issue', 12), publisher: tidyPublisher(text('publisher', 60)), year }
+  const anotherCopy = query.copy === '1' && known.title !== ''
   return (
-    <AddBookForm
-      key={`${known.title}#${known.issue}`}
-      userId={userId}
-      aiLeft={await aiGradesLeft(supabase, userId)}
-      known={known}
-    />
+    <>
+      {anotherCopy ? (
+        <p className="note good" role="status">
+          Adding another copy of {known.title} #{known.issue || '1'}. Each copy is kept on its own, with its own photos,
+          grade and price.
+        </p>
+      ) : null}
+      <AddBookForm
+        key={`${known.title}#${known.issue}#${anotherCopy}`}
+        userId={userId}
+        aiLeft={await aiGradesLeft(supabase, userId)}
+        known={known}
+      />
+    </>
   )
 }

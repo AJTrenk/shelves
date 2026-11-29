@@ -77,6 +77,18 @@ async function BookDetail({ params, searchParams }: Props) {
   if (priceError) console.error('price_summary failed', priceError)
   const prices = (priceRows ?? []) as PriceSummary[]
   // An AI estimate can be asked for here when the site has its Claude key.
+  // Other copies of the same issue. Each copy is its own book, with its own photos, grade and price.
+  const { data: copyRows } = await supabase
+    .from('books')
+    .select('id, grade, grade_source, variant, created_at')
+    .eq('owner_id', userId)
+    .eq('title_key', key)
+    .eq('issue_key', issueKey(b.issue))
+    .neq('id', b.id)
+    .order('created_at')
+    .limit(50)
+  const otherCopies = (copyRows ?? []) as Pick<Book, 'id' | 'grade' | 'grade_source' | 'variant'>[]
+  const copyLink = `/add?${new URLSearchParams({ title: b.title, issue: b.issue, publisher: b.publisher ?? '', year: b.year ? String(b.year) : '', copy: '1' })}`
   const aiOn = Boolean(process.env.ANTHROPIC_API_KEY)
   const aiLeft = aiOn ? await aiGradesLeft(supabase, userId) : 0
   const listed = b.for_sale || b.for_trade
@@ -114,6 +126,29 @@ async function BookDetail({ params, searchParams }: Props) {
             </p>
           </div>
           {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
+
+          <div className="box" id="copies">
+            <h3>{otherCopies.length ? `You own ${otherCopies.length + 1} copies of this issue` : 'Own more than one copy?'}</h3>
+            {otherCopies.length ? (
+              <ul className="rows" style={{ marginTop: 0 }}>
+                {otherCopies.map((c, index) => (
+                  <li key={c.id}>
+                    <div>
+                      <Link href={`/book/${c.id}`}>{otherCopies.length === 1 ? 'Your other copy' : `Other copy ${index + 1}`}</Link>
+                      <p className="muted small">
+                        {[c.grade === null ? 'Not graded' : `${formatGrade(Number(c.grade))} ${c.grade_source ? SOURCE_LABEL[c.grade_source] : ''}`.trim(), c.variant ? variantLabel(c.variant) : null]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">Each copy is kept on its own, with its own photos, grade and price.</p>
+            )}
+            <div><Link className="btn ghost small" href={copyLink}>Add another copy</Link></div>
+          </div>
 
           <div className="kv">
             <div><span className="lbl">{value.fromPaid ? 'Value (what you paid)' : 'Value'}</span><b>{money(value.cents)}</b></div>
