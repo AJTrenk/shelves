@@ -218,14 +218,14 @@ export function AddBookForm({
         <div className="row2">
           <div className="field">
             <label htmlFor="a-value">Your value estimate ($)</label>
-            <input id="a-value" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={fields.value} onChange={set('value')} />
+            <input id="a-value" type="number" min={0} step={1} inputMode="decimal" placeholder="Same as what you paid" value={fields.value} onChange={set('value')} />
           </div>
           <div className="field">
             <label htmlFor="a-paid">What you paid ($)</label>
             <input id="a-paid" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={fields.paid} onChange={set('paid')} />
           </div>
         </div>
-        <p className="muted small">There is no price feed yet, so you enter the value yourself. Only you see the value and what you paid.</p>
+        <p className="muted small">There is no price feed yet, so you enter the value yourself. Leave it blank and Longbox counts what you paid. Only you see the value and what you paid.</p>
         <div className="field">
           <label htmlFor="a-own">Grade</label>
           <select id="a-own" value={gradeChoice} onChange={(e) => setGradeChoice(e.target.value)}>
