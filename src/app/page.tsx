@@ -31,10 +31,13 @@ const market = [
 ]
 
 const steps = [
-  ['Snap the cover', 'Take a photo with your phone. Longbox reads the title and issue for you.'],
-  ['Get a grade estimate', 'An AI estimate on the 0.5 to 10.0 scale, with a likely range and the defects it found.'],
-  ['Keep it, sell it or trade it', 'Your shelf totals itself. List any book for sale or trade from its page.'],
+  ['Add your books', 'Snap the cover with your phone and Longbox reads the title and issue, or type them in.'],
+  ['See the whole collection', 'Every book in one place, grouped by series, with grades and what the stack is worth.'],
+  ['Know what you are missing', 'Longbox shows the gaps in each run. Put them on your wishlist and tick them off as you find them.'],
 ]
+
+// An example run for the home page: issues owned and missing.
+const run = { title: 'Daredevil', first: 158, last: 172, missing: [160, 163, 168, 171] }
 
 export default function Home() {
   return (
@@ -53,16 +56,16 @@ export default function Home() {
           <section className="lp-hero">
             <div>
               <p className="lbl">Your collection. Connected.</p>
-              <h1>Know what your <em>long boxes</em> are worth</h1>
+              <h1>Know what is in your <em>long boxes</em></h1>
               <p className="lede">
-                Photograph a comic once. Longbox identifies it, estimates its grade, keeps track of its value and lets
-                you offer it for sale or trade to other collectors.
+                Longbox is where you keep track of your comics: every book you own, the issues you are missing, the
+                ones you are hunting for, and what the collection is worth.
               </p>
               <div className="cta">
-                <Link className="btn key" href={SIGNUP}>Start your shelf free</Link>
+                <Link className="btn key" href={SIGNUP}>Start your collection free</Link>
                 <a className="btn ghost" href="#how">See how it works</a>
               </div>
-              <p className="muted small" style={{ marginTop: 14 }}>Free for every member. No subscription, no listing fees.</p>
+              <p className="muted small" style={{ marginTop: 14 }}>Free for every member. No subscription.</p>
             </div>
             <div className="fan" aria-hidden="true">
               {fan.map((b, i) => (
@@ -75,7 +78,7 @@ export default function Home() {
           </section>
 
           <section className="lp-sec" id="how">
-            <h2>From photo to shelf in three steps</h2>
+            <h2>How it works</h2>
             <div className="steps">
               {steps.map(([title, body], i) => (
                 <div className="panel step" key={title}>
@@ -89,11 +92,11 @@ export default function Home() {
 
           <section className="feat">
             <div>
-              <p className="lbl">Your shelf</p>
-              <h2>Every book you own, one number</h2>
+              <p className="lbl">Your collection</p>
+              <h2>Every book you own, in one place</h2>
               <p className="big muted">
-                See the value of the whole collection, what you paid, and which books carry it. Search and sort your
-                issues without opening a box.
+                Search and sort your issues without opening a box. See the value of the whole collection, what you
+                paid, and which books carry it.
               </p>
             </div>
             <div className="panel">
@@ -108,6 +111,32 @@ export default function Home() {
           </section>
 
           <section className="feat flip">
+            <div>
+              <p className="lbl">Series and wishlist</p>
+              <h2>See the gaps in every run</h2>
+              <p className="big muted">
+                Tell Longbox which run you are collecting and it lists the issues you still need. One tap puts them on
+                your wishlist, and they come off by themselves when you add the book.
+              </p>
+            </div>
+            <div className="panel stack" style={{ gap: 14 }} aria-hidden="true">
+              <p className="lbl">{run.title} #{run.first} to #{run.last} · example</p>
+              <div className="issues">
+                {Array.from({ length: run.last - run.first + 1 }, (_, i) => run.first + i).map((n) =>
+                  run.missing.includes(n) ? (
+                    <span className="issue gap" key={n}>+ #{n}</span>
+                  ) : (
+                    <span className="issue" key={n}>#{n}</span>
+                  ),
+                )}
+              </div>
+              <p className="muted small">
+                {run.last - run.first + 1 - run.missing.length} of {run.last - run.first + 1} owned · {run.missing.length} missing
+              </p>
+            </div>
+          </section>
+
+          <section className="feat">
             <div>
               <p className="lbl">AI grading</p>
               <h2>A grade estimate from a photo</h2>
@@ -129,13 +158,13 @@ export default function Home() {
             </div>
           </section>
 
-          <section className="feat">
+          <section className="feat flip">
             <div>
-              <p className="lbl">Marketplace</p>
-              <h2>Sell it or swap it</h2>
+              <p className="lbl">Marketplace · optional</p>
+              <h2>Sell or swap, when you want to</h2>
               <p className="big muted">
-                List a book straight from your shelf with its photo and grade attached, for a price, for trade, or
-                both. Other members browse what is on offer.
+                Your collection is private. If you decide to part with a book, list it from its page with its photo
+                and grade attached, and see when another member lists one from your wishlist.
               </p>
             </div>
             <div className="mini" aria-hidden="true">
@@ -151,19 +180,19 @@ export default function Home() {
           </section>
 
           <section className="band">
-            <h2>Free to collect. Free to list.</h2>
+            <h2>Free to collect</h2>
             <div className="cols">
               <div>
                 <b>No subscription</b>
                 <p>Catalog as many books as you own, with {AI_MONTHLY_ALLOWANCE} free AI grades every month.</p>
               </div>
               <div>
-                <b>No listing fees</b>
-                <p>Put any book up for sale or trade at no cost.</p>
+                <b>Yours and private</b>
+                <p>Only you see your collection, your wishlist and what you paid. Listing a book is your choice.</p>
               </div>
               <div>
-                <b>A fee only when you sell</b>
-                <p>When checkout on Longbox launches, it will take a seller fee on books sold through it. Nothing else.</p>
+                <b>A fee only if you sell</b>
+                <p>Listing is free. When checkout on Longbox launches, it will take a seller fee on books sold through it. Nothing else.</p>
               </div>
             </div>
           </section>
@@ -171,7 +200,7 @@ export default function Home() {
           <section className="closer">
             <h2>Start with one box</h2>
             <p className="muted" style={{ maxWidth: '46ch' }}>Add your first ten books and see what the stack is worth.</p>
-            <Link className="btn key" href={SIGNUP}>Start your shelf free</Link>
+            <Link className="btn key" href={SIGNUP}>Start your collection free</Link>
           </section>
 
           <p className="lp-foot muted">

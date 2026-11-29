@@ -16,7 +16,7 @@ export type GridBook = {
   photo: string | null
   askCents: number | null
   forTrade: boolean
-  /** Shelf only: the owner's own value estimate. */
+  /** Collection only: the owner's own value estimate. */
   valueCents?: number
   /** Marketplace only: who is offering the book. */
   seller?: string
@@ -27,11 +27,21 @@ type Filter = keyof typeof FILTERS
 type Sort = 'new' | 'value' | 'grade' | 'title'
 
 /**
- * A searchable grid of books. On the shelf each card opens the book's page;
+ * A searchable grid of books. In the collection each card opens the book's page;
  * in the marketplace the cards show another member's listing.
  */
-export function BookGrid({ books, variant, empty }: { books: GridBook[]; variant: 'shelf' | 'market'; empty: string }) {
-  const [q, setQ] = useState('')
+export function BookGrid({
+  books,
+  variant,
+  empty,
+  initialQuery = '',
+}: {
+  books: GridBook[]
+  variant: 'shelf' | 'market'
+  empty: string
+  initialQuery?: string
+}) {
+  const [q, setQ] = useState(initialQuery)
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('new')
   const shelf = variant === 'shelf'
@@ -55,7 +65,7 @@ export function BookGrid({ books, variant, empty }: { books: GridBook[]; variant
           <input
             type="search" value={q} onChange={(e) => setQ(e.target.value)}
             placeholder={shelf ? 'Search title, issue or publisher' : 'Search listings'}
-            aria-label={shelf ? 'Search my shelf' : 'Search listings'}
+            aria-label={shelf ? 'Search my collection' : 'Search listings'}
           />
         </div>
         <div className="seg" role="group" aria-label="Filter">

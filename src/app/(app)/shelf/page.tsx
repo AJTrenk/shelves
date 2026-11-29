@@ -5,13 +5,15 @@ import { BookGrid, type GridBook } from '@/components/book-grid'
 import { aiGradesLeft } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { AI_MONTHLY_ALLOWANCE, money, type Book } from '@/lib/books'
+import { RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
+import { buildSeries, type Run } from '@/lib/series'
 
-export const metadata: Metadata = { title: 'My shelf' }
+export const metadata: Metadata = { title: 'My collection' }
 
 export default function ShelfPage() {
   return (
-    <Suspense fallback={<p className="muted">Loading your shelf</p>}>
+    <Suspense fallback={<p className="muted">Loading your collection</p>}>
       <Shelf />
     </Suspense>
   )
@@ -24,7 +26,7 @@ type Row = Pick<
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, left, profileQuery] = await Promise.all([
+  const [booksQuery, left, profileQuery, runsQuery, wishQuery] = await Promise.all([
     supabase
       .from('books')
       .select('id, title, issue, publisher, year, grade, grade_source, value_cents, paid_cents, for_sale, ask_cents, for_trade, photo_front')
@@ -33,22 +35,25 @@ async function Shelf() {
       .limit(5000),
     aiGradesLeft(supabase, userId),
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
+    supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
+    supabase.from('wishlist').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
   const rows = booksQuery.data as Row[]
 
-  let total = 0, paid = 0, gradeSum = 0, listed = 0
+  let total = 0, paid = 0, gradeSum = 0
   const byPublisher = new Map<string, number>()
   for (const b of rows) {
     total += b.value_cents
     paid += b.paid_cents
     gradeSum += Number(b.grade)
-    if (b.for_sale || b.for_trade) listed++
     const key = b.publisher || 'Other'
     byPublisher.set(key, (byPublisher.get(key) ?? 0) + b.value_cents)
   }
   const publishers = [...byPublisher].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5)
   const gain = total - paid
+  const series = buildSeries(rows, (runsQuery.data ?? []) as unknown as Run[])
+  const missing = series.reduce((sum, s) => sum + s.missing.length, 0)
 
   const books: GridBook[] = rows.map((b) => ({
     id: b.id,
@@ -85,10 +90,18 @@ async function Shelf() {
               <span className="lbl">Average grade</span>
               <b>{rows.length ? (gradeSum / rows.length).toFixed(1) : '0.0'}</b>
             </div>
-            <div className="tile">
-              <span className="lbl">Listed</span>
-              <b>{listed}</b>
-            </div>
+            <Link className="tile" href="/series">
+              <span className="lbl">Series</span>
+              <b>{series.length}</b>
+            </Link>
+            <Link className="tile" href="/series">
+              <span className="lbl">Missing issues</span>
+              <b>{missing.toLocaleString('en-US')}</b>
+            </Link>
+            <Link className="tile" href="/wishlist">
+              <span className="lbl">Wishlist</span>
+              <b>{wishQuery.count ?? 0}</b>
+            </Link>
             <div className="tile wide">
               <span className="lbl">Free AI grades left this month</span>
               <b>{left} <span>of {AI_MONTHLY_ALLOWANCE}</span></b>
@@ -110,13 +123,13 @@ async function Shelf() {
       </section>
       <section className="stack" style={{ gap: 18 }}>
         <div className="toolbar">
-          <h2>My shelf</h2>
+          <h2>My collection</h2>
           <span className="muted small" style={{ marginRight: 'auto' }}>
             {profileQuery.data ? `Member name: ${profileQuery.data.handle}` : null}
           </span>
           <Link className="btn key" href="/add">Add a book</Link>
         </div>
-        <BookGrid books={books} variant="shelf" empty="Your shelf is empty. Add your first book to get started." />
+        <BookGrid books={books} variant="shelf" empty="Your collection is empty. Add your first book to get started." />
       </section>
     </>
   )

@@ -6,6 +6,7 @@ import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { requireUser } from '@/lib/auth'
 import { bookName, formatGrade, gradeLabel, money, SCALE, SOURCE_LABEL, type Book } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
+import { seriesAnchor, titleKey } from '@/lib/series'
 import { removeBook, saveDetails, saveGrade, saveListing, restoreAiGrade } from './actions'
 
 export const metadata: Metadata = { title: 'Book' }
@@ -45,13 +46,14 @@ async function BookDetail({ params, searchParams }: Props) {
   if (!data) notFound()
   const b = data as Book
   const grade = Number(b.grade)
+  const key = titleKey(b.title)
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
   const problem = typeof query.error === 'string' ? ERRORS[query.error] : null
 
   return (
     <>
-      <p><Link href="/shelf">Back to my shelf</Link></p>
+      <p><Link href="/shelf">Back to my collection</Link></p>
       <section className="detail">
         <div className="detail-side">
           <Cover book={b} src={photoUrl(b.photo_front)} />
@@ -75,6 +77,9 @@ async function BookDetail({ params, searchParams }: Props) {
           <div className="stack">
             <h1>{bookName(b)}</h1>
             <p className="muted">{[b.publisher, b.year, b.note].filter(Boolean).join(' · ')}</p>
+            <p className="small">
+              <Link href={`/series?open=${encodeURIComponent(key)}#${seriesAnchor(key)}`}>See this series and what you are missing</Link>
+            </p>
           </div>
           {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
 
@@ -90,27 +95,6 @@ async function BookDetail({ params, searchParams }: Props) {
               <DefectList defects={b.defects} />
             </div>
           ) : null}
-
-          <form className="box" action={saveListing.bind(null, b.id)}>
-            <h3>{listed ? 'Your listing' : 'List this book'}</h3>
-            <label className="check">
-              <input type="checkbox" name="for_sale" defaultChecked={b.for_sale} />
-              <span><b>For sale</b><br /><span className="muted">Shown in the marketplace with your asking price.</span></span>
-            </label>
-            <div className="field">
-              <label htmlFor="l-ask">Asking price ($)</label>
-              <input id="l-ask" name="ask" type="number" min={1} step={1} inputMode="decimal" defaultValue={dollars(b.ask_cents ?? b.value_cents)} />
-            </div>
-            <label className="check">
-              <input type="checkbox" name="for_trade" defaultChecked={b.for_trade} />
-              <span><b>Open to trades</b><br /><span className="muted">Shown in the marketplace as available to swap.</span></span>
-            </label>
-            <p className="note">
-              Listing is free. Other members see the photo, grade and asking price, never your value estimate or what
-              you paid. Offers and messages are being built next.
-            </p>
-            <div><button className="btn" type="submit">Save listing</button></div>
-          </form>
 
           <form className="box" action={saveGrade.bind(null, b.id)}>
             <h3>Set your own grade</h3>
@@ -150,11 +134,33 @@ async function BookDetail({ params, searchParams }: Props) {
             <div><button className="btn" type="submit">Save details</button></div>
           </form>
 
+          <form className="box" action={saveListing.bind(null, b.id)}>
+            <h3>{listed ? 'Your listing' : 'Offer this book for sale or trade'}</h3>
+            <p className="muted small">Optional. Leave both boxes empty to keep the book to yourself.</p>
+            <label className="check">
+              <input type="checkbox" name="for_sale" defaultChecked={b.for_sale} />
+              <span><b>For sale</b><br /><span className="muted">Shown in the marketplace with your asking price.</span></span>
+            </label>
+            <div className="field">
+              <label htmlFor="l-ask">Asking price ($)</label>
+              <input id="l-ask" name="ask" type="number" min={1} step={1} inputMode="decimal" defaultValue={dollars(b.ask_cents ?? b.value_cents)} />
+            </div>
+            <label className="check">
+              <input type="checkbox" name="for_trade" defaultChecked={b.for_trade} />
+              <span><b>Open to trades</b><br /><span className="muted">Shown in the marketplace as available to swap.</span></span>
+            </label>
+            <p className="note">
+              Listing is free. Other members see the photo, grade and asking price, never your value estimate or what
+              you paid. Offers and messages are being built next.
+            </p>
+            <div><button className="btn" type="submit">Save listing</button></div>
+          </form>
+
           <details>
             <summary className="muted">Remove this book</summary>
             <form className="box" style={{ marginTop: 10 }} action={removeBook.bind(null, b.id)}>
-              <p>This takes {bookName(b)} off your shelf and deletes its photos. It cannot be undone.</p>
-              <div><button className="btn ghost" type="submit">Remove from shelf</button></div>
+              <p>This takes {bookName(b)} out of your collection and deletes its photos. It cannot be undone.</p>
+              <div><button className="btn ghost" type="submit">Remove from my collection</button></div>
             </form>
           </details>
         </div>

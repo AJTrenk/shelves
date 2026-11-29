@@ -1,0 +1,68 @@
+import 'server-only'
+import { idFromUrl, parseSeries, type CatalogSeries } from '@/lib/gcd-parse'
+
+// Talks to the Grand Comics Database API (https://www.comics.org/api/).
+// It is run by volunteers and limits how often it can be called: 30 requests
+// an hour without an account, more with one. Longbox therefore asks once per
+// series and keeps the answer (see catalog.ts).
+
+const BASE = (process.env.GCD_API_URL ?? 'https://www.comics.org/api').replace(/\/$/, '')
+
+/** 'busy' when the GCD's request limit is reached; 'down' for any other failure. */
+export class GcdError extends Error {
+  constructor(public reason: 'busy' | 'down') {
+    super(`Grand Comics Database: ${reason}`)
+  }
+}
+
+async function get(url: string): Promise<Record<string, unknown> | null> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'User-Agent': 'Longbox comic collection tracker' }
+  // A free GCD account raises the request limit. Optional.
+  const { GCD_USERNAME: user, GCD_PASSWORD: password } = process.env
+  if (user && password) headers.Authorization = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64')
+
+  let response: Response
+  try {
+    response = await fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(12_000) })
+  } catch {
+    throw new GcdError('down')
+  }
+  if (response.status === 404) return null
+  if (response.status === 429) throw new GcdError('busy')
+  if (!response.ok) throw new GcdError('down')
+  try {
+    return (await response.json()) as Record<string, unknown>
+  } catch {
+    throw new GcdError('down')
+  }
+}
+
+/** Series whose name contains `name`, optionally only those that began in `year`. */
+export async function searchGcdSeries(name: string, year: number | null, maxPages = 2) {
+  const path = `/series/name/${encodeURIComponent(name)}/${year ? `year/${year}/` : ''}`
+  const series: CatalogSeries[] = []
+  let total = 0
+  let url: string | null = `${BASE}${path}?format=json`
+  for (let page = 0; url && page < maxPages; page++) {
+    const body: Record<string, unknown> | null = await get(url)
+    if (!body) break
+    total = typeof body.count === 'number' ? body.count : total
+    for (const raw of Array.isArray(body.results) ? body.results : []) {
+      const parsed = parseSeries(raw)
+      if (parsed) series.push(parsed)
+    }
+    // Only follow a "next page" address that stays on the GCD API.
+    url = typeof body.next === 'string' && body.next.startsWith(BASE) ? body.next : null
+  }
+  return { series, total: Math.max(total, series.length) }
+}
+
+export async function getGcdSeries(id: number) {
+  return parseSeries(await get(`${BASE}/series/${id}/?format=json`))
+}
+
+export async function getGcdPublisherName(id: number) {
+  const body = await get(`${BASE}/publisher/${id}/?format=json`)
+  const sameId = body && idFromUrl(body.api_url, 'publisher') === id
+  return sameId && typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 120) : null
+}

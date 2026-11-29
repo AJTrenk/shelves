@@ -3,6 +3,7 @@
 import { refresh } from 'next/cache'
 import { requireUser } from '@/lib/auth'
 import { isOnScale, toCents } from '@/lib/books'
+import { titleKey } from '@/lib/series'
 
 export type NewBook = {
   title: string
@@ -18,7 +19,7 @@ export type NewBook = {
   photos: { front: string | null; back: string | null; spine: string | null }
 }
 
-/** Saves a book to the member's shelf. `error` is a message to show, or null when the book was saved. */
+/** Saves a book to the member's collection. `error` is a message to show, or null when the book was saved. */
 export async function addBook(input: NewBook): Promise<{ error: string | null }> {
   const { supabase, userId } = await requireUser()
 
@@ -32,10 +33,11 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
   // A photo path only counts if it sits in this member's own folder.
   const own = (path: string | null) => (path && path.startsWith(`${userId}/`) ? path : null)
 
+  const issue = input.issue.trim().replace(/^#/, '').slice(0, 12) || '1'
   const { error } = await supabase.from('books').insert({
     owner_id: userId,
     title,
-    issue: input.issue.trim().replace(/^#/, '').slice(0, 12) || '1',
+    issue,
     publisher: input.publisher.trim().slice(0, 60) || null,
     year: year >= 1900 && year <= 2100 ? year : null,
     // For an AI grade the database fills in the real numbers from the estimate.
@@ -52,6 +54,8 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
     console.error('addBook failed', error)
     return { error: 'The book could not be saved. Try again.' }
   }
+  // Now that the member owns it, it comes off their wishlist.
+  await supabase.from('wishlist').delete().eq('owner_id', userId).eq('title_key', titleKey(title)).eq('issue', issue)
   refresh()
   return { error: null }
 }
