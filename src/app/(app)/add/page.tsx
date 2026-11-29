@@ -17,7 +17,7 @@ export default function AddPage(props: Props) {
         <p className="muted lede-sm">
           Photograph the front cover. Longbox reads the title, checks the condition and gives you an estimated grade
           on the standard 0.5 to 10.0 scale. Free for every member, up to {AI_MONTHLY_ALLOWANCE} AI grades a month.
-          Setting a grade yourself is always free and unlimited.
+          Setting a grade yourself is always free and unlimited, and you can also add a book now and grade it later.
         </p>
       </section>
       <Suspense fallback={<p className="muted">Loading</p>}>

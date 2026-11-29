@@ -117,6 +117,14 @@ await db.exec('grant all on storage.objects to authenticated')
 await put(A, `${A}/front.jpg`)
 await fails(put(A, `${B}/front.jpg`), /row-level security/)
 
+// A book can be saved without a grade, but not with half of one.
+const later = (await add(A, 'value_cents', '0')).rows[0]
+assert.equal(later.grade, null); assert.equal(later.grade_source, null); assert.deepEqual(later.defects, [])
+await fails(add(A, 'grade', '9.0'), /check constraint/)
+await fails(add(A, 'grade_source', `'owner'`), /check constraint/)
+const gradedLater = (await as('authenticated', A, `update public.books set grade = 8.0, grade_source = 'owner' where id = $1 returning grade`, [later.id])).rows[0]
+assert.equal(Number(gradedLater.grade), 8)
+
 // Runs and wishlist: private to each member, with sane limits.
 await as('authenticated', A, `insert into public.series_runs (title_key, title, first_issue, last_issue) values ('daredevil', 'Daredevil', 158, 172)`)
 await fails(as('authenticated', A, `insert into public.series_runs (title_key, title, first_issue, last_issue) values ('x', 'X', 10, 5)`), /check constraint/)

@@ -13,7 +13,7 @@ Longbox is a collection tracker first. Selling is optional.
 - **Series**: your books grouped by series, with the issues you are missing. Set the run you are collecting (say, issues 1 to 50), or let Longbox check between the lowest and highest issue you own.
 - **Catalog**: search for a series and Longbox lists every issue in it, so missing issues are exact. Match one of your series to it, or start tracking a series you own none of yet. Series are looked up in the [Grand Comics Database](https://www.comics.org/) the first time any member needs them and then kept for everyone.
 - **Wishlist**: books you are hunting for, added by hand or straight from a series' missing issues. A book comes off the list when you add it to your collection, and the list shows when another member has one listed.
-- **Add a book**: up to three photos, an AI grade estimate from Claude (25 free a month per member), or your own grade.
+- **Add a book**: up to three photos, then an AI grade estimate from Claude (25 free a month per member), your own grade, or no grade yet. An ungraded book can be graded later from its page.
 - **Book page**: edit details, change the grade, remove the book, and optionally offer it for sale or trade.
 - **Marketplace**: browse what other members have listed. Other members never see your collection, your wishlist, your value estimates or what you paid.
 

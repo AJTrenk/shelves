@@ -11,8 +11,8 @@ export type GridBook = {
   issue: string
   publisher: string | null
   year: number | null
-  grade: number
-  source: GradeSource
+  grade: number | null
+  source: GradeSource | null
   photo: string | null
   askCents: number | null
   forTrade: boolean
@@ -55,7 +55,7 @@ export function BookGrid({
   })
   // Books arrive newest first, so "new" keeps the order as it is.
   if (sort === 'value') shown.sort((a, b) => (b.valueCents ?? b.askCents ?? 0) - (a.valueCents ?? a.askCents ?? 0))
-  if (sort === 'grade') shown.sort((a, b) => b.grade - a.grade)
+  if (sort === 'grade') shown.sort((a, b) => (b.grade ?? -1) - (a.grade ?? -1))
   if (sort === 'title') shown.sort((a, b) => a.title.localeCompare(b.title) || a.issue.localeCompare(b.issue, undefined, { numeric: true }))
 
   return (
@@ -98,7 +98,7 @@ export function BookGrid({
                   <span className="num">
                     {shelf ? money(b.valueCents ?? 0) : b.askCents ? money(b.askCents) : 'Trade only'}
                   </span>
-                  <span className="muted small">{SOURCE_LABEL[b.source]}</span>
+                  <span className="muted small">{b.source ? SOURCE_LABEL[b.source] : 'Not graded'}</span>
                 </span>
                 {shelf ? (
                   <ListingChips askCents={b.askCents} forTrade={b.forTrade} />

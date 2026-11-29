@@ -54,8 +54,9 @@ export type Book = {
   publisher: string | null
   year: number | null
   note: string | null
-  grade: number
-  grade_source: GradeSource
+  /** Null until the member grades the book. */
+  grade: number | null
+  grade_source: GradeSource | null
   grade_low: number | null
   grade_high: number | null
   defects: Defect[]

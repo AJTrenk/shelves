@@ -38,7 +38,7 @@ export async function saveDetails(id: string, form: FormData) {
 
 export async function saveGrade(id: string, form: FormData) {
   const grade = Number(form.get('grade'))
-  if (!isOnScale(grade)) redirect(`/book/${id}?error=save`)
+  if (!isOnScale(grade)) redirect(`/book/${id}?error=grade`)
   await update(id, { grade, grade_source: form.get('certified') ? 'certified' : 'owner' }, 'grade')
 }
 

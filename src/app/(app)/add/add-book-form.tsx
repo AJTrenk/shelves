@@ -43,7 +43,8 @@ export function AddBookForm({
 }) {
   const [photos, setPhotos] = useState<Partial<Record<SlotKey, Photo>>>({})
   const [fields, setFields] = useState({ ...BLANK, ...known })
-  const [ownGrade, setOwnGrade] = useState('')
+  // 'later' (save ungraded), 'ai' (use the estimate) or a grade the member picked.
+  const [gradeChoice, setGradeChoice] = useState('later')
   const [certified, setCertified] = useState(false)
   const [result, setResult] = useState<GradeResult | null>(null)
   const [left, setLeft] = useState(aiLeft)
@@ -67,6 +68,7 @@ export function AddBookForm({
       })
       // A new photo makes the old estimate stale.
       setResult(null)
+      setGradeChoice((g) => (g === 'ai' ? 'later' : g))
       setGradeError(null)
     } catch {
       setGradeError('That photo could not be read. Try a JPEG or PNG.')
@@ -89,6 +91,7 @@ export function AddBookForm({
       if (!response.ok) return setGradeError(data.message ?? 'The estimate did not finish. Try again.')
       const estimate = data as GradeResult
       setResult(estimate)
+      setGradeChoice('ai')
       // Fill in what Claude read from the cover, without overwriting what the member typed.
       const { title, issue, publisher, year } = estimate.identified
       setFields((f) => ({
@@ -108,7 +111,6 @@ export function AddBookForm({
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (!fields.title.trim()) return setSaveError('Add a title first.')
-    if (!ownGrade && !result) return setSaveError('Grade it with AI or set your own grade.')
     setSaving(true)
     setSaveError(null)
 
@@ -129,7 +131,8 @@ export function AddBookForm({
       }
       const outcome = await addBook({
         ...fields,
-        ownGrade: ownGrade ? Number(ownGrade) : null,
+        grading: gradeChoice === 'later' || gradeChoice === 'ai' ? gradeChoice : 'own',
+        ownGrade: gradeChoice === 'later' || gradeChoice === 'ai' ? null : Number(gradeChoice),
         certified,
         aiGradeId: result?.id ?? null,
         photos: paths,
@@ -139,7 +142,7 @@ export function AddBookForm({
         Object.values(photos).forEach((p) => URL.revokeObjectURL(p.preview))
         setPhotos({})
         setFields(BLANK)
-        setOwnGrade('')
+        setGradeChoice('later')
         setCertified(false)
         setResult(null)
         setGradeError(null)
@@ -225,14 +228,20 @@ export function AddBookForm({
         <p className="muted small">There is no price feed yet, so you enter the value yourself. Only you see the value and what you paid.</p>
         <div className="field">
           <label htmlFor="a-own">Grade</label>
-          <select id="a-own" value={ownGrade} onChange={(e) => setOwnGrade(e.target.value)}>
-            <option value="">Use the AI estimate</option>
+          <select id="a-own" value={gradeChoice} onChange={(e) => setGradeChoice(e.target.value)}>
+            <option value="later">Grade it later</option>
+            <option value="ai" disabled={!result}>
+              {result ? 'Use the AI estimate' : 'Use the AI estimate (choose Identify and grade first)'}
+            </option>
             {SCALE.map((g) => (
               <option key={g} value={g}>{formatGrade(g)} {gradeLabel(g)} (my own grade)</option>
             ))}
           </select>
         </div>
-        {ownGrade ? (
+        {gradeChoice === 'later' ? (
+          <p className="muted small">The book is saved without a grade. You can grade it any time from its page.</p>
+        ) : null}
+        {gradeChoice !== 'later' && gradeChoice !== 'ai' ? (
           <label className="check">
             <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} />
             <span>This grade is printed on a third-party grading case, such as CGC or CBCS.</span>

@@ -39,7 +39,16 @@ export function Cover({ book, src }: { book: CoverBook; src?: string | null }) {
   )
 }
 
-export function Stamp({ grade, big }: { grade: number; big?: boolean }) {
+/** The gold grade stamp, or a plain outline when the book has not been graded yet. */
+export function Stamp({ grade, big }: { grade: number | null; big?: boolean }) {
+  if (grade === null) {
+    return (
+      <span className={big ? 'stamp none big' : 'stamp none'} title="Not graded yet">
+        <b>–</b>
+        <small>No grade</small>
+      </span>
+    )
+  }
   return (
     <span className={big ? 'stamp big' : 'stamp'} title={`Grade ${formatGrade(grade)}`}>
       <b>{formatGrade(grade)}</b>
