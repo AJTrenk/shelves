@@ -66,4 +66,5 @@ export type AdminBook = {
   grade: number | null; grade_source: 'ai' | 'owner' | 'certified' | null
   for_sale: boolean; ask_cents: number | null; for_trade: boolean
   photo_front: string | null; created_at: string; total: number
+  signature: 'certified' | 'uncertified' | null; signed_by: string | null; remarked: boolean; remark_by: string | null
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
-import { PublisherPicker, VariantPicker, variantValue } from '@/components/book-fields'
+import { MarksPicker, NO_MARKS, PublisherPicker, VariantPicker, variantValue } from '@/components/book-fields'
 import { DefectList, Stamp } from '@/components/book-bits'
 import { formatGrade, gradeLabel, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
 import { PHOTO_BUCKET } from '@/lib/env'
@@ -53,6 +53,7 @@ export function AddBookForm({
   const [gradeChoice, setGradeChoice] = useState('later')
   const [certified, setCertified] = useState(false)
   const [isVariant, setIsVariant] = useState(false)
+  const [marks, setMarks] = useState(NO_MARKS)
   // Bumped after each save, so the pickers start fresh for the next book.
   const [round, setRound] = useState(0)
   const [result, setResult] = useState<GradeResult | null>(null)
@@ -169,6 +170,10 @@ export function AddBookForm({
       const outcome = await addBook({
         ...fields,
         variant: variantValue(isVariant, fields.variant),
+        signature: marks.signed ? marks.kind : null,
+        signedBy: marks.signedBy,
+        remarked: marks.remarked,
+        remarkBy: marks.remarkBy,
         grading: gradeChoice === 'later' || gradeChoice === 'ai' ? gradeChoice : 'own',
         ownGrade: gradeChoice === 'later' || gradeChoice === 'ai' ? null : Number(gradeChoice),
         certified,
@@ -181,6 +186,7 @@ export function AddBookForm({
         setPhotos({})
         setFields(BLANK)
         setIsVariant(false)
+        setMarks(NO_MARKS)
         setRound((n) => n + 1)
         setGradeChoice('later')
         setCertified(false)
@@ -265,6 +271,7 @@ export function AddBookForm({
           </div>
         </div>
         <VariantPicker id="a-variant" on={isVariant} text={fields.variant} onToggle={setIsVariant} onText={(variant) => setFields((f) => ({ ...f, variant }))} />
+        <MarksPicker id="a-marks" value={marks} onChange={setMarks} />
         <div className="row2">
           <div className="field">
             <label htmlFor="a-value">Your value estimate ($)</label>

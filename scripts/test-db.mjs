@@ -330,6 +330,23 @@ assert.deepEqual((await as('authenticated', F, 'select * from public.my_usage()'
 assert.deepEqual((await as('authenticated', G, 'select * from public.my_usage()')).rows, [{ grades_used: 0, reads_used: 0 }])
 await fails(as('anon', null, 'select * from public.my_usage()'), /permission denied/)
 
+// Signed books and remarks.
+const sg = (await as('authenticated', C, `insert into public.books (title, issue, title_key, issue_key, paid_cents, signature, signed_by, remarked, remark_by, for_trade)
+  values ('Spawn', '2', 'spawn', '2', 50000, 'certified', 'Todd McFarlane', true, 'Todd McFarlane', true) returning id`)).rows[0]
+assert.equal((await points(`book_id = '${sg.id}' and kind = 'paid'`))[0].variant, true)   // kept out of the combined figures
+assert.deepEqual((await as('authenticated', D, `select signature, signed_by, remarked, remark_by from public.listings where id = $1`, [sg.id])).rows[0],
+  { signature: 'certified', signed_by: 'Todd McFarlane', remarked: true, remark_by: 'Todd McFarlane' })
+await as('authenticated', C, `update public.books set signature = null, signed_by = null, remarked = false, remark_by = null where id = $1`, [sg.id])
+assert.equal((await points(`book_id = '${sg.id}' and kind = 'paid'`))[0].variant, false)
+await as('authenticated', C, `update public.books set remarked = true where id = $1`, [sg.id])
+assert.equal((await points(`book_id = '${sg.id}' and kind = 'paid'`))[0].variant, true)
+await as('authenticated', C, `update public.books set remarked = false, signature = 'uncertified' where id = $1`, [sg.id])   // signed, signer not known
+assert.equal((await points(`book_id = '${sg.id}' and kind = 'paid'`))[0].variant, true)
+await fails(as('authenticated', C, `update public.books set signature = null, signed_by = 'Somebody' where id = $1`, [sg.id]), /check constraint/)
+await fails(as('authenticated', C, `update public.books set remark_by = 'Somebody' where id = $1`, [sg.id]), /check constraint/)
+await fails(as('authenticated', C, `update public.books set signature = 'witnessed' where id = $1`, [sg.id]), /invalid input value/)
+await as('authenticated', C, `update public.books set signed_by = 'Greg Capullo' where id = $1`, [sg.id])
+
 // Admin dashboard: only the server can read the admin list or call the dashboard functions.
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)
@@ -361,6 +378,8 @@ assert.ok(theirs.length >= 1 && theirs.every((b) => b.owner_id === someone.owner
 const found = (await as('service_role', null, `select * from public.admin_books($1, null, 500, 0)`, ['  ' + someone.title.toUpperCase() + ' #' + someone.issue])).rows
 assert.ok(found.some((b) => b.id === someone.id) && found.every((b) => b.title.toLowerCase() === someone.title.toLowerCase()))
 assert.equal((await as('service_role', null, `select * from public.admin_books('100%', null, 500, 0)`)).rows.length, 0)   // % is not a wildcard
+const capullo = (await as('service_role', null, `select * from public.admin_books('capullo', null, 500, 0)`)).rows
+assert.deepEqual(capullo.map((b) => [b.title, b.issue, b.signature, b.signed_by, b.remarked]), [['Spawn', '2', 'uncertified', 'Greg Capullo', false]])
 assert.equal((await as('service_role', null, `select * from public.admin_books($1, null, 500, 0)`, [someone.handle])).rows.length, theirs.length)
 const paged = (await as('service_role', null, `select * from public.admin_books('', null, 1, 1)`)).rows
 assert.equal(paged.length, Math.min(1, everyBook - 1)); if (paged.length) assert.equal(paged[0].id, all[1].id)

@@ -6,8 +6,8 @@ import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { SubmitButton } from '@/components/submit-button'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
-import { PublisherField, VariantField } from '@/components/book-fields'
+import { bookName, bookValue, formatGrade, gradeLabel, markLabels, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
+import { MarksField, PublisherField, VariantField } from '@/components/book-fields'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
@@ -121,7 +121,7 @@ async function BookDetail({ params, searchParams }: Props) {
         <div className="detail-main">
           <div className="stack">
             <h1>{bookName(b)}</h1>
-            <p className="muted">{[b.publisher, b.year, b.variant ? variantLabel(b.variant) : null, b.note].filter(Boolean).join(' · ')}</p>
+            <p className="muted">{[b.publisher, b.year, b.variant ? variantLabel(b.variant) : null, ...markLabels(b), b.note].filter(Boolean).join(' · ')}</p>
             <p className="small">
               <Link href={`/series?open=${encodeURIComponent(key)}#${seriesAnchor(key)}`}>See this series and what you are missing</Link>
             </p>
@@ -270,6 +270,10 @@ async function BookDetail({ params, searchParams }: Props) {
               <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={dollars(b.paid_cents)} /></div>
             </div>
             <VariantField id="d-variant" name="variant" defaultValue={b.variant ?? ''} />
+            <MarksField
+              id="d-marks"
+              defaultValue={{ signed: b.signature !== null, signedBy: b.signed_by ?? '', kind: b.signature ?? 'uncertified', remarked: b.remarked, remarkBy: b.remark_by ?? '' }}
+            />
             <div className="field">
               <label htmlFor="d-bought">When you bought it</label>
               <input id="d-bought" name="bought" type="date" defaultValue={b.bought_on ?? ''} />

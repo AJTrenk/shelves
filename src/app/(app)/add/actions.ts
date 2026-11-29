@@ -4,7 +4,7 @@ import { refresh } from 'next/cache'
 import { after } from 'next/server'
 import { requireUser } from '@/lib/auth'
 import { autoMatch } from '@/lib/auto-match'
-import { isOnScale, toCents, toDate, tidyPublisher } from '@/lib/books'
+import { isOnScale, tidyMarks, toCents, toDate, tidyPublisher, type SignatureKind } from '@/lib/books'
 import { issueKey, titleKey } from '@/lib/series'
 
 export type NewBook = {
@@ -13,6 +13,11 @@ export type NewBook = {
   publisher: string
   /** Which variant cover, or blank for the regular cover. */
   variant: string
+  /** Null when the book is not signed. */
+  signature: SignatureKind | null
+  signedBy: string
+  remarked: boolean
+  remarkBy: string
   year: string
   value: string
   paid: string
@@ -50,6 +55,7 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
     bought_on: toDate(input.boughtOn),
     publisher: tidyPublisher(input.publisher) || null,
     variant: input.variant.trim().slice(0, 60) || null,
+    ...tidyMarks(input),
     year: year >= 1900 && year <= 2100 ? year : null,
     // For an AI grade the database fills in the real numbers from the estimate.
     grade: useAi ? 0.5 : useOwn ? input.ownGrade : null,
