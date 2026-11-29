@@ -11,7 +11,7 @@ const db = new PGlite()
 await db.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth; create schema storage;
-  create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb, email text, email_confirmed_at timestamptz, last_sign_in_at timestamptz);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create table storage.buckets (id text primary key, name text, public boolean,
@@ -329,5 +329,40 @@ await readClaim(F, 99); await readClaim(F, 99); await claim(F, 99)
 assert.deepEqual((await as('authenticated', F, 'select * from public.my_usage()')).rows, [{ grades_used: 1, reads_used: 2 }])
 assert.deepEqual((await as('authenticated', G, 'select * from public.my_usage()')).rows, [{ grades_used: 0, reads_used: 0 }])
 await fails(as('anon', null, 'select * from public.my_usage()'), /permission denied/)
+
+// Admin dashboard: only the server can read the admin list or call the dashboard functions.
+await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
+await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)
+await fails(as('anon', null, 'select * from public.admins'), /permission denied/)
+for (const call of ['admin_overview()', 'admin_members()', `admin_books('', null, 10, 0)`]) {
+  await fails(as('authenticated', F, `select * from public.${call}`), /permission denied/)
+  await fails(as('anon', null, `select * from public.${call}`), /permission denied/)
+}
+await as('service_role', null, 'insert into public.admins (member_id) values ($1)', [F])
+await db.query(`update auth.users set email = 'f@example.com', email_confirmed_at = now(), last_sign_in_at = now() where id = $1`, [F])
+const everyone = (await db.query('select count(*)::int n from public.profiles')).rows[0].n
+const everyBook = (await db.query('select count(*)::int n from public.books')).rows[0].n
+const ov = (await as('service_role', null, 'select * from public.admin_overview()')).rows[0]
+assert.equal(ov.members, everyone); assert.equal(ov.books, everyBook)
+assert.ok(ov.grades_month >= 1 && ov.reads_month >= 2)
+assert.ok(Number(ov.read_tokens_in) >= 2300 && Number(ov.read_tokens_out) >= 90)
+const mem = (await as('service_role', null, 'select * from public.admin_members()')).rows
+assert.equal(mem.length, everyone)
+const mf = mem.find((m) => m.id === F), mg = mem.find((m) => m.id === G)
+assert.deepEqual([mf.email, mf.confirmed, mf.plan, mf.is_admin, mf.grades_month, mf.reads_month], ['f@example.com', true, 'pro', true, 1, 2])
+assert.deepEqual([mg.email, mg.confirmed, mg.plan, mg.is_admin, mg.last_login], [null, false, 'free', false, null])
+assert.equal(mem.reduce((n, m) => n + m.books, 0), everyBook)
+const all = (await as('service_role', null, `select * from public.admin_books('', null, 500, 0)`)).rows
+assert.equal(all.length, everyBook); assert.ok(all.every((b) => Number(b.total) === everyBook && b.handle))
+assert.ok(!('paid_cents' in all[0]) && !('value_cents' in all[0]))
+const someone = all[0]
+const theirs = (await as('service_role', null, `select * from public.admin_books(null, $1, 500, 0)`, [someone.owner_id])).rows
+assert.ok(theirs.length >= 1 && theirs.every((b) => b.owner_id === someone.owner_id) && Number(theirs[0].total) === theirs.length)
+const found = (await as('service_role', null, `select * from public.admin_books($1, null, 500, 0)`, ['  ' + someone.title.toUpperCase() + ' #' + someone.issue])).rows
+assert.ok(found.some((b) => b.id === someone.id) && found.every((b) => b.title.toLowerCase() === someone.title.toLowerCase()))
+assert.equal((await as('service_role', null, `select * from public.admin_books('100%', null, 500, 0)`)).rows.length, 0)   // % is not a wildcard
+assert.equal((await as('service_role', null, `select * from public.admin_books($1, null, 500, 0)`, [someone.handle])).rows.length, theirs.length)
+const paged = (await as('service_role', null, `select * from public.admin_books('', null, 1, 1)`)).rows
+assert.equal(paged.length, Math.min(1, everyBook - 1)); if (paged.length) assert.equal(paged[0].id, all[1].id)
 
 console.log('Database rules: all checks passed')

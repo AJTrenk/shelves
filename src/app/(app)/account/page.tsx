@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { isAdmin } from '@/lib/admin'
 import { memberPlan } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { money, PLAN_IDS, PLANS } from '@/lib/books'
@@ -34,12 +35,13 @@ export default function AccountPage(props: Props) {
 
 async function Account({ searchParams }: Props) {
   const [query, { supabase, userId, email }] = await Promise.all([searchParams, requireUser()])
-  const [profile, details, sharing, usage, plan] = await Promise.all([
+  const [profile, details, sharing, usage, plan, admin] = await Promise.all([
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
     supabase.from('member_details').select('full_name, phone').eq('id', userId).maybeSingle(),
     supabase.rpc('price_sharing'),
     supabase.rpc('my_usage'),
     memberPlan(supabase, userId),
+    isAdmin(userId),
   ])
   if (profile.error || sharing.error) throw new Error((profile.error ?? sharing.error)?.message)
   const used = (Array.isArray(usage.data) ? usage.data[0] : usage.data) as { grades_used: number; reads_used: number } | null
@@ -50,6 +52,14 @@ async function Account({ searchParams }: Props) {
   return (
     <section className="auth" style={{ margin: 0, maxWidth: 680 }}>
       {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
+
+      {admin ? (
+        <div className="panel stack" id="admin">
+          <h2>Admin</h2>
+          <p className="muted">You run Longbox. See every member and every book on the site.</p>
+          <div><Link className="btn" href="/admin">Open the admin dashboard</Link></div>
+        </div>
+      ) : null}
 
       <form className="panel form" id="details" action={saveDetails}>
         <h2>Your details</h2>
