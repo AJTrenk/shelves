@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
-import { isOnScale, toCents, toDate } from '@/lib/books'
+import { isOnScale, toCents, toDate, tidyPublisher } from '@/lib/books'
 import { issueKey, titleKey } from '@/lib/series'
 import { PHOTO_BUCKET } from '@/lib/env'
 
@@ -31,7 +31,8 @@ export async function saveDetails(id: string, form: FormData) {
       title_key: titleKey(title),
       issue_key: issueKey(issue),
       bought_on: toDate(form.get('bought')),
-      publisher: str(form, 'publisher').slice(0, 60) || null,
+      publisher: tidyPublisher(str(form, 'publisher')) || null,
+      variant: str(form, 'variant').slice(0, 60) || null,
       year: year >= 1900 && year <= 2100 ? year : null,
       note: str(form, 'note').slice(0, 280) || null,
       value_cents: toCents(form.get('value')),

@@ -19,6 +19,9 @@ export async function trackSeries(catalogId: number, forKey: string, forTitle: s
     title_key: key,
     title: (forTitle || found.name).slice(0, 120),
     catalog_series_id: found.id,
+    // A match shows the whole series. The member can narrow it again afterwards.
+    first_issue: null,
+    last_issue: null,
     auto_matched: false,
     updated_at: new Date().toISOString(),
   })

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { aiGradesLeft } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { AI_MONTHLY_ALLOWANCE } from '@/lib/books'
+import { AI_MONTHLY_ALLOWANCE, tidyPublisher } from '@/lib/books'
 import { AddBookForm } from './add-book-form'
 
 export const metadata: Metadata = { title: 'Add a book' }
@@ -31,7 +31,7 @@ async function Form({ searchParams }: Props) {
   const [query, { supabase, userId }] = await Promise.all([searchParams, requireUser()])
   // A wishlist book arrives with its title and issue already known.
   const text = (key: string, max: number) => (typeof query[key] === 'string' ? (query[key] as string).slice(0, max) : '')
-  const known = { title: text('title', 120), issue: text('issue', 12), publisher: text('publisher', 60) }
+  const known = { title: text('title', 120), issue: text('issue', 12), publisher: tidyPublisher(text('publisher', 60)) }
   return (
     <AddBookForm
       key={`${known.title}#${known.issue}`}

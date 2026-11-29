@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { requireUser } from '@/lib/auth'
-import { bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, type Book, type PriceSummary } from '@/lib/books'
+import { bookName, bookValue, formatGrade, gradeLabel, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
+import { PublisherField, VariantField } from '@/components/book-fields'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
@@ -89,7 +90,7 @@ async function BookDetail({ params, searchParams }: Props) {
         <div className="detail-main">
           <div className="stack">
             <h1>{bookName(b)}</h1>
-            <p className="muted">{[b.publisher, b.year, b.note].filter(Boolean).join(' · ')}</p>
+            <p className="muted">{[b.publisher, b.year, b.variant ? variantLabel(b.variant) : null, b.note].filter(Boolean).join(' · ')}</p>
             <p className="small">
               <Link href={`/series?open=${encodeURIComponent(key)}#${seriesAnchor(key)}`}>See this series and what you are missing</Link>
             </p>
@@ -132,7 +133,8 @@ async function BookDetail({ params, searchParams }: Props) {
               </p>
             )}
             <p className="muted small">
-              Built from what members paid, asked and sold for, combined so no one&apos;s own prices can be seen. The
+              Built from what members paid, asked and sold for regular covers, combined so no one&apos;s own prices can
+              be seen. Variant covers are kept out. The
               bold figure is the middle price; the lowest and highest join it once five members have one. Grades are
               mixed together, so treat it as a guide.
             </p>
@@ -183,18 +185,19 @@ async function BookDetail({ params, searchParams }: Props) {
               <div className="field"><label htmlFor="d-issue">Issue</label><input id="d-issue" name="issue" type="text" maxLength={12} defaultValue={b.issue} /></div>
             </div>
             <div className="row2">
-              <div className="field"><label htmlFor="d-pub">Publisher</label><input id="d-pub" name="publisher" type="text" maxLength={60} defaultValue={b.publisher ?? ''} /></div>
+              <div className="field"><label htmlFor="d-pub">Publisher</label><PublisherField id="d-pub" name="publisher" defaultValue={b.publisher ?? ''} /></div>
               <div className="field"><label htmlFor="d-year">Year</label><input id="d-year" name="year" type="number" min={1900} max={2100} defaultValue={b.year ?? ''} /></div>
             </div>
             <div className="row2">
               <div className="field"><label htmlFor="d-value">Your value estimate ($)</label><input id="d-value" name="value" type="number" min={0} step={0.01} inputMode="decimal" placeholder="Same as what you paid" defaultValue={dollars(b.value_cents)} /></div>
               <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={dollars(b.paid_cents)} /></div>
             </div>
+            <VariantField id="d-variant" name="variant" defaultValue={b.variant ?? ''} />
             <div className="field">
               <label htmlFor="d-bought">When you bought it</label>
               <input id="d-bought" name="bought" type="date" defaultValue={b.bought_on ?? ''} />
             </div>
-            <div className="field"><label htmlFor="d-note">Note (shown on your listing)</label><input id="d-note" name="note" type="text" maxLength={280} placeholder="First appearance, signed, variant cover" defaultValue={b.note ?? ''} /></div>
+            <div className="field"><label htmlFor="d-note">Note (shown on your listing)</label><input id="d-note" name="note" type="text" maxLength={280} placeholder="First appearance, signed" defaultValue={b.note ?? ''} /></div>
             <div><button className="btn" type="submit">Save details</button></div>
           </form>
 

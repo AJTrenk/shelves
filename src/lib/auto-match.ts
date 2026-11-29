@@ -76,12 +76,15 @@ export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKe
     }
     // One more question to the catalog, so the member can see whose series it is.
     if (!pick.match.publisher && pick.match.publisher_id !== null) await namePublishers([pick.match], 1)
-    // Only the match is written, so a first and last issue the member set stay as they are.
+    // A match shows the whole series: every issue the member does not own counts as missing.
+    // A first and last issue set before the match are dropped; the member can narrow it again.
     const { error } = await supabase.from('series_runs').upsert({
       owner_id: userId,
       title_key: key,
       title: mine.title.slice(0, 120),
       catalog_series_id: pick.match.id,
+      first_issue: null,
+      last_issue: null,
       auto_matched: true,
       updated_at: new Date().toISOString(),
     })
