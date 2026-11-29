@@ -19,6 +19,8 @@ export type NewBook = {
   remarked: boolean
   remarkBy: string
   year: string
+  /** What the comic sold for new, in dollars, or blank. */
+  coverPrice: string
   value: string
   paid: string
   boughtOn: string
@@ -53,6 +55,7 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
     title_key: titleKey(title),
     issue_key: issueKey(issue),
     bought_on: toDate(input.boughtOn),
+    cover_price_cents: Math.min(toCents(input.coverPrice), 100_000) || null,
     publisher: tidyPublisher(input.publisher) || null,
     variant: input.variant.trim().slice(0, 60) || null,
     ...tidyMarks(input),

@@ -34,6 +34,7 @@ export async function saveDetails(id: string, form: FormData) {
       title_key: titleKey(title),
       issue_key: issueKey(issue),
       bought_on: toDate(form.get('bought')),
+      cover_price_cents: Math.min(toCents(form.get('cover_price')), 100_000) || null,
       publisher: tidyPublisher(str(form, 'publisher')) || null,
       variant: str(form, 'variant').slice(0, 60) || null,
       ...tidyMarks({ signature: form.get('signature'), signedBy: form.get('signed_by'), remarked: form.get('remarked'), remarkBy: form.get('remark_by') }),

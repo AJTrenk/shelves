@@ -30,7 +30,9 @@ export type GridBook = {
 
 const FILTERS = { all: 'All', sale: 'For sale', trade: 'For trade', unlisted: 'Not listed' }
 type Filter = keyof typeof FILTERS
-type Sort = 'new' | 'value' | 'grade' | 'title'
+type Sort = 'new' | 'value' | 'grade' | 'title' | 'issue'
+
+const byIssue = (a: GridBook, b: GridBook) => a.issue.localeCompare(b.issue, undefined, { numeric: true })
 
 /**
  * A searchable grid of books. In the collection each card opens the book's page;
@@ -62,7 +64,9 @@ export function BookGrid({
   // Books arrive newest first, so "new" keeps the order as it is.
   if (sort === 'value') shown.sort((a, b) => (b.valueCents ?? b.askCents ?? 0) - (a.valueCents ?? a.askCents ?? 0))
   if (sort === 'grade') shown.sort((a, b) => (b.grade ?? -1) - (a.grade ?? -1))
-  if (sort === 'title') shown.sort((a, b) => a.title.localeCompare(b.title) || a.issue.localeCompare(b.issue, undefined, { numeric: true }))
+  if (sort === 'title') shown.sort((a, b) => a.title.localeCompare(b.title) || byIssue(a, b))
+  // Issue number first, lowest to highest, whatever the series; the title settles ties.
+  if (sort === 'issue') shown.sort((a, b) => byIssue(a, b) || a.title.localeCompare(b.title))
 
   return (
     <>
@@ -87,7 +91,8 @@ export function BookGrid({
           <option value="new">{shelf ? 'Newest added' : 'Newest listed'}</option>
           <option value="value">{shelf ? 'Highest value' : 'Highest price'}</option>
           <option value="grade">Highest grade</option>
-          <option value="title">Title A to Z</option>
+          <option value="title">Title A to Z, then issue</option>
+          <option value="issue">Issue number, low to high</option>
         </select>
       </div>
       <div className="grid">

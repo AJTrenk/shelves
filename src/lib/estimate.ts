@@ -16,12 +16,15 @@ const textOrNull = (v: unknown, max: number) => text(v, max) || null
 /** What Claude read from the cover, cleaned up. Anything missing or malformed becomes null. */
 export function identifiedFrom(d: Record<string, unknown>): GradeResult['identified'] {
   const year = Number(d.year)
+  const price = Number(d.coverPriceCents)
   return {
     title: textOrNull(d.title, 120),
     issue: textOrNull(d.issue, 12)?.replace(/^#/, '') ?? null,
     publisher: textOrNull(d.publisher, 60),
     year: Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : null,
     variant: textOrNull(d.variant, 60),
+    // A printed cover price is a few cents to a few dollars; anything else is a misread.
+    coverPriceCents: Number.isInteger(price) && price >= 1 && price <= 100_000 ? price : null,
   }
 }
 
