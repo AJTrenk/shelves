@@ -5,7 +5,7 @@ import { BookGrid, type GridBook } from '@/components/book-grid'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { bookPaid, bookValue, markLabels, money, type Book } from '@/lib/books'
-import { RUN_COLUMNS } from '@/lib/collection'
+import { loadLongboxPrices, RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
 
@@ -26,7 +26,7 @@ type Row = Pick<
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery] = await Promise.all([
+  const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery, longbox] = await Promise.all([
     supabase
       .from('books')
       .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front')
@@ -39,10 +39,12 @@ async function Shelf() {
     supabase.from('wishlist').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
     // Requests to connect that are waiting on this member.
     supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
+    loadLongboxPrices(supabase),
   ])
   const asked = askedQuery.count ?? 0
   if (booksQuery.error) throw new Error(booksQuery.error.message)
-  const rows = booksQuery.data as Row[]
+  // Each book with its Longbox recommended price, where Longbox has set one.
+  const rows = (booksQuery.data as Row[]).map((b) => ({ ...b, longbox_cents: longbox.get(b.id) ?? null }))
 
   let total = 0, paid = 0, gradeSum = 0, graded = 0
   const byPublisher = new Map<string, number>()
@@ -96,8 +98,8 @@ async function Shelf() {
             {rows.length ? <span className={gain >= 0 ? 'up' : undefined}>{gain >= 0 ? 'Up' : 'Down'} {money(Math.abs(gain))}</span> : null}
           </p>
           <p className="muted small" style={{ marginTop: 10 }}>
-            Adds up your value for each book. Where you have not set one, it counts what you paid, or the original cover
-            price where you did not say what you paid. Market prices
+            Uses the Longbox recommended price for each book. Where Longbox has not set one yet, it counts your own
+            value estimate, then what you paid, then the original cover price.
             arrive when a price feed is connected.
           </p>
         </div>

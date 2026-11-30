@@ -306,7 +306,8 @@ export function AddBookForm({
           </div>
         </div>
         <p className="muted small">
-          Leave the value blank and Longbox counts what you paid. Leave what you paid blank and Longbox uses the
+          Once Longbox sets a recommended price for this book, your collection value uses that. Until then it uses
+          your estimate. Leave the value blank and Longbox counts what you paid. Leave what you paid blank and Longbox uses the
           original cover price. No other member ever sees your value or what you paid.
           What you paid helps build Longbox price data, anonymously; you can switch that off under Account.
         </p>

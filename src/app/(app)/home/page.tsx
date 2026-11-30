@@ -6,7 +6,7 @@ import { BookGrid, type GridBook } from '@/components/book-grid'
 import { GrowthChart } from '@/components/growth-chart'
 import { requireUser } from '@/lib/auth'
 import { markLabels, money, type Book, type Listing } from '@/lib/books'
-import { loadWishlist, wishKey } from '@/lib/collection'
+import { loadLongboxPrices, loadWishlist, wishKey } from '@/lib/collection'
 import { loadConnections } from '@/lib/connections'
 import { collectionGrowth } from '@/lib/growth'
 import { photoUrl } from '@/lib/env'
@@ -55,16 +55,17 @@ const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(
 
 async function Dashboard() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery] = await Promise.all([
+  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox] = await Promise.all([
     supabase.from('books').select('id, title, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
     supabase.from('series_runs').select('title').eq('owner_id', userId).limit(2000),
     loadWishlist(supabase, userId),
     supabase.from('listings').select(LISTING_COLUMNS).neq('owner_id', userId).order('updated_at', { ascending: false }).limit(1000),
     loadConnections(supabase, userId),
     supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
+    loadLongboxPrices(supabase),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
-  const books = booksQuery.data as Owned[]
+  const books = (booksQuery.data as Owned[]).map((b) => ({ ...b, longbox_cents: longbox.get(b.id) ?? null }))
   const listings = (listingsQuery.data ?? []) as Offer[]
   const asked = askedQuery.count ?? 0
 
@@ -111,7 +112,8 @@ async function Dashboard() {
           <p className="bignum small-big"><span>{money(total)}</span></p>
           <GrowthChart points={worth} kind="money" label="Value" end={now} />
           <p className="muted small">
-            Each book counts for the value it has today, from the day you added it. <Link href="/shelf">Open your collection</Link>
+            Each book counts for its Longbox recommended price, or your own figures where Longbox has not set one, as
+            they stand today, from the day you added it. <Link href="/shelf">Open your collection</Link>
           </p>
         </div>
       </section>

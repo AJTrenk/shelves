@@ -9,7 +9,7 @@ const DAY = 86_400_000
  * what they are worth, after each day a book was added. Value uses today's figure for every book, since the site does not
  * keep past values, and books since sold or removed are not in it.
  */
-export function collectionGrowth(books: { created_at: string; value_cents: number; paid_cents: number; cover_price_cents?: number | null }[]) {
+export function collectionGrowth(books: { created_at: string; value_cents: number; paid_cents: number; cover_price_cents?: number | null; longbox_cents?: number | null }[]) {
   const count: GrowthPoint[] = [], worth: GrowthPoint[] = []
   const end = Date.now()
   let total = 0

@@ -39,3 +39,13 @@ export async function loadWishlist(supabase: SupabaseClient, userId: string) {
   if (error) throw new Error(error.message)
   return data as Wish[]
 }
+
+/**
+ * The Longbox recommended prices on the member's own books, by book. The
+ * database only lets a member read prices for books they own.
+ */
+export async function loadLongboxPrices(supabase: SupabaseClient) {
+  const { data, error } = await supabase.from('book_prices').select('book_id, cents').limit(5000)
+  if (error) console.error('book_prices read failed', error)
+  return new Map(((data ?? []) as { book_id: string; cents: number }[]).map((p) => [p.book_id, p.cents]))
+}

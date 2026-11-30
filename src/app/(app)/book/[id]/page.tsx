@@ -69,7 +69,6 @@ async function BookDetail({ params, searchParams }: Props) {
   const b = data as Book
   const grade = b.grade === null ? null : Number(b.grade)
   const key = titleKey(b.title)
-  const value = bookValue(b)
   const paid = bookPaid(b)
   // Combined figures from members' prices for this issue. Empty until three members have one.
   const { data: priceRows, error: priceError } = await supabase.rpc('price_summary', {
@@ -80,6 +79,7 @@ async function BookDetail({ params, searchParams }: Props) {
   const prices = (priceRows ?? []) as PriceSummary[]
   // The Longbox recommended price for this copy, when Longbox has set one.
   const { data: longbox } = await supabase.from('book_prices').select('cents, set_at').eq('book_id', b.id).maybeSingle()
+  const value = bookValue({ ...b, longbox_cents: longbox?.cents })
   // An AI estimate can be asked for here when the site has its Claude key.
   // Other copies of the same issue. Each copy is its own book, with its own photos, grade and price.
   const { data: copyRows } = await supabase
@@ -164,7 +164,7 @@ async function BookDetail({ params, searchParams }: Props) {
           </div>
 
           <div className="kv">
-            <div><span className="lbl">{value.fromCover ? 'Value (cover price)' : value.fromPaid ? 'Value (what you paid)' : 'Value'}</span><b>{money(value.cents)}</b></div>
+            <div><span className="lbl">{value.fromLongbox ? 'Value (Longbox price)' : value.fromCover ? 'Value (cover price)' : value.fromPaid ? 'Value (what you paid)' : 'Value (your estimate)'}</span><b>{money(value.cents)}</b></div>
             <div id="paid"><span className="lbl">{paid.fromCover ? 'Paid (cover price)' : 'Paid'}</span><b>{money(paid.cents)}</b></div>
             <div><span className="lbl">Gain</span><b>{money(value.cents - paid.cents)}</b></div>
             {longbox ? (
@@ -173,7 +173,8 @@ async function BookDetail({ params, searchParams }: Props) {
           </div>
           {longbox ? (
             <p className="muted small">
-              The Longbox recommended price is set by Longbox for this copy. It does not change your own value.
+              The Longbox recommended price is set by Longbox for this copy. Your collection value uses it in place of
+              your own estimate.
             </p>
           ) : null}
 
