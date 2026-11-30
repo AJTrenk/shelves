@@ -1,0 +1,112 @@
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { titleKey } from '@/lib/series'
+
+// The release calendar comes from Metron (https://metron.cloud), a volunteer
+// comic database whose data is CC BY-SA 4.0. It needs a free account, set in
+// METRON_USERNAME and METRON_PASSWORD. It allows 20 requests a minute and
+// 5,000 a day, and asks that answers be kept, so each week is fetched at most
+// twice a day and saved in the release_weeks table for every member.
+
+const BASE = (process.env.METRON_API_URL ?? 'https://metron.cloud/api').replace(/\/$/, '')
+const WEEKS_AHEAD = 5
+const MAX_PAGES = 6
+
+/** Whether the site has a Metron account to fetch releases with. */
+export const releasesOn = () => Boolean(process.env.METRON_USERNAME && process.env.METRON_PASSWORD)
+
+export type Release = { s: string; k: string; y: number | null; n: string; d: string }
+
+const iso = (d: Date) => d.toISOString().slice(0, 10)
+
+/** The Mondays of this week and the weeks after it, as "2026-11-30". */
+export function comingWeeks(now = new Date(), count = WEEKS_AHEAD) {
+  const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7))
+  return Array.from({ length: count }, (_, i) => iso(new Date(monday.getTime() + i * 7 * 86_400_000)))
+}
+
+/** One issue from Metron's list, cut down to what the calendar shows. Null if it cannot be read. */
+export function parseRelease(raw: unknown): Release | null {
+  const item = raw as { series?: { name?: unknown; year_began?: unknown }; number?: unknown; issue?: unknown; store_date?: unknown } | null
+  const date = typeof item?.store_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.store_date) ? item.store_date : null
+  // "Captain America (2025) #18" when the series is not given on its own.
+  const fromName = typeof item?.issue === 'string' ? item.issue.match(/^(.*?)\s*(?:\((\d{4})\))?\s*#\s*(\S+)$/) : null
+  const name = typeof item?.series?.name === 'string' ? item.series.name.trim() : (fromName?.[1]?.trim() ?? '')
+  const number = typeof item?.number === 'string' || typeof item?.number === 'number' ? String(item.number).trim() : (fromName?.[3] ?? '')
+  const year = Number(item?.series?.year_began ?? fromName?.[2])
+  if (!date || !name || !number) return null
+  return { s: name.slice(0, 120), k: titleKey(name), y: Number.isInteger(year) && year > 1900 ? year : null, n: number.slice(0, 12), d: date }
+}
+
+async function fetchWeek(weekStart: string): Promise<Release[]> {
+  const end = iso(new Date(new Date(`${weekStart}T00:00:00Z`).getTime() + 6 * 86_400_000))
+  const auth = 'Basic ' + Buffer.from(`${process.env.METRON_USERNAME}:${process.env.METRON_PASSWORD}`).toString('base64')
+  const out: Release[] = []
+  let url: string | null = `${BASE}/issue/?store_date_range_after=${weekStart}&store_date_range_before=${end}`
+  for (let page = 0; url && page < MAX_PAGES; page++) {
+    const response: Response = await fetch(url, {
+      headers: { Accept: 'application/json', Authorization: auth, 'User-Agent': 'Longbox comic collection tracker' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(12_000),
+    })
+    if (!response.ok) throw new Error(`Metron answered ${response.status}`)
+    const body = (await response.json()) as { next?: unknown; results?: unknown }
+    const results = Array.isArray(body.results) ? body.results : []
+    const read = results.map(parseRelease).filter((r): r is Release => r !== null)
+    // Issues came back but none could be read: Metron has changed its format. Keep what is saved.
+    if (results.length && !read.length) throw new Error(`Metron answer could not be read: ${JSON.stringify(results[0]).slice(0, 300)}`)
+    out.push(...read)
+    // Only ever follow a next page on Metron itself.
+    const next = typeof body.next === 'string' && URL.canParse(body.next) ? body.next : null
+    url = next && new URL(next).host === new URL(BASE).host ? next : null
+  }
+  return out
+}
+
+/**
+ * Brings the saved calendar up to date. `admin` is the server-only client.
+ * Fetches at most two weeks per call, each at most once every 12 hours, and
+ * never throws: a failure leaves the saved copy as it was.
+ */
+export async function refreshReleases(admin: SupabaseClient) {
+  if (!releasesOn()) return
+  let fetched = 0
+  for (const week of comingWeeks()) {
+    if (fetched >= 2) break
+    const { data: mine, error } = await admin.rpc('claim_release_week', { p_week: week })
+    if (error) return console.error('claim_release_week failed', error)
+    if (!mine) continue
+    fetched++
+    try {
+      const issues = await fetchWeek(week)
+      await admin.from('release_weeks').update({ issues, fetched_at: new Date().toISOString() }).eq('week_start', week)
+    } catch (problem) {
+      console.error('Release calendar fetch failed', week, problem)
+    }
+  }
+}
+
+/** Upcoming issues, soonest first, in the series whose keys are given. One line per issue, however many covers it has. */
+export async function loadReleases(supabase: SupabaseClient, keys: Set<string>, now = new Date()) {
+  const weeks = comingWeeks(now)
+  const { data, error } = await supabase.from('release_weeks').select('week_start, issues, fetched_at').in('week_start', weeks)
+  if (error) {
+    console.error('release_weeks read failed', error)
+    return { releases: [] as Release[], ready: false }
+  }
+  const rows = data as { week_start: string; issues: Release[] | null; fetched_at: string | null }[]
+  const today = iso(now)
+  const seen = new Set<string>()
+  const releases: Release[] = []
+  for (const row of rows) {
+    for (const r of row.issues ?? []) {
+      const id = `${r.k}#${r.y}#${r.n}`
+      if (!keys.has(r.k) || r.d < today || seen.has(id)) continue
+      seen.add(id)
+      releases.push(r)
+    }
+  }
+  releases.sort((a, b) => a.d.localeCompare(b.d) || a.s.localeCompare(b.s) || a.n.localeCompare(b.n, undefined, { numeric: true }))
+  return { releases, ready: rows.some((r) => r.fetched_at) }
+}

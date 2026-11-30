@@ -8,6 +8,7 @@ import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { bookName, bookPaid, bookValue, formatGrade, gradeLabel, markLabels, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
 import { MarksField, PublisherField, VariantField } from '@/components/book-fields'
+import { TurnPhoto } from '@/components/turn-photo'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
@@ -105,6 +106,14 @@ async function BookDetail({ params, searchParams }: Props) {
       <section className="detail">
         <div className="detail-side">
           <Cover book={b} src={photoUrl(b.photo_front)} />
+          <TurnPhoto
+            bookId={b.id}
+            userId={userId}
+            photos={(['front', 'back', 'spine'] as const).flatMap((slot) => {
+              const src = photoUrl(b[`photo_${slot}`])
+              return src ? [{ slot, src }] : []
+            })}
+          />
           <div className="stack">
             <Stamp grade={grade} big />
             <p className="muted small">

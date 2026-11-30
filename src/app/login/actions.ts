@@ -29,7 +29,7 @@ export async function login(_prev: AuthState, form: FormData): Promise<AuthState
             : 'Logging in did not work. Try again in a minute.',
     }
   }
-  redirect('/shelf')
+  redirect('/home')
 }
 
 export async function signup(_prev: AuthState, form: FormData): Promise<AuthState> {
@@ -72,7 +72,7 @@ export async function signup(_prev: AuthState, form: FormData): Promise<AuthStat
     }
   }
   // With email confirmation switched off in Supabase, the member is logged in at once.
-  if (data.session) redirect('/shelf')
+  if (data.session) redirect('/home')
   return { notice: `Check ${email} for a link to confirm your account, then log in.` }
 }
 

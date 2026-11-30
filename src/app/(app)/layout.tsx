@@ -11,7 +11,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <header className="top">
         <div className="wrap">
-          <Logo href="/shelf" />
+          <Logo href="/home" />
           <Suspense fallback={<Links />}>
             <NavLinks />
           </Suspense>

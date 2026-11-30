@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { PHOTO_TYPES, runAiGrade } from '@/lib/ai-grade'
 import { requireUser } from '@/lib/auth'
@@ -147,4 +148,26 @@ export async function sellBook(id: string, form: FormData) {
   const photos = [gone?.photo_front, gone?.photo_back, gone?.photo_spine].filter((p): p is string => Boolean(p))
   if (photos.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos)
   redirect('/shelf')
+}
+
+/**
+ * Swaps one of a book's photos for a new file the member has just uploaded
+ * (a turned copy of the old one), and removes the old file.
+ */
+export async function replacePhoto(id: string, slot: 'front' | 'back' | 'spine', path: string): Promise<{ error: string | null }> {
+  const { supabase, userId } = await requireUser()
+  const column = ({ front: 'photo_front', back: 'photo_back', spine: 'photo_spine' } as const)[slot]
+  // A photo only counts if it sits in this member's own folder.
+  if (!column || !/^[0-9a-f-]{36}$/i.test(id) || !new RegExp(`^${userId}/[0-9a-f-]{36}-${slot}\\.jpg$`, 'i').test(path)) return { error: 'bad request' }
+  const { data: before } = await supabase.from('books').select(column).eq('id', id).eq('owner_id', userId).maybeSingle()
+  const old = (before as Record<string, string | null> | null)?.[column]
+  if (!old) return { error: 'no photo' }
+  const { error } = await supabase.from('books').update({ [column]: path }).eq('id', id).eq('owner_id', userId)
+  if (error) {
+    console.error('replacePhoto failed', error)
+    return { error: 'not saved' }
+  }
+  if (old !== path) await supabase.storage.from(PHOTO_BUCKET).remove([old])
+  refresh()
+  return { error: null }
 }

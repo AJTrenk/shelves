@@ -27,10 +27,9 @@ export default function WishlistPage(props: Props) {
         </Suspense>
         <form className="panel form" action={addWish}>
           <h2>Add a book you want</h2>
-          <div className="row2">
-            <div className="field"><label htmlFor="w-title">Title</label><input id="w-title" name="title" type="text" required maxLength={120} autoComplete="off" placeholder="Daredevil" /></div>
-            <div className="field"><label htmlFor="w-issue">Issue</label><input id="w-issue" name="issue" type="text" required maxLength={12} autoComplete="off" placeholder="168" /></div>
-          </div>
+          <Suspense fallback={<WishFields title="" issue="" />}>
+            <KnownWish {...props} />
+          </Suspense>
           <div className="row2">
             <div className="field"><label htmlFor="w-max">Most I would pay ($)</label><input id="w-max" name="max" type="number" min={0} step={0.01} inputMode="decimal" placeholder="Optional" /></div>
             <div className="field"><label htmlFor="w-note">Note</label><input id="w-note" name="note" type="text" maxLength={280} placeholder="Optional" /></div>
@@ -41,6 +40,22 @@ export default function WishlistPage(props: Props) {
       </section>
     </>
   )
+}
+
+function WishFields({ title, issue }: { title: string; issue: string }) {
+  return (
+    <div className="row2" key={`${title}#${issue}`}>
+      <div className="field"><label htmlFor="w-title">Title</label><input id="w-title" name="title" type="text" required maxLength={120} autoComplete="off" placeholder="Daredevil" defaultValue={title} /></div>
+      <div className="field"><label htmlFor="w-issue">Issue</label><input id="w-issue" name="issue" type="text" required maxLength={12} autoComplete="off" placeholder="168" defaultValue={issue} /></div>
+    </div>
+  )
+}
+
+/** The title and issue boxes, filled in when the member arrives from a release on their dashboard. */
+async function KnownWish({ searchParams }: Props) {
+  const query = await searchParams
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
+  return <WishFields title={text(query.title, 120)} issue={text(query.issue, 12)} />
 }
 
 async function Wishes({ searchParams }: Props) {

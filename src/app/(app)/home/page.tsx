@@ -1,0 +1,178 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { after } from 'next/server'
+import { Suspense } from 'react'
+import { BookGrid, type GridBook } from '@/components/book-grid'
+import { GrowthChart } from '@/components/growth-chart'
+import { requireUser } from '@/lib/auth'
+import { markLabels, money, type Book, type Listing } from '@/lib/books'
+import { loadWishlist, wishKey } from '@/lib/collection'
+import { loadConnections } from '@/lib/connections'
+import { collectionGrowth } from '@/lib/growth'
+import { photoUrl } from '@/lib/env'
+import { loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/releases'
+import { issueNumber, titleKey } from '@/lib/series'
+import { createAdminClient } from '@/lib/supabase/server'
+
+export const metadata: Metadata = { title: 'Home' }
+
+export default function HomePage() {
+  return (
+    <>
+      <section className="stack">
+        <h1>Home</h1>
+      </section>
+      <Suspense fallback={<p className="muted">Loading your dashboard</p>}>
+        <Dashboard />
+      </Suspense>
+    </>
+  )
+}
+
+type Owned = Pick<Book, 'id' | 'title' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'created_at'>
+type Offer = Listing & { updated_at: string }
+
+const LISTING_COLUMNS = 'id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, updated_at'
+
+const toGrid = (l: Offer): GridBook => ({
+  id: l.id,
+  title: l.title,
+  issue: l.issue,
+  publisher: l.publisher,
+  variantNote: l.variant,
+  marks: markLabels(l),
+  year: l.year,
+  grade: l.grade === null ? null : Number(l.grade),
+  source: l.grade_source,
+  photo: photoUrl(l.photo_front),
+  askCents: l.ask_cents,
+  forTrade: l.for_trade,
+  seller: l.seller,
+})
+
+/** "Wednesday, Dec 9", for a date like "2026-12-09". */
+const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })
+
+async function Dashboard() {
+  const { supabase, userId } = await requireUser()
+  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery] = await Promise.all([
+    supabase.from('books').select('id, title, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
+    supabase.from('series_runs').select('title').eq('owner_id', userId).limit(2000),
+    loadWishlist(supabase, userId),
+    supabase.from('listings').select(LISTING_COLUMNS).neq('owner_id', userId).order('updated_at', { ascending: false }).limit(1000),
+    loadConnections(supabase, userId),
+    supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
+  ])
+  if (booksQuery.error) throw new Error(booksQuery.error.message)
+  const books = booksQuery.data as Owned[]
+  const listings = (listingsQuery.data ?? []) as Offer[]
+  const asked = askedQuery.count ?? 0
+
+  const { count, worth, total, end: now } = collectionGrowth(books)
+
+  // The series this member follows: every series they own a book from, and every one they track.
+  const following = new Set([...books.map((b) => titleKey(b.title)), ...((runsQuery.data ?? []) as { title: string }[]).map((r) => titleKey(r.title))])
+  const calendarOn = releasesOn()
+  const { releases, ready } = calendarOn ? await loadReleases(supabase, following) : { releases: [] as Release[], ready: false }
+  if (calendarOn) {
+    const admin = createAdminClient()
+    // Once the page has gone out, bring the saved calendar up to date for everyone.
+    if (admin) after(() => refreshReleases(admin))
+  }
+  const byDay = new Map<string, Release[]>()
+  for (const r of releases.slice(0, 60)) byDay.set(r.d, [...(byDay.get(r.d) ?? []), r])
+
+  // Wishlist books another member has listed.
+  const wanted = new Set(wishes.map((w) => wishKey(w.title_key, w.issue)))
+  const wishOffers = listings.filter((l) => wanted.has(wishKey(titleKey(l.title), l.issue))).slice(0, 12)
+  wishOffers.sort((a, b) => a.title.localeCompare(b.title) || (issueNumber(a.issue) ?? Infinity) - (issueNumber(b.issue) ?? Infinity) || (a.ask_cents ?? Infinity) - (b.ask_cents ?? Infinity))
+
+  // What the member's connections have listed lately.
+  const friends = new Set(connections.connected.map((c) => c.id))
+  const friendOffers = listings.filter((l) => friends.has(l.owner_id)).slice(0, 12)
+
+  return (
+    <>
+      {asked ? (
+        <p className="note good" id="asked" role="status">
+          {asked === 1 ? 'A member has asked to connect with you.' : `${asked} members have asked to connect with you.`}{' '}
+          <Link href="/connections">See the request{asked === 1 ? '' : 's'}</Link>
+        </p>
+      ) : null}
+
+      <section className="hero" id="growth">
+        <div className="panel stack">
+          <span className="lbl">Issues in your collection</span>
+          <p className="bignum small-big"><span>{books.length.toLocaleString('en-US')}</span></p>
+          <GrowthChart points={count} kind="count" label="Issues" end={now} />
+        </div>
+        <div className="panel stack">
+          <span className="lbl">Collection value</span>
+          <p className="bignum small-big"><span>{money(total)}</span></p>
+          <GrowthChart points={worth} kind="money" label="Value" end={now} />
+          <p className="muted small">
+            Each book counts for the value it has today, from the day you added it. <Link href="/shelf">Open your collection</Link>
+          </p>
+        </div>
+      </section>
+
+      <section className="panel stack" id="releases">
+        <h2>Coming out soon in your series</h2>
+        {!calendarOn ? (
+          <p className="muted">The release calendar is not switched on yet. When it is, new issues in the series you collect will be listed here by the day they reach the shops.</p>
+        ) : byDay.size ? (
+          <>
+            {[...byDay].map(([d, issues]) => (
+              <div key={d} className="stack">
+                <h3>{releaseDay(d)}</h3>
+                <ul className="rows" style={{ marginTop: 0 }}>
+                  {issues.map((r) => (
+                    <li key={`${r.k}#${r.y}#${r.n}`}>
+                      <div><b>{r.s} #{r.n}</b>{r.y ? <span className="muted small"> {r.y} series</span> : null}</div>
+                      <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </>
+        ) : (
+          <p className="muted">
+            {ready
+              ? 'Nothing new is due in the next five weeks in the series you collect or track.'
+              : 'The calendar is being filled in. Check back in a minute.'}
+          </p>
+        )}
+        {calendarOn ? (
+          <p className="muted small">
+            The next five weeks, for every series you own a book from or track on the Series page. Release dates from{' '}
+            <a href="https://metron.cloud" target="_blank" rel="noreferrer">Metron</a>, licensed under{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Dates can move.
+          </p>
+        ) : null}
+      </section>
+
+      <section className="stack" id="wish-offers" style={{ gap: 18 }}>
+        <h2>From your wishlist, for sale now</h2>
+        {wishOffers.length ? (
+          <BookGrid books={wishOffers.map(toGrid)} variant="market" empty="" plain />
+        ) : (
+          <p className="muted">
+            {wishes.length ? 'Nobody has listed a book from your wishlist yet. They will show here when someone does.' : <>Your wishlist is empty. <Link href="/wishlist">Add the books you are looking for</Link> and they will show here when a member lists one.</>}
+          </p>
+        )}
+      </section>
+
+      <section className="stack" id="friend-offers" style={{ gap: 18 }}>
+        <h2>Newly listed by your connections</h2>
+        {friendOffers.length ? (
+          <BookGrid books={friendOffers.map(toGrid)} variant="market" empty="" plain />
+        ) : (
+          <p className="muted">
+            {friends.size ? 'None of your connections has a book listed right now.' : <>You have no connections yet. <Link href="/connections">Find a member</Link> to see what they list.</>}
+          </p>
+        )}
+      </section>
+    </>
+  )
+}
