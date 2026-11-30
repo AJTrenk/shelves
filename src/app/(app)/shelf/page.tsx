@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { bookValue, markLabels, money, type Book } from '@/lib/books'
+import { bookPaid, bookValue, markLabels, money, type Book } from '@/lib/books'
 import { RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
@@ -21,7 +21,7 @@ export default function ShelfPage() {
 
 type Row = Pick<
   Book,
-  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front'
 >
 
 async function Shelf() {
@@ -29,7 +29,7 @@ async function Shelf() {
   const [booksQuery, grades, profileQuery, runsQuery, wishQuery] = await Promise.all([
     supabase
       .from('books')
-      .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, for_sale, ask_cents, for_trade, photo_front')
+      .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front')
       .eq('owner_id', userId)
       .order('created_at', { ascending: false })
       .limit(5000),
@@ -46,7 +46,7 @@ async function Shelf() {
   for (const b of rows) {
     const value = bookValue(b).cents
     total += value
-    paid += b.paid_cents
+    paid += bookPaid(b).cents
     if (b.grade !== null) {
       gradeSum += Number(b.grade)
       graded++
@@ -93,7 +93,8 @@ async function Shelf() {
             {rows.length ? <span className={gain >= 0 ? 'up' : undefined}>{gain >= 0 ? 'Up' : 'Down'} {money(Math.abs(gain))}</span> : null}
           </p>
           <p className="muted small" style={{ marginTop: 10 }}>
-            Adds up your value for each book. Where you have not set one, it counts what you paid. Market prices
+            Adds up your value for each book. Where you have not set one, it counts what you paid, or the original cover
+            price where you did not say what you paid. Market prices
             arrive when a price feed is connected.
           </p>
         </div>

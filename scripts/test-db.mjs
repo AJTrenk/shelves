@@ -374,6 +374,16 @@ await fails(as('authenticated', F, 'update public.memberships set unlimited_ai =
 await as('service_role', null, 'update public.memberships set unlimited_ai = true where member_id = $1', [F])
 assert.deepEqual((await as('authenticated', F, 'select plan, unlimited_ai from public.memberships')).rows, [{ plan: 'pro', unlimited_ai: true }])
 assert.equal((await as('service_role', null, 'select * from public.admin_member_list()')).rows.find((m) => m.id === F).unlimited_ai, true)
+// A book with no purchase price counts for its cover price, in both totals; the price data is left alone.
+const cp = (await as('authenticated', G, `insert into public.books (title, issue, title_key, issue_key, cover_price_cents) values ('Rom', '1', 'rom', '1', 40) returning id`)).rows[0]
+assert.equal((await points(`book_id = '${cp.id}'`)).length, 0)
+const mg2 = (await as('service_role', null, 'select * from public.admin_member_list()')).rows.find((m) => m.id === G)
+assert.deepEqual([Number(mg2.paid_cents), Number(mg2.value_cents)], [40, 40])
+await as('authenticated', G, 'update public.books set paid_cents = 500 where id = $1', [cp.id])
+const mg3 = (await as('service_role', null, 'select * from public.admin_member_list()')).rows.find((m) => m.id === G)
+assert.deepEqual([Number(mg3.paid_cents), Number(mg3.value_cents)], [500, 500])
+await fails(as('authenticated', G, 'update public.books set cover_price_cents = 0 where id = $1', [cp.id]), /check constraint/)
+await as('authenticated', G, 'delete from public.books where id = $1', [cp.id])
 const sums = (await db.query('select owner_id, sum(paid_cents)::bigint paid, sum(case when value_cents > 0 then value_cents else paid_cents end)::bigint worth from public.books group by owner_id')).rows
 assert.ok(sums.length >= 1 && sums.some((r) => Number(r.paid) > 0))
 for (const r of sums) { const m = mem.find((x) => x.id === r.owner_id); assert.equal(Number(m.paid_cents), Number(r.paid)); assert.equal(Number(m.value_cents), Number(r.worth)) }
