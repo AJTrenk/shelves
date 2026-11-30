@@ -1,10 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { RescanCovers } from '@/components/rescan-covers'
 import { aiCents, day, phoneLabel, requireAdmin, type AdminMember, type AdminOverview } from '@/lib/admin'
 import { money, PLANS } from '@/lib/books'
 
 export const metadata: Metadata = { title: 'Admin' }
+
+// Reading cover prices off saved photos runs from this page and can take a while.
+export const maxDuration = 60
 
 export default function AdminPage() {
   return (
@@ -29,10 +33,12 @@ export default function AdminPage() {
 
 async function Dashboard() {
   const { admin } = await requireAdmin()
-  const [overview, members, priced] = await Promise.all([
+  const [overview, members, priced, unread] = await Promise.all([
     admin.rpc('admin_overview'),
     admin.rpc('admin_member_list'),
     admin.from('book_prices').select('book_id', { count: 'exact', head: true }),
+    // Books with a front photo whose cover has not been checked for a price yet.
+    admin.from('books').select('id', { count: 'exact', head: true }).is('cover_price_cents', null).is('cover_price_checked_at', null).not('photo_front', 'is', null),
   ])
   if (overview.error || members.error) throw new Error((overview.error ?? members.error)?.message)
   const o = (Array.isArray(overview.data) ? overview.data[0] : overview.data) as AdminOverview
@@ -55,6 +61,17 @@ async function Dashboard() {
         <div><span className="lbl">Paying members</span><b>{paying.length}</b><span className="muted small">{money(income)} a month</span></div>
         <div><span className="lbl">AI grades this month</span><b>{o.grades_month.toLocaleString('en-US')}</b><span className="muted small">cost about {money(Math.round(gradeCents))}</span></div>
         <div><span className="lbl">Covers read this month</span><b>{o.reads_month.toLocaleString('en-US')}</b><span className="muted small">cost about {money(Math.round(readCents))}</span></div>
+      </section>
+
+      <section className="panel stack" id="cover-prices">
+        <h2>Cover prices</h2>
+        <p className="muted">
+          Reads the original cover price off the saved front cover photo of every book that does not have one. A book
+          with no purchase price then counts its cover price as what was paid. Each cover is read once, at about a
+          thirtieth of a cent, and it does not use any member&apos;s monthly cover reads. A cover with no readable price
+          is left blank: use Edit on the All books list to type it in.
+        </p>
+        <RescanCovers missing={unread.count ?? 0} />
       </section>
 
       <section className="panel stack" id="members">
