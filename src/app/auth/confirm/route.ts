@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get('token_hash')
   const type = searchParams.get('type') as EmailOtpType | null
   const asked = searchParams.get('next') ?? ''
-  const next = /^\/[a-z0-9/_-]*$/i.test(asked) && !asked.startsWith('//') ? asked : '/shelf'
+  const next = /^\/[a-z0-9/_-]*$/i.test(asked) && !asked.startsWith('//') ? asked : '/home'
   const resetting = next.startsWith('/account/password')
   const to = (path: string) => NextResponse.redirect(new URL(path, request.url))
 

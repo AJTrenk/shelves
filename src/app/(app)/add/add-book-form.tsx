@@ -6,6 +6,7 @@ import { MarksPicker, NO_MARKS, PublisherPicker, VariantPicker, variantValue } f
 import { DefectList, Stamp } from '@/components/book-bits'
 import { formatGrade, gradeLabel, priceInput, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
 import { PHOTO_BUCKET } from '@/lib/env'
+import { preparePhoto, turnPhoto } from '@/lib/photo'
 import { createClient } from '@/lib/supabase/client'
 import { addBook } from './actions'
 
@@ -19,16 +20,9 @@ type Photo = { blob: Blob; preview: string }
 
 const BLANK = { title: '', issue: '', publisher: '', variant: '', year: '', coverPrice: '', value: '', paid: '', boughtOn: '' }
 
-/** Shrinks a phone photo to a size that uploads fast and that Claude reads well. */
+/** Shrinks a phone photo to a size that uploads fast and that Claude reads well, and stands it upright. */
 async function shrink(file: File): Promise<Photo> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 1568 / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
-  if (!blob) throw new Error('encode')
+  const blob = await preparePhoto(file)
   return { blob, preview: URL.createObjectURL(blob) }
 }
 
@@ -74,9 +68,19 @@ export function AddBookForm({
     setFields((f) => ({ ...f, [key]: e.target.value }))
 
   async function pick(key: SlotKey, file: File | undefined) {
-    if (!file) return
+    return place(key, file ? () => shrink(file) : null)
+  }
+
+  /** Turns a photo that came out on its side or upside down. */
+  async function turn(key: SlotKey) {
+    const current = photos[key]
+    return place(key, current ? async () => { const blob = await turnPhoto(current.blob); return { blob, preview: URL.createObjectURL(blob) } } : null)
+  }
+
+  async function place(key: SlotKey, make: (() => Promise<Photo>) | null) {
+    if (!make) return
     try {
-      const photo = await shrink(file)
+      const photo = await make()
       setPhotos((p) => {
         if (p[key]) URL.revokeObjectURL(p[key].preview)
         return { ...p, [key]: photo }
@@ -217,7 +221,8 @@ export function AddBookForm({
           <p className="lbl" style={{ marginBottom: 6 }}>Photos</p>
           <div className="slots">
             {SLOTS.map(({ key, title, hint }) => (
-              <label className="slot" key={key}>
+              <div className="slot-wrap" key={key}>
+              <label className="slot">
                 <input
                   type="file"
                   accept="image/*"
@@ -239,6 +244,10 @@ export function AddBookForm({
                   </span>
                 )}
               </label>
+              {photos[key] ? (
+                <button className="linkbtn small" type="button" onClick={() => turn(key)} aria-label={`Turn the ${title.toLowerCase()} photo`}>Turn photo</button>
+              ) : null}
+              </div>
             ))}
           </div>
         </div>

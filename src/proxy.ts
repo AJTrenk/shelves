@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isConfigured, supabaseKey, supabaseUrl } from '@/lib/env'
 
-const MEMBER_PAGES = /^\/(shelf|series|wishlist|catalog|account|add|book|market|admin|connections|member)(\/|$)/
+const MEMBER_PAGES = /^\/(shelf|series|wishlist|catalog|account|add|book|market|admin|connections|member|home)(\/|$)/
 
 // Runs before every page. Keeps the login session fresh, sends visitors who
 // are not logged in away from member pages, and sends members who open the
@@ -32,7 +32,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
 
   const target =
-    !signedIn && MEMBER_PAGES.test(path) ? '/login' : signedIn && (path === '/' || path === '/login') ? '/shelf' : null
+    !signedIn && MEMBER_PAGES.test(path) ? '/login' : signedIn && (path === '/' || path === '/login') ? '/home' : null
   if (!target) return response
 
   const url = request.nextUrl.clone()

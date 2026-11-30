@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 const LINKS = [
+  { href: '/home', label: 'Home', match: /^\/home/ },
   { href: '/shelf', label: 'Collection', match: /^\/(shelf|book)/ },
   { href: '/series', label: 'Series', match: /^\/series/ },
   { href: '/wishlist', label: 'Wishlist', match: /^\/wishlist/ },

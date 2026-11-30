@@ -44,12 +44,15 @@ export function BookGrid({
   variant,
   empty,
   initialQuery = '',
+  plain = false,
 }: {
   books: GridBook[]
   /** 'member' is another member's collection, seen by a connection. */
   variant: 'shelf' | 'market' | 'member'
   empty: string
   initialQuery?: string
+  /** Just the cards: no search box, filter or sort. For short lists on the dashboard. */
+  plain?: boolean
 }) {
   const [q, setQ] = useState(initialQuery)
   const [filter, setFilter] = useState<Filter>('all')
@@ -75,6 +78,7 @@ export function BookGrid({
 
   return (
     <>
+      {plain ? null : (
       <div className="toolbar">
         <div className="grow">
           <input
@@ -105,6 +109,7 @@ export function BookGrid({
           </button>
         ) : null}
       </div>
+      )}
       {listing ? (
         <p className="note" role="status">
           Type an asking price under a book and press List. It goes on sale straight away, and other members see it in

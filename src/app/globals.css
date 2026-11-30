@@ -95,6 +95,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; box-shadow: var(--shadow) }
 .bignum { font: 400 clamp(52px, 9vw, 88px)/.95 var(--display); letter-spacing: .01em; margin-top: 2px }
+.bignum.small-big { font-size: clamp(40px, 6vw, 60px) }
+.growth { margin: 0; display: grid; gap: 6px }
+.growth svg { width: 100%; height: auto; display: block; touch-action: pan-y; cursor: crosshair }
+.growth .g-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.growth .g-area { fill: var(--ink); opacity: .09 }
+.growth .g-axis { stroke: var(--line); stroke-width: 1 }
+.growth .g-cross { stroke: var(--muted); stroke-width: 1 }
+.growth .g-dot { fill: var(--ink) }
+.growth .g-dot.ring { stroke: var(--card); stroke-width: 2 }
+.growth .g-label { fill: var(--muted); font: 500 12px var(--num) }
+.growth figcaption { min-height: 1.5em }
+.growth details table { margin-top: 6px }
+#growth { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
 .bignum span { display: inline-block; border-bottom: 10px solid var(--key); padding: 0 4px 4px 0 }
 .hero-sub { display: flex; gap: 6px 16px; flex-wrap: wrap; margin-top: 12px; font-size: 14px }
 .up { color: var(--good); font-weight: 700 }
@@ -160,6 +173,8 @@ a.book:hover .cover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px r
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start }
 .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
 .slot { aspect-ratio: 2/3; border: 1.5px dashed var(--line); border-radius: 6px; display: grid; place-items: center; text-align: center; cursor: pointer; position: relative; overflow: hidden; font-size: 13px; padding: 8px; background: var(--paper) }
+.slot-wrap { display: grid; gap: 4px; justify-items: center; align-content: start; min-width: 0 }
+.slot-wrap .slot { width: 100% }
 .slot:hover { border-color: var(--ink) }
 .slot:focus-within { outline: 3px solid var(--trade); outline-offset: 2px }
 .slot input { position: absolute; opacity: 0; width: 1px; height: 1px }
