@@ -182,7 +182,8 @@ async function Books({ searchParams }: Props) {
         &quot;Duplicate?&quot; marks a book the member has more than once with the same title, issue and
         variant. It may be a real second copy or the same book entered twice: click the mark to see them side by
         side, then delete the one that should not be there. Longbox price is the Longbox recommended price for that one copy. Type a figure and press Save; the member then
-        sees it on the book&apos;s page. Clear the box and save to take it away. Paid is what the member said they paid,
+        sees it on the book&apos;s page, and it becomes that book&apos;s value in their collection total. Clear the box and
+        save to take it away. Paid is what the member said they paid,
         with the date they bought it where they gave one, and their value is their own estimate. Other members never
         see what a member paid or their value: keep them to yourself.
       </p>

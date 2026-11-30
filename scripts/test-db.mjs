@@ -453,6 +453,14 @@ const afterPrice = (await as('service_role', null, `select * from public.admin_b
 assert.equal(afterPrice.find((b) => b.id === priceMe.id).longbox_cents, 12550); assert.equal(afterPrice.filter((b) => b.longbox_cents !== null).length, 2)
 const unpriced = (await as('service_role', null, `select * from public.admin_book_list('', null, 500, 0, true, false)`)).rows
 assert.equal(unpriced.length, everyBook - 2); assert.ok(unpriced.every((b) => b.longbox_cents === null && Number(b.total) === everyBook - 2))
+// A Longbox price becomes that book's value in the member's total, whatever they typed themselves.
+const worthOf = async (uid) => Number((await as('service_role', null, 'select * from public.admin_member_list()')).rows.find((m) => m.id === uid).value_cents)
+const plain = async (uid) => Number((await db.query('select coalesce(sum(case when value_cents > 0 then value_cents when paid_cents > 0 then paid_cents else coalesce(cover_price_cents, 0) end), 0) n from public.books where owner_id = $1', [uid])).rows[0].n)
+const ownFigure = async (id) => Number((await db.query('select case when value_cents > 0 then value_cents when paid_cents > 0 then paid_cents else coalesce(cover_price_cents, 0) end n from public.books where id = $1', [id])).rows[0].n)
+assert.equal(await worthOf(C), (await plain(C)) - (await ownFigure(priceMe.id)) + 12550)
+await as('service_role', null, 'delete from public.book_prices where book_id = $1', [priceMe.id])
+assert.equal(await worthOf(C), await plain(C))
+await as('service_role', null, 'insert into public.book_prices (book_id, cents, set_by) values ($1, 12550, $2)', [priceMe.id, F])
 await as('authenticated', other.owner_id, 'delete from public.books where id = $1', [other.id])   // the price goes with the book
 assert.equal((await db.query('select count(*)::int n from public.book_prices')).rows[0].n, 1)
 

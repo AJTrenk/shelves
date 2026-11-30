@@ -108,12 +108,17 @@ export function toCents(input: unknown): number {
 }
 
 /**
- * What a book counts for: the member's own value estimate, or, when they have
- * not set one, what they paid for it.
+ * What a book counts for in the collection's value. The Longbox recommended
+ * price comes first. Where Longbox has not set one, it is the member's own
+ * estimate, then what they paid, then the original cover price.
  */
-export function bookValue(b: Costed & { value_cents: number }) {
+export function bookValue(b: Costed & { value_cents: number; longbox_cents?: number | null }) {
+  const longbox = b.longbox_cents ?? 0
+  if (longbox > 0) return { cents: longbox, fromLongbox: true, fromPaid: false, fromCover: false }
   const paid = bookPaid(b)
-  return b.value_cents > 0 ? { cents: b.value_cents, fromPaid: false, fromCover: false } : { cents: paid.cents, fromPaid: paid.cents > 0, fromCover: paid.fromCover }
+  return b.value_cents > 0
+    ? { cents: b.value_cents, fromLongbox: false, fromPaid: false, fromCover: false }
+    : { cents: paid.cents, fromLongbox: false, fromPaid: paid.cents > 0, fromCover: paid.fromCover }
 }
 
 type Costed = { paid_cents: number; cover_price_cents?: number | null }
