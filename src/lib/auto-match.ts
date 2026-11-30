@@ -25,16 +25,19 @@ const SERIES_PER_RUN = 300
 
 export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKey?: string): Promise<AutoMatchOutcome> {
   const outcome: AutoMatchOutcome = { matched: 0, unsure: 0, left: 0, stopped: null }
-  const [books, runs, declines] = await Promise.all([
+  const [books, runs, declines, skips] = await Promise.all([
     supabase.from('books').select('title, issue, publisher, year').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select('title_key, catalog_series_id').eq('owner_id', userId),
     supabase.from('series_match_declines').select('title_key').eq('owner_id', userId),
+    supabase.from('series_skips').select('title_key').eq('owner_id', userId),
   ])
   if (books.error || runs.error || declines.error) throw new Error((books.error ?? runs.error ?? declines.error)?.message)
 
   const skip = new Set([
     ...(runs.data ?? []).filter((r) => r.catalog_series_id !== null).map((r) => r.title_key as string),
     ...(declines.data ?? []).map((d) => d.title_key as string),
+    // Series the member is not collecting are not worth a catalog search.
+    ...(skips.data ?? []).map((d) => d.title_key as string),
   ])
   const owned = ownedBySeries(books.data ?? [], issueKey)
   const todo = [...owned.keys()].filter((key) => !skip.has(key) && (!onlyKey || key === onlyKey)).slice(0, SERIES_PER_RUN)

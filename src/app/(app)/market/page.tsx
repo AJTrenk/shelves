@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
 import { requireUser } from '@/lib/auth'
@@ -15,8 +16,10 @@ export default function MarketPage(props: Props) {
       <section className="stack">
         <h1>Marketplace</h1>
         <p className="muted lede-sm">
-          Books other members have chosen to offer for sale or trade. Listing is optional and free. Offers, trade
-          proposals and messages between members are still being built, so for now this is a place to browse.
+          Every book members have chosen to offer for sale or trade, yours included. Your own listings are marked, and
+          you can change the price or take one down right here. To list more, open{' '}
+          <Link href="/shelf">your collection</Link> and press &quot;List books for sale&quot;. Offers, trade proposals
+          and messages between members are still being built, so for now this is a place to browse.
         </p>
       </section>
       <section className="stack" style={{ gap: 18 }}>
@@ -33,8 +36,7 @@ async function Listings({ searchParams }: Props) {
   const q = typeof query.q === 'string' ? query.q.slice(0, 140) : ''
   const { data, error } = await supabase
     .from('listings')
-    .select('id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front')
-    .neq('owner_id', userId)
+    .select('id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front')
     .order('updated_at', { ascending: false })
     .limit(500)
   if (error) throw new Error(error.message)
@@ -53,6 +55,7 @@ async function Listings({ searchParams }: Props) {
     askCents: l.ask_cents,
     forTrade: l.for_trade,
     seller: l.seller,
+    mine: l.owner_id === userId,
   }))
 
   return (
@@ -61,7 +64,7 @@ async function Listings({ searchParams }: Props) {
       initialQuery={q}
       books={books}
       variant="market"
-      empty="No other member has listed a book yet. You can list one of yours from its page in your collection."
+      empty="Nobody has listed a book yet. To list one of yours, open your collection and press List books for sale."
     />
   )
 }

@@ -17,6 +17,7 @@ const textOrNull = (v: unknown, max: number) => text(v, max) || null
 export function identifiedFrom(d: Record<string, unknown>): GradeResult['identified'] {
   const year = Number(d.year)
   const price = Number(d.coverPriceCents)
+  const turns = Number(d.quarterTurns)
   return {
     title: textOrNull(d.title, 120),
     issue: textOrNull(d.issue, 12)?.replace(/^#/, '') ?? null,
@@ -25,6 +26,8 @@ export function identifiedFrom(d: Record<string, unknown>): GradeResult['identif
     variant: textOrNull(d.variant, 60),
     // A printed cover price is a few cents to a few dollars; anything else is a misread.
     coverPriceCents: Number.isInteger(price) && price >= 1 && price <= 100_000 ? price : null,
+    // Quarter turns clockwise the front photo needs to stand upright; 0 when it is fine or was not said.
+    turns: turns === 1 || turns === 2 || turns === 3 ? turns : 0,
   }
 }
 

@@ -30,11 +30,19 @@ export async function quickList(id: string, ask: string): Promise<{ error: strin
   return { error: null }
 }
 
-/** Takes a book off sale. A book also offered for trade stays offered for trade. */
-export async function quickUnlist(id: string): Promise<{ error: string | null }> {
+/**
+ * Takes a book off sale. A book also offered for trade stays offered for trade,
+ * unless `tradeToo` is set: the Marketplace uses that to take a listing down
+ * altogether.
+ */
+export async function quickUnlist(id: string, tradeToo = false): Promise<{ error: string | null }> {
   const { supabase, userId } = await requireUser()
   if (!isId(id)) return { error: 'That book could not be changed. Try again.' }
-  const { error } = await supabase.from('books').update({ for_sale: false, ask_cents: null }).eq('id', id).eq('owner_id', userId)
+  const { error } = await supabase
+    .from('books')
+    .update({ for_sale: false, ask_cents: null, ...(tradeToo ? { for_trade: false } : {}) })
+    .eq('id', id)
+    .eq('owner_id', userId)
   if (error) {
     console.error('quickUnlist failed', error)
     return { error: 'That book could not be changed. Try again.' }

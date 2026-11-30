@@ -212,6 +212,6 @@ export type GradeResult = {
   defects: Defect[]
   summary: string
   photoNotes: string
-  identified: { title: string | null; issue: string | null; publisher: string | null; year: number | null; variant: string | null; coverPriceCents: number | null }
+  identified: { title: string | null; issue: string | null; publisher: string | null; year: number | null; variant: string | null; coverPriceCents: number | null; turns?: number }
   left: number
 }

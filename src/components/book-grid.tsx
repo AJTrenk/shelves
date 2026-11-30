@@ -27,9 +27,11 @@ export type GridBook = {
   valueCents?: number
   /** Marketplace only: who is offering the book. */
   seller?: string
+  /** Marketplace only: the listing is the member's own, so they can manage it there. */
+  mine?: boolean
 }
 
-const FILTERS = { all: 'All', sale: 'For sale', trade: 'For trade', unlisted: 'Not listed' }
+const FILTERS = { all: 'All', sale: 'For sale', trade: 'For trade', unlisted: 'Not listed', mine: 'My listings' }
 type Filter = keyof typeof FILTERS
 type Sort = 'new' | 'value' | 'grade' | 'title' | 'issue'
 
@@ -37,7 +39,8 @@ const byIssue = (a: GridBook, b: GridBook) => a.issue.localeCompare(b.issue, und
 
 /**
  * A searchable grid of books. In the collection each card opens the book's page;
- * in the marketplace the cards show another member's listing.
+ * in the marketplace the cards show listings, the member's own among them with
+ * controls to change the price or take the listing down.
  */
 export function BookGrid({
   books,
@@ -67,6 +70,7 @@ export function BookGrid({
     if (filter === 'sale' && !b.askCents) return false
     if (filter === 'trade' && !b.forTrade) return false
     if (filter === 'unlisted' && (b.askCents || b.forTrade)) return false
+    if (filter === 'mine' && !b.mine) return false
     return !needle || `${b.title} ${b.issue} ${b.publisher ?? ''} ${b.variantNote ?? ''} ${(b.marks ?? []).join(' ')} ${b.seller ?? ''}`.toLowerCase().includes(needle)
   })
   // Books arrive newest first, so "new" keeps the order as it is.
@@ -89,10 +93,11 @@ export function BookGrid({
         </div>
         <div className="seg" role="group" aria-label="Filter">
           {(Object.keys(FILTERS) as Filter[])
-            .filter((f) => shelf || f !== 'unlisted')
+            // "Not listed" only makes sense in a collection, "My listings" only in the marketplace.
+            .filter((f) => (f === 'unlisted' ? shelf : f === 'mine' ? market && books.some((b) => b.mine) : true))
             .map((f) => (
               <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {f === 'trade' && market ? 'Open to trade' : FILTERS[f]}
+                {f === 'trade' && market ? 'Open to trade' : f === 'mine' ? `${FILTERS[f]} (${books.filter((b) => b.mine).length})` : FILTERS[f]}
               </button>
             ))}
         </div>
@@ -142,7 +147,7 @@ export function BookGrid({
                 ) : (
                   <>
                     <ListingChips askCents={null} forTrade={b.forTrade && Boolean(b.askCents)} />
-                    <span className="muted small">Offered by {b.seller}</span>
+                    {b.mine ? <span><span className="chip ok">Your listing</span></span> : <span className="muted small">Offered by {b.seller}</span>}
                   </>
                 )}
               </>
@@ -154,6 +159,12 @@ export function BookGrid({
               </div>
             ) : shelf ? (
               <Link className="book" key={b.id} href={`/book/${b.id}`}>{card}</Link>
+            ) : market && b.mine ? (
+              // The member's own listing: opens their book, with the price and a way to take it down right there.
+              <div className="book" key={b.id}>
+                <Link className="book-in" href={`/book/${b.id}`}>{card}</Link>
+                <QuickList book={b} market />
+              </div>
             ) : (
               <div className="book" key={b.id}>{card}</div>
             )
@@ -165,7 +176,7 @@ export function BookGrid({
 }
 
 /** A price box under a collection card: list the book, change its asking price, or take it off sale. */
-function QuickList({ book }: { book: GridBook }) {
+function QuickList({ book, market = false }: { book: GridBook; market?: boolean }) {
   const [price, setPrice] = useState(priceInput(book.askCents))
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ good: boolean; text: string } | null>(null)
@@ -198,8 +209,13 @@ function QuickList({ book }: { book: GridBook }) {
         type="number" min={0} step={0.01} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
         placeholder="Price $" aria-label={`Asking price for ${bookName(book)}`} disabled={busy}
       />
-      <button className="btn small" type="submit" disabled={busy}>{listed ? 'Update' : 'List'}</button>
-      {listed ? (
+      <button className="btn small" type="submit" disabled={busy}>{listed ? 'Update' : market ? 'Set price' : 'List'}</button>
+      {market ? (
+        // In the Marketplace every card is a listing, for sale or trade, so this takes the whole listing down.
+        <button className="btn ghost small" type="button" disabled={busy} onClick={() => void run(() => quickUnlist(book.id, true), 'Listing removed')}>
+          Remove listing
+        </button>
+      ) : listed ? (
         <button
           className="btn ghost small" type="button" disabled={busy}
           onClick={async () => { if (await run(() => quickUnlist(book.id), 'Taken off sale')) setPrice('') }}

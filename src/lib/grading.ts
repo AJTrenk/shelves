@@ -16,6 +16,7 @@ const schema = {
     publisher: orNull('string', 'Publisher, from the logo or cover text.'),
     year: orNull('integer', 'Cover year, if known.'),
     coverPriceCents: orNull('integer', 'The US price printed on the cover, in cents (25 for 25¢, 399 for $3.99). It is usually in the corner box or beside the barcode. Null if it is not printed or you cannot read it; never guess it.'),
+    quarterTurns: { type: 'integer', enum: [0, 1, 2, 3], description: 'How many quarter turns clockwise the photo needs so the comic stands upright. A comic is taller than it is wide: one lying on its side in the photo needs 1 or 3. Choose between them, and spot one that is upside down (2), from the small print: the barcode digits, price box, credits and publisher logo read left to right on an upright cover, even when the main title is printed sideways as a design. 0 if it is already upright.' },
     variant: orNull(
       'string',
       'Only if the cover itself shows this copy is not the regular edition (a printed variant label, a later printing notice): which one, in at most 6 words. Otherwise null.',
@@ -40,7 +41,7 @@ const schema = {
     summary: { type: 'string', description: 'One sentence on overall condition.' },
     photoNotes: { type: 'string', description: 'One sentence on what these photos could not show.' },
   },
-  required: ['isComic', 'title', 'issue', 'publisher', 'year', 'coverPriceCents', 'variant', 'grade', 'low', 'high', 'slabGrade', 'defects', 'summary', 'photoNotes'],
+  required: ['isComic', 'title', 'issue', 'publisher', 'year', 'coverPriceCents', 'quarterTurns', 'variant', 'grade', 'low', 'high', 'slabGrade', 'defects', 'summary', 'photoNotes'],
   additionalProperties: false,
 }
 

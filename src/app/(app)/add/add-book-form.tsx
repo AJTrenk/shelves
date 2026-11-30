@@ -6,7 +6,7 @@ import { MarksPicker, NO_MARKS, PublisherPicker, VariantPicker, variantValue } f
 import { DefectList, Stamp } from '@/components/book-bits'
 import { formatGrade, gradeLabel, priceInput, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
 import { PHOTO_BUCKET } from '@/lib/env'
-import { preparePhoto, turnPhoto } from '@/lib/photo'
+import { preparePhoto, turnBy, turnPhoto } from '@/lib/photo'
 import { createClient } from '@/lib/supabase/client'
 import { addBook } from './actions'
 
@@ -77,6 +77,22 @@ export function AddBookForm({
     return place(key, current ? async () => { const blob = await turnPhoto(current.blob); return { blob, preview: URL.createObjectURL(blob) } } : null)
   }
 
+  /** Turns the front photo as the AI said it needs, without throwing away what the AI just read. */
+  async function standUp(turns: number) {
+    const current = photos.front
+    if (!current) return
+    try {
+      const blob = await turnBy(current.blob, turns)
+      setPhotos((p) => {
+        if (p.front !== current) return p
+        URL.revokeObjectURL(current.preview)
+        return { ...p, front: { blob, preview: URL.createObjectURL(blob) } }
+      })
+    } catch {
+      // The photo stays as it is; the member can still turn it by hand.
+    }
+  }
+
   async function place(key: SlotKey, make: (() => Promise<Photo>) | null) {
     if (!make) return
     try {
@@ -96,7 +112,9 @@ export function AddBookForm({
   }
 
   /** Fills in what Claude read from the cover, without overwriting what the member typed. */
-  function fillFrom({ title, issue, publisher, year, variant, coverPriceCents }: GradeResult['identified']) {
+  function fillFrom({ title, issue, publisher, year, variant, coverPriceCents, turns }: GradeResult['identified']) {
+    // The AI saw the cover lying on its side or upside down: stand the photo up before it is saved.
+    if (turns) void standUp(turns)
     setFields((f) => ({
       ...f,
       title: f.title || title || '',

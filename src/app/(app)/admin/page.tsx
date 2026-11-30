@@ -33,12 +33,14 @@ export default function AdminPage() {
 
 async function Dashboard() {
   const { admin } = await requireAdmin()
-  const [overview, members, priced, unread] = await Promise.all([
+  const [overview, members, priced, unread, unchecked] = await Promise.all([
     admin.rpc('admin_overview'),
     admin.rpc('admin_member_list'),
     admin.from('book_prices').select('book_id', { count: 'exact', head: true }),
     // Books with a front photo whose cover has not been checked for a price yet.
     admin.from('books').select('id', { count: 'exact', head: true }).is('cover_price_cents', null).is('cover_price_checked_at', null).not('photo_front', 'is', null),
+    // Front photos nobody has checked for being the right way up.
+    admin.from('books').select('id', { count: 'exact', head: true }).is('photo_checked_at', null).not('photo_front', 'is', null),
   ])
   if (overview.error || members.error) throw new Error((overview.error ?? members.error)?.message)
   const o = (Array.isArray(overview.data) ? overview.data[0] : overview.data) as AdminOverview
@@ -72,6 +74,17 @@ async function Dashboard() {
           is left blank: use Edit on the All books list to type it in.
         </p>
         <RescanCovers missing={unread.count ?? 0} />
+      </section>
+
+      <section className="panel stack" id="cover-photos">
+        <h2>Sideways photos</h2>
+        <p className="muted">
+          Looks at the saved front cover photo of every book and turns the ones that are lying on their side or upside
+          down, so every cover stands upright. Claude judges which way is up, mostly from the small print on the cover.
+          Each photo is looked at once, at about a thirtieth of a cent. If one still comes out wrong, the member (or
+          you, on your own books) can fix it with Turn photo on the book&apos;s page.
+        </p>
+        <RescanCovers kind="photos" missing={unchecked.count ?? 0} />
       </section>
 
       <section className="panel stack" id="members">

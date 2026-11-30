@@ -8,7 +8,7 @@ import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { bookName, bookPaid, bookValue, formatGrade, gradeLabel, markLabels, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
 import { MarksField, PublisherField, VariantField } from '@/components/book-fields'
-import { TurnPhoto } from '@/components/turn-photo'
+import { PhotoTools } from '@/components/turn-photo'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
@@ -106,13 +106,10 @@ async function BookDetail({ params, searchParams }: Props) {
       <section className="detail">
         <div className="detail-side">
           <Cover book={b} src={photoUrl(b.photo_front)} />
-          <TurnPhoto
+          <PhotoTools
             bookId={b.id}
             userId={userId}
-            photos={(['front', 'back', 'spine'] as const).flatMap((slot) => {
-              const src = photoUrl(b[`photo_${slot}`])
-              return src ? [{ slot, src }] : []
-            })}
+            photos={(['front', 'back', 'spine'] as const).map((slot) => ({ slot, src: photoUrl(b[`photo_${slot}`]) }))}
           />
           <div className="stack">
             <Stamp grade={grade} big />
@@ -137,6 +134,11 @@ async function BookDetail({ params, searchParams }: Props) {
             <p className="small">
               <Link href={`/series?open=${encodeURIComponent(key)}#${seriesAnchor(key)}`}>See this series and what you are missing</Link>
             </p>
+            <div className="acts" id="edit-links">
+              <a className="btn small" href="#details">Edit details</a>
+              <a className="btn ghost small" href="#photos">Change photos</a>
+              <a className="btn ghost small" href="#grade">Change grade</a>
+            </div>
           </div>
           {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
 
@@ -255,7 +257,7 @@ async function BookDetail({ params, searchParams }: Props) {
             </form>
           ) : null}
 
-          <form className="box" action={saveGrade.bind(null, b.id)}>
+          <form className="box" id="grade" action={saveGrade.bind(null, b.id)}>
             <h3>{grade === null ? 'Grade this book' : 'Set your own grade'}</h3>
             <div className="field">
               <label htmlFor="g-grade">Grade</label>
@@ -276,7 +278,7 @@ async function BookDetail({ params, searchParams }: Props) {
             </div>
           </form>
 
-          <form className="box" action={saveDetails.bind(null, b.id)}>
+          <form className="box" id="details" action={saveDetails.bind(null, b.id)}>
             <h3>Details</h3>
             <div className="row2">
               <div className="field"><label htmlFor="d-title">Title</label><input id="d-title" name="title" type="text" required maxLength={120} defaultValue={b.title} /></div>

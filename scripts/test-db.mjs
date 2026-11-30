@@ -384,6 +384,17 @@ await as('authenticated', D, 'insert into public.connections (requester_id, addr
 assert.equal((await as('authenticated', B, 'delete from public.connections returning 1')).rows.length, 0)
 assert.equal((await as('authenticated', C, 'delete from public.connections where requester_id = $1 returning 1', [D])).rows.length, 1)
 
+// Series a member is not collecting: their own list only.
+await as('authenticated', C, `insert into public.series_skips (title_key) values ('nova')`)
+await fails(as('authenticated', C, `insert into public.series_skips (title_key) values ('nova')`), /duplicate key/)
+await fails(as('authenticated', C, `insert into public.series_skips (owner_id, title_key) values ($1, 'nova')`, [D]), /row-level security/)
+await fails(as('authenticated', C, `insert into public.series_skips (title_key) values ('')`), /check constraint/)
+await fails(as('anon', null, 'select * from public.series_skips'), /permission denied/)
+assert.deepEqual((await as('authenticated', C, 'select title_key from public.series_skips')).rows, [{ title_key: 'nova' }])
+assert.equal((await as('authenticated', D, 'select * from public.series_skips')).rows.length, 0)
+assert.equal((await as('authenticated', D, 'delete from public.series_skips returning 1')).rows.length, 0)
+assert.equal((await as('authenticated', C, `delete from public.series_skips where title_key = 'nova' returning 1`)).rows.length, 1)
+
 // Admin dashboard: only the server can read the admin list or call the dashboard functions.
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)
