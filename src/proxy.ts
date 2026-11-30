@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isConfigured, supabaseKey, supabaseUrl } from '@/lib/env'
 
-const MEMBER_PAGES = /^\/(shelf|series|wishlist|catalog|account|add|book|market|admin)(\/|$)/
+const MEMBER_PAGES = /^\/(shelf|series|wishlist|catalog|account|add|book|market|admin|connections|member)(\/|$)/
 
 // Runs before every page. Keeps the login session fresh, sends visitors who
 // are not logged in away from member pages, and sends members who open the

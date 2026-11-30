@@ -26,7 +26,7 @@ type Row = Pick<
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, grades, profileQuery, runsQuery, wishQuery] = await Promise.all([
+  const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery] = await Promise.all([
     supabase
       .from('books')
       .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front')
@@ -37,7 +37,10 @@ async function Shelf() {
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
     supabase.from('wishlist').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
+    // Requests to connect that are waiting on this member.
+    supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
   ])
+  const asked = askedQuery.count ?? 0
   if (booksQuery.error) throw new Error(booksQuery.error.message)
   const rows = booksQuery.data as Row[]
 
@@ -136,6 +139,12 @@ async function Shelf() {
         </div>
       </section>
       <section className="stack" style={{ gap: 18 }}>
+        {asked ? (
+          <p className="note good" id="asked" role="status">
+            {asked === 1 ? 'A member has asked to connect with you.' : `${asked} members have asked to connect with you.`}{' '}
+            <Link href="/connections">See the request{asked === 1 ? '' : 's'}</Link>
+          </p>
+        ) : null}
         <div className="toolbar">
           <h2>My collection</h2>
           <span className="muted small" style={{ marginRight: 'auto' }}>
