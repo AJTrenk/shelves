@@ -188,7 +188,7 @@ export default function Home() {
               </div>
               <div>
                 <b>Yours and private</b>
-                <p>Other members never see your collection, your wishlist or what you paid. Listing a book is your choice.</p>
+                <p>Your collection is seen only by you and members you choose to connect with. Nobody else sees your wishlist or what you paid. Listing a book is your choice.</p>
               </div>
               <div>
                 <b>A fee only if you sell</b>

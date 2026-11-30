@@ -81,6 +81,7 @@ async function Account({ searchParams }: Props) {
         </div>
         <p className="muted small">
           Your name, email and phone number are private. Other members only ever see your username, on books you list.
+          Members you connect with can see the books in your collection, but never what you paid or your values.
           Longbox staff can see your details and your collection, to run the site and help you.
         </p>
         <div><button className="btn" type="submit">Save details</button></div>

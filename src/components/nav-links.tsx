@@ -9,6 +9,7 @@ const LINKS = [
   { href: '/wishlist', label: 'Wishlist', match: /^\/wishlist/ },
   { href: '/add', label: 'Add a book', match: /^\/add/ },
   { href: '/market', label: 'Marketplace', match: /^\/market/ },
+  { href: '/connections', label: 'Connections', match: /^\/(connections|member)/ },
 ]
 
 export function NavLinks() {

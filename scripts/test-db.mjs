@@ -347,6 +347,43 @@ await fails(as('authenticated', C, `update public.books set remark_by = 'Somebod
 await fails(as('authenticated', C, `update public.books set signature = 'witnessed' where id = $1`, [sg.id]), /invalid input value/)
 await as('authenticated', C, `update public.books set signed_by = 'Greg Capullo' where id = $1`, [sg.id])
 
+// Connections: asked for, accepted by the other member, and only then do they see each other's books.
+const cb = (uid, where = '') => as('authenticated', uid, `select * from public.connection_books ${where}`)
+const mine = async (uid) => (await db.query('select count(*)::int n from public.books where owner_id = $1', [uid])).rows[0].n
+await as('authenticated', F, `insert into public.books (title, issue, title_key, issue_key, paid_cents, value_cents, note) values ('Nova', '1', 'nova', '1', 1500, 9000, 'private note')`)
+await as('authenticated', C, `insert into public.books (title, issue, title_key, issue_key, paid_cents, for_sale, ask_cents) values ('Nova', '2', 'nova', '2', 700, true, 2500), ('Nova', '3', 'nova', '3', 700, false, null)`)
+assert.ok((await mine(C)) > 0 && (await mine(F)) > 0)
+assert.equal((await cb(F)).rows.length, 0)
+await fails(as('anon', null, 'select * from public.connection_books'), /permission denied/)
+await fails(as('anon', null, 'select * from public.connections'), /permission denied/)
+await fails(as('authenticated', F, 'insert into public.connections (requester_id, addressee_id) values ($1, $2)', [C, F]), /row-level security/)   // not in someone else's name
+await fails(as('authenticated', F, 'insert into public.connections (requester_id, addressee_id) values ($1, $1)', [F]), /check constraint/)
+await fails(as('authenticated', F, 'insert into public.connections (requester_id, addressee_id, accepted_at) values ($1, $2, now())', [F, C]), /permission denied/)   // cannot accept on the other's behalf
+await as('authenticated', F, 'insert into public.connections (requester_id, addressee_id) values ($1, $2)', [F, C])
+await fails(as('authenticated', C, 'insert into public.connections (requester_id, addressee_id) values ($1, $2)', [C, F]), /duplicate key/)   // one per pair
+assert.equal((await cb(F)).rows.length, 0); assert.equal((await cb(C)).rows.length, 0)   // asking shows nothing
+assert.equal((await as('authenticated', F, 'select public.is_connected($1) ok', [C])).rows[0].ok, false)
+assert.equal((await as('authenticated', B, 'select * from public.connections')).rows.length, 0)   // not a party: sees nothing
+assert.equal((await as('authenticated', F, 'update public.connections set accepted_at = now() returning 1')).rows.length, 0)   // the asker cannot accept
+await fails(as('authenticated', C, 'update public.connections set requester_id = $1', [B]), /permission denied/)
+assert.equal((await as('authenticated', C, 'update public.connections set accepted_at = now() where requester_id = $1 returning 1', [F])).rows.length, 1)
+const aSees = (await cb(F)).rows, cSees = (await cb(C)).rows
+assert.equal(aSees.length, await mine(C)); assert.ok(aSees.every((b) => b.owner_id === C && b.owner))
+assert.equal(cSees.length, await mine(F)); assert.ok(cSees.every((b) => b.owner_id === F))
+for (const col of ['paid_cents', 'value_cents', 'bought_on', 'note', 'ai_grade_id']) assert.ok(!(col in aSees[0]), col + ' is shown to connections')
+assert.equal((await cb(B)).rows.length, 0); assert.equal((await cb(D)).rows.length, 0)   // nobody else
+await fails(as('authenticated', F, 'select paid_cents from public.books where owner_id = $1', [C]).then((r) => { if (r.rows.length === 0) throw new Error('row-level: no rows') }), /no rows/)   // the books table itself stays closed
+// an asking price shows only while the book is for sale
+const priced = (await db.query('select id, for_sale, ask_cents from public.books where owner_id = $1', [C])).rows
+for (const b of priced) assert.equal(aSees.find((x) => x.id === b.id).ask_cents, b.for_sale ? b.ask_cents : null)
+// either side can end it, and the books go out of sight again
+assert.equal((await as('authenticated', F, 'delete from public.connections where addressee_id = $1 returning 1', [C])).rows.length, 1)
+assert.equal((await cb(F)).rows.length, 0); assert.equal((await cb(C)).rows.length, 0)
+// a request can be turned down by the member asked, and not removed by anyone else
+await as('authenticated', D, 'insert into public.connections (requester_id, addressee_id) values ($1, $2)', [D, C])
+assert.equal((await as('authenticated', B, 'delete from public.connections returning 1')).rows.length, 0)
+assert.equal((await as('authenticated', C, 'delete from public.connections where requester_id = $1 returning 1', [D])).rows.length, 1)
+
 // Admin dashboard: only the server can read the admin list or call the dashboard functions.
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)
