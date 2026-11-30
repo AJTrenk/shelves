@@ -283,7 +283,7 @@ export function AddBookForm({
           </div>
           <div className="field">
             <label htmlFor="a-paid">What you paid ($)</label>
-            <input id="a-paid" type="number" min={0} step={0.01} inputMode="decimal" placeholder="0.00" value={fields.paid} onChange={set('paid')} />
+            <input id="a-paid" type="number" min={0} step={0.01} inputMode="decimal" placeholder={fields.coverPrice ? 'Cover price' : '0.00'} value={fields.paid} onChange={set('paid')} />
           </div>
         </div>
         <div className="row2">
@@ -297,7 +297,8 @@ export function AddBookForm({
           </div>
         </div>
         <p className="muted small">
-          Leave the value blank and Longbox counts what you paid. No other member ever sees your value or what you paid.
+          Leave the value blank and Longbox counts what you paid. Leave what you paid blank and Longbox uses the
+          original cover price. No other member ever sees your value or what you paid.
           What you paid helps build Longbox price data, anonymously; you can switch that off under Account.
         </p>
         <div className="field">

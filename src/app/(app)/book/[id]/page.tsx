@@ -6,7 +6,7 @@ import { Cover, DefectList, Stamp } from '@/components/book-bits'
 import { SubmitButton } from '@/components/submit-button'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { bookName, bookValue, formatGrade, gradeLabel, markLabels, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
+import { bookName, bookPaid, bookValue, formatGrade, gradeLabel, markLabels, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
 import { MarksField, PublisherField, VariantField } from '@/components/book-fields'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
@@ -69,6 +69,7 @@ async function BookDetail({ params, searchParams }: Props) {
   const grade = b.grade === null ? null : Number(b.grade)
   const key = titleKey(b.title)
   const value = bookValue(b)
+  const paid = bookPaid(b)
   // Combined figures from members' prices for this issue. Empty until three members have one.
   const { data: priceRows, error: priceError } = await supabase.rpc('price_summary', {
     p_title_key: key,
@@ -154,9 +155,9 @@ async function BookDetail({ params, searchParams }: Props) {
           </div>
 
           <div className="kv">
-            <div><span className="lbl">{value.fromPaid ? 'Value (what you paid)' : 'Value'}</span><b>{money(value.cents)}</b></div>
-            <div><span className="lbl">Paid</span><b>{money(b.paid_cents)}</b></div>
-            <div><span className="lbl">Gain</span><b>{money(value.cents - b.paid_cents)}</b></div>
+            <div><span className="lbl">{value.fromCover ? 'Value (cover price)' : value.fromPaid ? 'Value (what you paid)' : 'Value'}</span><b>{money(value.cents)}</b></div>
+            <div id="paid"><span className="lbl">{paid.fromCover ? 'Paid (cover price)' : 'Paid'}</span><b>{money(paid.cents)}</b></div>
+            <div><span className="lbl">Gain</span><b>{money(value.cents - paid.cents)}</b></div>
             {longbox ? (
               <div id="longbox-price"><span className="lbl">Longbox recommended price</span><b>{money(longbox.cents)}</b></div>
             ) : null}
@@ -277,7 +278,7 @@ async function BookDetail({ params, searchParams }: Props) {
             </div>
             <div className="row2">
               <div className="field"><label htmlFor="d-value">Your value estimate ($)</label><input id="d-value" name="value" type="number" min={0} step={0.01} inputMode="decimal" placeholder="Same as what you paid" defaultValue={dollars(b.value_cents)} /></div>
-              <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={dollars(b.paid_cents)} /></div>
+              <div className="field"><label htmlFor="d-paid">What you paid ($)</label><input id="d-paid" name="paid" type="number" min={0} step={0.01} inputMode="decimal" placeholder={b.cover_price_cents ? `Cover price, ${dollars(b.cover_price_cents)}` : '0.00'} defaultValue={dollars(b.paid_cents)} /></div>
             </div>
             <VariantField id="d-variant" name="variant" defaultValue={b.variant ?? ''} />
             <MarksField

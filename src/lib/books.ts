@@ -111,8 +111,22 @@ export function toCents(input: unknown): number {
  * What a book counts for: the member's own value estimate, or, when they have
  * not set one, what they paid for it.
  */
-export function bookValue(b: { value_cents: number; paid_cents: number }) {
-  return b.value_cents > 0 ? { cents: b.value_cents, fromPaid: false } : { cents: b.paid_cents, fromPaid: b.paid_cents > 0 }
+export function bookValue(b: Costed & { value_cents: number }) {
+  const paid = bookPaid(b)
+  return b.value_cents > 0 ? { cents: b.value_cents, fromPaid: false, fromCover: false } : { cents: paid.cents, fromPaid: paid.cents > 0, fromCover: paid.fromCover }
+}
+
+type Costed = { paid_cents: number; cover_price_cents?: number | null }
+
+/**
+ * What the member paid for a book. Where they did not say, it is taken to be
+ * the original cover price, when that is known. The figure the member typed is
+ * the only one that goes into Longbox price data.
+ */
+export function bookPaid(b: Costed) {
+  if (b.paid_cents > 0) return { cents: b.paid_cents, fromCover: false }
+  const cover = b.cover_price_cents ?? 0
+  return { cents: cover, fromCover: cover > 0 }
 }
 
 export const bookName = (b: { title: string; issue: string }) => `${b.title} #${b.issue}`

@@ -96,7 +96,8 @@ async function Dashboard() {
           </table>
         </div>
         <p className="muted small">
-          Value is each member&apos;s own figure for a book, or what they paid where they set none. Grades and reads
+          Paid counts the original cover price for a book the member gave no purchase price for. Value is each
+          member&apos;s own figure for a book, or what they paid where they set none. Grades and reads
           are for this calendar month, against the member&apos;s plan limit. Click a username to see
           that member&apos;s books. AI cost is worked out from the tokens each grade and read used.
         </p>
