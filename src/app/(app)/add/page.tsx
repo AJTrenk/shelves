@@ -15,10 +15,8 @@ export default function AddPage(props: Props) {
       <section className="stack">
         <h1>Add a book</h1>
         <p className="muted lede-sm">
-          Photograph the front cover. Longbox can read the title, issue and publisher from it, and can also check the
-          condition and give you an estimated grade on the standard 0.5 to 10.0 scale. Your plan sets how many covers
-          it reads and how many books it grades each month.
-          Setting a grade yourself is always free and unlimited, and you can also add a book now and grade it later.
+          Photograph the front cover and Longbox fills in the title, issue and publisher. It can also estimate the
+          grade from your photos. Setting a grade yourself is always free, and you can grade a book later.
         </p>
       </section>
       <Suspense fallback={<p className="muted">Loading</p>}>
