@@ -80,13 +80,15 @@ export type Series = {
   total: number
   /** The issues still needed, as written on a cover: "6", "8", "annual 1". */
   missing: string[]
+  /** False when the member has said they are not collecting this series: nothing counts as missing. */
+  collecting: boolean
 }
 
 const byIssue = (a: SeriesBook, b: SeriesBook) =>
   (issueNumber(a.issue) ?? Infinity) - (issueNumber(b.issue) ?? Infinity) ||
   a.issue.localeCompare(b.issue, undefined, { numeric: true })
 
-export function buildSeries(books: SeriesBook[], runs: Run[]): Series[] {
+export function buildSeries(books: SeriesBook[], runs: Run[], skipped: Set<string> = new Set()): Series[] {
   const groups = new Map<string, SeriesBook[]>()
   for (const book of books) {
     const key = titleKey(book.title)
@@ -121,6 +123,9 @@ export function buildSeries(books: SeriesBook[], runs: Run[]): Series[] {
         last = Math.min(last, first + MAX_RUN - 1)
       }
     }
+    const collecting = !skipped.has(key)
+    // A series the member is not collecting has no run to fill: only what they own.
+    if (!collecting) run = []
     const missing = run.filter((issue) => !ownedKeys.has(issue))
 
     return {
@@ -136,6 +141,7 @@ export function buildSeries(books: SeriesBook[], runs: Run[]): Series[] {
       have: run.length - missing.length,
       total: run.length,
       missing,
+      collecting,
     }
   })
   return all.sort((a, b) => a.title.localeCompare(b.title))

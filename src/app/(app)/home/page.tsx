@@ -6,7 +6,7 @@ import { BookGrid, type GridBook } from '@/components/book-grid'
 import { GrowthChart } from '@/components/growth-chart'
 import { requireUser } from '@/lib/auth'
 import { markLabels, money, type Book, type Listing } from '@/lib/books'
-import { loadLongboxPrices, loadWishlist, wishKey } from '@/lib/collection'
+import { loadLongboxPrices, loadSkippedSeries, loadWishlist, wishKey } from '@/lib/collection'
 import { loadConnections } from '@/lib/connections'
 import { collectionGrowth } from '@/lib/growth'
 import { photoUrl } from '@/lib/env'
@@ -55,7 +55,7 @@ const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(
 
 async function Dashboard() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox] = await Promise.all([
+  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped] = await Promise.all([
     supabase.from('books').select('id, title, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
     supabase.from('series_runs').select('title').eq('owner_id', userId).limit(2000),
     loadWishlist(supabase, userId),
@@ -63,6 +63,7 @@ async function Dashboard() {
     loadConnections(supabase, userId),
     supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
     loadLongboxPrices(supabase),
+    loadSkippedSeries(supabase, userId),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
   const books = (booksQuery.data as Owned[]).map((b) => ({ ...b, longbox_cents: longbox.get(b.id) ?? null }))
@@ -73,6 +74,8 @@ async function Dashboard() {
 
   // The series this member follows: every series they own a book from, and every one they track.
   const following = new Set([...books.map((b) => titleKey(b.title)), ...((runsQuery.data ?? []) as { title: string }[]).map((r) => titleKey(r.title))])
+  // Less the ones they have said they are not collecting.
+  for (const key of skipped) following.delete(key)
   const calendarOn = releasesOn()
   const { releases, ready } = calendarOn ? await loadReleases(supabase, following) : { releases: [] as Release[], ready: false }
   if (calendarOn) {

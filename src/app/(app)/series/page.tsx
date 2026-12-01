@@ -9,7 +9,7 @@ import type { CatalogSeries } from '@/lib/gcd-parse'
 import { ownedBySeries, pickSeries } from '@/lib/match'
 import { formatRanges, issueKey, MAX_RUN, seriesAnchor, type Series } from '@/lib/series'
 import { trackSeries } from '../catalog/actions'
-import { checkForNewIssues, clearRun, matchMySeries, saveRun, unmatchCatalog, wishMissing } from './actions'
+import { checkForNewIssues, clearRun, matchMySeries, saveRun, skipSeries, unmatchCatalog, unskipSeries, wishMissing } from './actions'
 
 export const metadata: Metadata = { title: 'Series' }
 
@@ -41,7 +41,10 @@ export default function SeriesPage(props: Props) {
 
 async function SeriesList({ searchParams }: Props) {
   const [query, { supabase, userId }] = await Promise.all([searchParams, requireUser()])
-  const [series, wishes] = await Promise.all([loadSeries(supabase, userId), loadWishlist(supabase, userId)])
+  const [everySeries, wishes] = await Promise.all([loadSeries(supabase, userId), loadWishlist(supabase, userId)])
+  // Series the member has said they are not collecting sit in their own short list at the bottom.
+  const series = everySeries.filter((s) => s.collecting)
+  const skipped = everySeries.filter((s) => !s.collecting && s.books.length)
   const wanted = new Set(wishes.map((w) => wishKey(w.title_key, w.issue)))
   const open = typeof query.open === 'string' ? query.open : null
   const missing = series.reduce((sum, s) => sum + s.missing.length, 0)
@@ -64,7 +67,7 @@ async function SeriesList({ searchParams }: Props) {
   const count = (value: string | string[] | undefined) => (typeof value === 'string' && /^\d{1,4}$/.test(value) ? Number(value) : 0)
   const [matched, unsure, left] = [count(query.matched), count(query.unsure), count(query.left)]
 
-  if (series.length === 0) {
+  if (everySeries.length === 0) {
     return (
       <p className="empty">
         No series yet. <Link href="/add">Add a book</Link> and its series shows up here.
@@ -95,6 +98,12 @@ async function SeriesList({ searchParams }: Props) {
           {query.checked === 'updated' ? 'Checked the catalog and updated the list of issues.' : 'This series was already checked today.'}
         </p>
       ) : null}
+      {typeof query.listed === 'string' ? (
+        <p className="note good" role="status">
+          {count(query.listed) === 1 ? 'Listed 1 book for sale.' : `Listed ${count(query.listed)} books for sale.`}{' '}
+          <Link href="/market">See them in the Marketplace</Link>
+        </p>
+      ) : null}
       {typeof query.matched === 'string' ? (
         <p className="note good" role="status">
           {matched ? `Matched ${matched} series to the catalog.` : 'No new matches this time.'}
@@ -118,6 +127,35 @@ async function SeriesList({ searchParams }: Props) {
           <SeriesBlock key={s.key} s={s} wanted={wanted} open={s.key === open} suggestions={suggestions.get(s.key) ?? []} />
         ))}
       </section>
+      {skipped.length ? (
+        <section className="panel stack" id="not-collecting">
+          <h2>Not collecting</h2>
+          <p className="muted small">
+            Series you own books from but are not trying to complete. Longbox does not count their missing issues, match
+            them to the catalog, or put them in your release calendar.
+          </p>
+          <ul className="rows">
+            {skipped.map((s) => (
+              <li key={s.key}>
+                <div>
+                  <b>{s.title}</b>
+                  <p className="muted small">
+                    {[s.publisher, `${s.books.length} ${s.books.length === 1 ? 'book' : 'books'}`].filter(Boolean).join(' · ')}:{' '}
+                    {s.books.slice(0, 40).map((b, i) => (
+                      <span key={b.id}>{i ? ', ' : ''}<Link href={`/book/${b.id}`}>#{b.issue}</Link></span>
+                    ))}
+                    {s.books.length > 40 ? ' and more' : ''}
+                  </p>
+                </div>
+                <form className="acts">
+                  <Link className="btn ghost small" href={`/series/list?key=${encodeURIComponent(s.key)}`}>List {s.books.length === 1 ? 'it' : 'them'} for sale</Link>
+                  <button className="btn ghost small" type="submit" formAction={unskipSeries.bind(null, s.key)}>Collect it again</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </>
   )
 }
@@ -256,6 +294,12 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
                 <Link className="issue" key={b.id} href={`/book/${b.id}`}>#{b.issue}</Link>
               ))}
             </div>
+            <form className="acts series-tools">
+              <Link className="btn ghost small" href={`/series/list?key=${encodeURIComponent(s.key)}`}>
+                List {s.books.length === 1 ? 'this book' : `all ${s.books.length} books`} for sale
+              </Link>
+              <button className="btn ghost small" type="submit" formAction={skipSeries.bind(null, s.key)}>Not collecting this series</button>
+            </form>
           </div>
         ) : null}
 

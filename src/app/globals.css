@@ -60,6 +60,8 @@ main.wrap { padding-top: 28px; display: grid; gap: 28px }
 a.chip { text-decoration: none }
 .btn[disabled] { opacity: .5; cursor: not-allowed }
 .linkbtn { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; font-weight: 600 }
+.linkbtn[aria-disabled=true], .linkbtn:disabled { opacity: .5; cursor: default }
+.box[id], form.box[id] { scroll-margin-top: 80px }
 .field { display: grid; gap: 4px }
 .field label, .lbl { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted) }
 input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=date], input[type=tel], select, textarea { background: var(--card); border: 1.5px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; min-width: 0 }

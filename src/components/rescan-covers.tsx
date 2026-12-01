@@ -2,10 +2,19 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { rescanCovers } from '@/app/(app)/admin/actions'
+import { fixPhotos, rescanCovers } from '@/app/(app)/admin/actions'
 
-/** Reads the cover price off every saved cover that has none, a few books at a time, until done. */
-export function RescanCovers({ missing }: { missing: number }) {
+const JOBS = {
+  prices: { run: rescanCovers, id: 'rescan', start: (n: number) => `Read cover prices for ${n.toLocaleString('en-US')} ${n === 1 ? 'book' : 'books'}`, busy: 'Reading covers', none: 'Every cover has been checked', found: 'found a price on' },
+  photos: { run: fixPhotos, id: 'fix-photos', start: (n: number) => `Check ${n.toLocaleString('en-US')} cover ${n === 1 ? 'photo' : 'photos'} and stand up the sideways ones`, busy: 'Checking photos', none: 'Every photo has been checked', found: 'turned' },
+}
+
+/**
+ * Runs one of the admin's cover jobs a few books at a time until it is done:
+ * reading missing cover prices, or standing sideways photos upright.
+ */
+export function RescanCovers({ missing, kind = 'prices' }: { missing: number; kind?: keyof typeof JOBS }) {
+  const job = JOBS[kind]
   const router = useRouter()
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState<{ scanned: number; found: number; left: number } | null>(null)
@@ -18,7 +27,7 @@ export function RescanCovers({ missing }: { missing: number }) {
     try {
       // Each call reads a handful of covers; stop when none are left or a call gets nowhere.
       for (let round = 0; round < 500; round++) {
-        const step = await rescanCovers()
+        const step = await job.run()
         scanned += step.scanned
         found += step.found
         setProgress({ scanned, found, left: step.left })
@@ -35,15 +44,15 @@ export function RescanCovers({ missing }: { missing: number }) {
 
   const left = progress ? progress.left : missing
   return (
-    <div className="stack" id="rescan">
+    <div className="stack" id={job.id}>
       <div className="acts">
         <button className="btn" type="button" onClick={run} disabled={running || left === 0}>
-          {running ? 'Reading covers' : left === 0 ? 'Every cover has been checked' : `Read cover prices for ${left.toLocaleString('en-US')} ${left === 1 ? 'book' : 'books'}`}
+          {running ? job.busy : left === 0 ? job.none : job.start(left)}
         </button>
       </div>
       {progress ? (
         <p className="small" role="status">
-          Checked {progress.scanned.toLocaleString('en-US')} {progress.scanned === 1 ? 'cover' : 'covers'} and found a price on{' '}
+          Checked {progress.scanned.toLocaleString('en-US')} {progress.scanned === 1 ? 'cover' : 'covers'} and {job.found}{' '}
           {progress.found.toLocaleString('en-US')}. {progress.left ? `${progress.left.toLocaleString('en-US')} still to check.` : 'All done.'}
         </p>
       ) : null}

@@ -5,7 +5,7 @@ import { BookGrid, type GridBook } from '@/components/book-grid'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { bookPaid, bookValue, markLabels, money, type Book } from '@/lib/books'
-import { loadLongboxPrices, RUN_COLUMNS } from '@/lib/collection'
+import { loadLongboxPrices, loadSkippedSeries, RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
 
@@ -26,7 +26,7 @@ type Row = Pick<
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery, longbox] = await Promise.all([
+  const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped] = await Promise.all([
     supabase
       .from('books')
       .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front')
@@ -40,6 +40,7 @@ async function Shelf() {
     // Requests to connect that are waiting on this member.
     supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
     loadLongboxPrices(supabase),
+    loadSkippedSeries(supabase, userId),
   ])
   const asked = askedQuery.count ?? 0
   if (booksQuery.error) throw new Error(booksQuery.error.message)
@@ -61,7 +62,7 @@ async function Shelf() {
   }
   const publishers = [...byPublisher].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5)
   const gain = total - paid
-  const series = buildSeries(rows, (runsQuery.data ?? []) as unknown as Run[])
+  const series = buildSeries(rows, (runsQuery.data ?? []) as unknown as Run[], skipped)
   const missing = series.reduce((sum, s) => sum + s.missing.length, 0)
 
   // Copies of the same issue are separate books; each card says how many there are.

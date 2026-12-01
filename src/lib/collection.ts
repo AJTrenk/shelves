@@ -21,13 +21,21 @@ export const RUN_COLUMNS =
 
 /** The member's books grouped into series, with missing issues worked out. */
 export async function loadSeries(supabase: SupabaseClient, userId: string) {
-  const [books, runs] = await Promise.all([
+  const [books, runs, skipped] = await Promise.all([
     supabase.from('books').select('id, title, issue, publisher, year').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
+    loadSkippedSeries(supabase, userId),
   ])
   if (books.error) throw new Error(books.error.message)
   if (runs.error) throw new Error(runs.error.message)
-  return buildSeries(books.data as SeriesBook[], runs.data as unknown as Run[])
+  return buildSeries(books.data as SeriesBook[], runs.data as unknown as Run[], skipped)
+}
+
+/** The keys of the series the member has said they are not collecting. */
+export async function loadSkippedSeries(supabase: SupabaseClient, userId: string) {
+  const { data, error } = await supabase.from('series_skips').select('title_key').eq('owner_id', userId).limit(5000)
+  if (error) console.error('series_skips read failed', error)
+  return new Set(((data ?? []) as { title_key: string }[]).map((s) => s.title_key))
 }
 
 export async function loadWishlist(supabase: SupabaseClient, userId: string) {

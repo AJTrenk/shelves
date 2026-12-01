@@ -5,7 +5,8 @@ import { requireUser } from '@/lib/auth'
 import { autoMatch } from '@/lib/auto-match'
 import { refreshCatalogSeries } from '@/lib/catalog'
 import { loadSeries } from '@/lib/collection'
-import { MAX_RUN, seriesAnchor } from '@/lib/series'
+import { toCents } from '@/lib/books'
+import { MAX_RUN, seriesAnchor, titleKey } from '@/lib/series'
 
 /** Back to the series page with this series open and scrolled to. */
 const back = (key: string, note = '') => redirect(`/series?open=${encodeURIComponent(key)}${note}#${seriesAnchor(key)}`)
@@ -92,4 +93,48 @@ export async function wishMissing(key: string, form: FormData) {
     }
   }
   back(key)
+}
+
+/** Marks a series as one the member is not collecting: its missing issues stop counting. */
+export async function skipSeries(key: string) {
+  const { supabase, userId } = await requireUser()
+  const title_key = key.slice(0, 120)
+  if (!title_key) redirect('/series')
+  const { error } = await supabase.from('series_skips').upsert({ owner_id: userId, title_key }, { onConflict: 'owner_id,title_key', ignoreDuplicates: true })
+  if (error) console.error('skipSeries failed', error)
+  redirect(`/series?${error ? 'error=save' : `skipped=${encodeURIComponent(title_key)}`}#not-collecting`)
+}
+
+/** Starts collecting a series again. */
+export async function unskipSeries(key: string) {
+  const { supabase, userId } = await requireUser()
+  const { error } = await supabase.from('series_skips').delete().eq('owner_id', userId).eq('title_key', key)
+  if (error) console.error('unskipSeries failed', error)
+  back(key, error ? '&error=save' : '')
+}
+
+/**
+ * Lists every book the member owns in one series for sale, each at the price
+ * typed beside it on the list page. A book whose price is left blank is left
+ * as it is.
+ */
+export async function listSeries(key: string, form: FormData) {
+  const { supabase, userId } = await requireUser()
+  const { data, error } = await supabase.from('books').select('id, title').eq('owner_id', userId).limit(5000)
+  if (error) redirect(`/series/list?key=${encodeURIComponent(key)}&error=save`)
+  const mine = ((data ?? []) as { id: string; title: string }[]).filter((b) => titleKey(b.title) === key)
+  const trade = form.get('trade') === 'on'
+  const priced = mine.map((b) => ({ id: b.id, cents: toCents(form.get(`p_${b.id}`)) })).filter((b) => b.cents >= 100)
+  let failed = 0
+  // A few at a time, so a long series does not open hundreds of connections at once.
+  for (let i = 0; i < priced.length; i += 10) {
+    const results = await Promise.all(
+      priced.slice(i, i + 10).map((b) =>
+        supabase.from('books').update({ for_sale: true, ask_cents: b.cents, ...(trade ? { for_trade: true } : {}) }).eq('id', b.id).eq('owner_id', userId),
+      ),
+    )
+    failed += results.filter((r) => r.error).length
+  }
+  if (failed) console.error('listSeries: some books were not listed', failed)
+  back(key, `&listed=${priced.length - failed}${failed ? '&error=save' : ''}`)
 }

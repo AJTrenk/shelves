@@ -31,6 +31,11 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
   return draw(bitmap, sideways ? 1 : 0, Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height)))
 }
 
+/** The same photo turned clockwise by a number of quarter turns. */
+export async function turnBy(photo: Blob, quarterTurns: number): Promise<Blob> {
+  return draw(await createImageBitmap(photo), quarterTurns, 1)
+}
+
 /**
  * Turns a photo that is not the right way up, and keeps it portrait: one on
  * its side is stood up, and one already standing is turned upside down, so a
