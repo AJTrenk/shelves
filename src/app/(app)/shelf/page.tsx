@@ -101,7 +101,6 @@ async function Shelf() {
           <p className="muted small" style={{ marginTop: 10 }}>
             Uses the Longbox recommended price for each book. Where Longbox has not set one yet, it counts your own
             value estimate, then what you paid, then the original cover price.
-            arrive when a price feed is connected.
           </p>
         </div>
         <div className="panel">

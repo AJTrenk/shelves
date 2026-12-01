@@ -18,6 +18,8 @@
 }
 * { box-sizing: border-box }
 html, body { margin: 0 }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+a, button, summary, label, select { touch-action: manipulation }
 body { background: var(--paper); color: var(--ink); font: 400 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; padding-bottom: 40px }
 h1, h2, h3, p { margin: 0 }
 h1, h2 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1.02; text-wrap: balance }
@@ -45,6 +47,8 @@ a { color: inherit }
 .nav a:hover { color: var(--ink) }
 .nav a[aria-current="page"] { color: var(--ink); background: var(--paper) }
 .out { margin: 0; display: flex; gap: 8px; align-items: center }
+.tabbar { display: none }
+table.data input.price-in { width: 130px }
 summary { cursor: pointer }
 .pub { display: flex; gap: 10px; margin-left: auto; align-items: center }
 main.wrap { padding-top: 28px; display: grid; gap: 28px }
@@ -257,11 +261,47 @@ table.data .r { text-align: right }
   .feat.flip > :first-child { order: 0 }
   .lp { gap: 44px }
   .fan { padding: 18px 0 8px }
-  .nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); margin: 0; justify-content: space-around; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); z-index: 6 }
-  .nav a { font-size: 12.5px; padding: 8px 4px }
+  /* the pages move to a tab bar along the bottom, within reach of a thumb */
+  .nav, .top .out { display: none }
+  .top .wrap { min-height: 50px }
+  .tabbar { display: block }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--card); border-top: 1px solid var(--line); padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)) }
+  .tab { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 11px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent }
+  .tab .ico { display: grid; place-items: center; width: 40px; height: 28px; border-radius: 999px }
+  .tab[aria-current="page"], .tab[aria-expanded="true"], .tab[data-here] { color: var(--ink) }
+  .tab[aria-current="page"] .ico, .tab[aria-expanded="true"] .ico, .tab[data-here] .ico { background: var(--paper) }
+  .tab.add { color: var(--ink) }
+  .tab.add .ico, .tab.add[aria-current="page"] .ico { width: 44px; background: var(--key); color: var(--key-ink); border: 1.5px solid var(--key-ink); box-shadow: 2px 2px 0 var(--stamp-shadow) }
+  .sheet-back { position: fixed; inset: 0; z-index: 6; border: 0; padding: 0; background: rgba(14, 22, 38, .5) }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: grid; background: var(--card); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(14, 22, 38, .25); padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(70px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)) }
+  .sheet a, .sheet button { display: grid; gap: 1px; align-content: center; width: 100%; min-height: 58px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; text-decoration: none; font-weight: 700; font-size: 16px; cursor: pointer }
+  .sheet a .small { font-weight: 400 }
+  .sheet a[aria-current="page"] { box-shadow: inset 4px 0 0 var(--key); padding-left: 12px }
+  .sheet form { margin: 0 }
+  .sheet form button { border-bottom: 0; color: var(--sale) }
+  /* room for thumbs, and type big enough that iPhones do not zoom in on a field */
+  .wrap { padding: 0 max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)) }
+  main.wrap { padding-top: 18px; gap: 22px }
+  input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=date], input[type=tel], select, textarea { font-size: 16px; padding: 10px 10px; min-height: 44px }
+  .btn { min-height: 44px }
+  .btn.small { min-height: 40px; padding: 8px 13px; font-size: 14px }
+  .seg button { padding: 10px 14px; min-height: 42px }
+  .toolbar select { flex: 1 1 140px }
+  .acts .btn { flex: 1 1 auto }
+  .box[id], form.box[id] { scroll-margin-top: 64px }
+  /* one chart per row, and a row's button beside its title where both fit */
+  #growth { grid-template-columns: minmax(0, 1fr) }
+  .rows li > div:first-child { flex: 1 1 120px }
+  .panel { padding: 16px }
+  table.data input.price-in { width: 96px }
+  #list-series table.data { font-size: 13px }
+  #list-series table.data th { white-space: normal }
+  #list-series table.data td, #list-series table.data th { padding-right: 8px }
+  #list-series table.data td:first-child { min-width: 96px }
+  #list-series table.data td:last-child, #list-series table.data th:last-child { padding-right: 0; width: 96px }
   .tiles.four { grid-template-columns: 1fr 1fr }
   .meter { width: 80px }
   .out { margin-left: auto }
-  body:has(.nav) { padding-bottom: 84px }
+  body:has(.tabbar) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) }
   .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)) }
 }

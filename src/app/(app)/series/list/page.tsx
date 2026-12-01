@@ -69,8 +69,8 @@ async function ListSeries({ searchParams }: Props) {
                     <td className="r num">{value ? money(value) : <span className="muted">None</span>}</td>
                     <td>
                       <input
-                        name={`p_${b.id}`} type="number" min={0} step={0.01} inputMode="decimal" placeholder="Not for sale"
-                        defaultValue={priceInput(start)} aria-label={`Asking price for ${title} #${b.issue}`} style={{ width: 130 }}
+                        name={`p_${b.id}`} type="number" min={0} step={0.01} inputMode="decimal" placeholder="Skip" className="price-in"
+                        defaultValue={priceInput(start)} aria-label={`Asking price for ${title} #${b.issue}`}
                       />
                     </td>
                   </tr>
