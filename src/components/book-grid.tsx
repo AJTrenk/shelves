@@ -169,13 +169,14 @@ export function BookGrid({
             )
             if (market) {
               // A listing: the cover, and beside it (under it on a wide screen) the facts with the listing's buttons.
-              // The member's own listing opens their book, and carries its price and a way to take it down.
+              // Another member's listing opens its page, where an offer can be made. The member's own opens
+              // their book, and carries its price and a way to take it down.
               return (
                 <div className="book" key={b.id}>
                   <Stamp grade={b.grade} />
-                  {b.mine ? <Link className="book-in" href={`/book/${b.id}`} aria-label={bookName(b)}><Cover book={b} src={b.photo} /></Link> : <Cover book={b} src={b.photo} />}
+                  <Link className="book-in" href={b.mine ? `/book/${b.id}` : `/market/${b.id}`} aria-label={bookName(b)}><Cover book={b} src={b.photo} /></Link>
                   <div className="side">
-                    {b.mine ? <Link className="facts" href={`/book/${b.id}`}>{info}</Link> : <div className="facts">{info}</div>}
+                    <Link className="facts" href={b.mine ? `/book/${b.id}` : `/market/${b.id}`}>{info}</Link>
                     {b.mine ? <QuickList book={b} market /> : b.follow ? <FollowButton book={b} /> : null}
                   </div>
                 </div>
@@ -252,7 +253,7 @@ function QuickList({ book, market = false }: { book: GridBook; market?: boolean 
 }
 
 /** Follow another member's listing, to be shown when its price drops or it changes. Press again to stop. */
-function FollowButton({ book }: { book: GridBook }) {
+export function FollowButton({ book, showChange = false }: { book: Pick<GridBook, 'id' | 'title' | 'issue' | 'follow'>; /** Also say what has changed since the member followed. */ showChange?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const on = Boolean(book.follow?.on)
@@ -278,6 +279,7 @@ function FollowButton({ book }: { book: GridBook }) {
       >
         {on ? 'Following' : 'Follow'}
       </button>
+      {showChange && on && book.follow?.change ? <span className={book.follow.change.good ? 'chg up' : 'chg bad'}>{book.follow.change.text}</span> : null}
       {failed ? <span className="small bad" role="alert">{failed}</span> : null}
     </div>
   )

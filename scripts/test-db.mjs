@@ -411,6 +411,57 @@ await as('authenticated', C, `insert into public.listing_follows (book_id, title
 assert.equal((await as('authenticated', C, 'select * from public.listing_follows')).rows.length, 2)
 assert.equal((await as('authenticated', C, 'delete from public.listing_follows returning 1')).rows.length, 2)
 
+// Offers: C sells, D buys, F is nobody to them. Every change goes through the functions.
+const forSale = (await as('authenticated', C, `insert into public.books (title, issue, title_key, issue_key, paid_cents, for_sale, ask_cents) values ('Rom', '1', 'rom', '1', 500, true, 5000) returning id`)).rows[0].id
+const unlisted = (await as('authenticated', C, `insert into public.books (title, issue, title_key, issue_key, paid_cents) values ('Rom', '2', 'rom', '2', 500) returning id`)).rows[0].id
+await fails(as('authenticated', C, 'select public.make_offer($1, 4000)', [forSale]), /your own listing/)
+await fails(as('authenticated', D, 'select public.make_offer($1, 4000)', [unlisted]), /no longer listed/)
+await fails(as('authenticated', D, 'select public.make_offer($1, 50)', [forSale]), /Offer \$1\.00 or more/)
+await fails(as('anon', null, 'select public.make_offer($1, 4000)', [forSale]), /permission denied/)
+const offer = (await as('authenticated', D, `select public.make_offer($1, 4000, '  Would you take 40?  ') as id`, [forSale])).rows[0].id
+await fails(as('authenticated', D, `insert into public.offers (book_id, seller_id, buyer_id, title, issue, amount_cents, last_by) values ($1, $2, $3, 'Rom', '1', 100, $3)`, [forSale, C, D]), /permission denied/)
+await fails(as('authenticated', D, `update public.offers set status = 'accepted'`), /permission denied/)
+await fails(as('authenticated', D, `insert into public.offer_messages (offer_id, sender_id, body) values ($1, $2, 'hi')`, [offer, D]), /permission denied/)
+const seen = async (who) => (await as('authenticated', who, 'select status, amount_cents, counter_cents, ask_cents, last_by, title from public.offers')).rows
+assert.deepEqual(await seen(D), [{ status: 'open', amount_cents: 4000, counter_cents: null, ask_cents: 5000, last_by: D, title: 'Rom' }])
+assert.equal((await seen(C)).length, 1); assert.equal((await seen(F)).length, 0)
+assert.deepEqual((await as('authenticated', C, 'select body, sender_id from public.offer_messages')).rows, [{ body: 'Would you take 40?', sender_id: D }])
+assert.equal((await as('authenticated', F, 'select * from public.offer_messages')).rows.length, 0)
+await fails(as('anon', null, 'select * from public.offers'), /permission denied/)
+// The buyer cannot accept their own offer; an outsider cannot act or speak at all.
+await fails(as('authenticated', D, `select public.offer_respond($1, 'accept')`, [offer]), /not waiting on you/)
+await fails(as('authenticated', F, `select public.offer_respond($1, 'accept')`, [offer]), /No such offer/)
+await fails(as('authenticated', F, `select public.offer_say($1, 'let me in')`, [offer]), /No such offer/)
+await fails(as('authenticated', C, `select public.offer_respond($1, 'counter', 10)`, [offer]), /Name a price/)
+// Seller counters; then it waits on the buyer, who offers again; seller counters again; buyer accepts the seller's price.
+await as('authenticated', C, `select public.offer_respond($1, 'counter', 4700)`, [offer])
+await fails(as('authenticated', C, `select public.offer_respond($1, 'accept')`, [offer]), /not waiting on you/)
+assert.equal((await as('authenticated', D, `select public.make_offer($1, 4300) as id`, [forSale])).rows[0].id, offer)   // same thread
+assert.deepEqual((await seen(C)).map((o) => [o.status, o.amount_cents, o.counter_cents, o.last_by]), [['open', 4300, null, D]])
+await as('authenticated', C, `select public.offer_respond($1, 'counter', 4500)`, [offer])
+await as('authenticated', C, `select public.offer_say($1, 'Meet in the middle?')`, [offer])
+await fails(as('authenticated', C, `select public.offer_say($1, '   ')`, [offer]), /Write a message/)
+await as('authenticated', D, `select public.offer_respond($1, 'accept')`, [offer])
+assert.deepEqual((await seen(C)).map((o) => [o.status, o.amount_cents, o.last_by]), [['accepted', 4500, D]])
+// Once accepted it is settled: no new offer, no withdrawal, but they can still talk.
+await fails(as('authenticated', D, 'select public.make_offer($1, 100)', [forSale]), /already been accepted/)
+await fails(as('authenticated', D, `select public.offer_respond($1, 'withdraw')`, [offer]), /not waiting on you/)
+await as('authenticated', D, `select public.offer_say($1, 'Sending payment tonight')`, [offer])
+assert.equal((await as('authenticated', D, 'select * from public.offer_messages')).rows.length, 3)
+// What is new to whom: the buyer spoke last, so the seller has not seen it until they look.
+const unread = async (who) => (await as('authenticated', who, `select count(*)::int n from public.offers where last_by <> $1 and coalesce(case when buyer_id = $1 then buyer_seen_at else seller_seen_at end, 'epoch') < updated_at`, [who])).rows[0].n
+assert.equal(await unread(C), 1); assert.equal(await unread(D), 0)
+await as('authenticated', F, 'select public.offer_seen($1)', [offer]); assert.equal(await unread(C), 1)   // an outsider looking changes nothing
+await as('authenticated', C, 'select public.offer_seen($1)', [offer]); assert.equal(await unread(C), 0)
+// A second buyer has their own thread; declining and withdrawing; the thread outlives the book.
+const second = (await as('authenticated', F, 'select public.make_offer($1, 3000) as id', [forSale])).rows[0].id
+assert.notEqual(second, offer); await as('authenticated', C, `select public.offer_respond($1, 'decline')`, [second])
+assert.equal((await as('authenticated', F, 'select public.make_offer($1, 3500) as id', [forSale])).rows[0].id, second)
+await as('authenticated', F, `select public.offer_respond($1, 'withdraw')`, [second])
+assert.deepEqual((await as('authenticated', F, 'select status, amount_cents from public.offers')).rows, [{ status: 'withdrawn', amount_cents: 3500 }])
+await as('authenticated', C, 'delete from public.books where id = $1', [forSale])
+assert.equal((await seen(D)).length, 1)
+
 // Admin dashboard: only the server can read the admin list or call the dashboard functions.
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)
