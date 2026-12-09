@@ -22,7 +22,7 @@ export const RUN_COLUMNS =
 /** The member's books grouped into series, with missing issues worked out. */
 export async function loadSeries(supabase: SupabaseClient, userId: string) {
   const [books, runs, skipped] = await Promise.all([
-    supabase.from('books').select('id, title, issue, publisher, year').eq('owner_id', userId).limit(5000),
+    supabase.from('books').select('id, title, issue, publisher, year, cover_price_cents').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
     loadSkippedSeries(supabase, userId),
   ])

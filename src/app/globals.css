@@ -34,7 +34,7 @@ a { color: inherit }
 .muted { color: var(--muted) }
 .small { font-size: 13px }
 .num { font-family: var(--num); font-variant-numeric: tabular-nums }
-.stack { display: grid; gap: 8px }
+.stack { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) }
 .lede-sm { max-width: 62ch }
 
 /* top bar */
@@ -75,7 +75,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--card) }
 .seg button { border: 0; background: none; padding: 7px 12px; cursor: pointer; font-weight: 600; color: var(--muted) }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--card) }
-.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; min-width: 0 }
 .toolbar .grow { flex: 1 1 200px }
 .toolbar select { width: auto }
 .acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center }
@@ -166,6 +166,14 @@ a.book:hover .cover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px r
 .book .m { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; flex-wrap: wrap }
 .book .chips { display: flex; gap: 4px; flex-wrap: wrap }
 .book-in { display: grid; gap: 8px; align-content: start; min-width: 0; text-decoration: none }
+.facts { display: grid; gap: 8px; align-content: start; min-width: 0; text-decoration: none }
+.side { display: grid; gap: 8px; align-content: start; min-width: 0 }
+.chg { font-size: 13px; font-weight: 700; line-height: 1.3 }
+.bad { color: var(--sale) }
+.ctl { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center }
+.btn.follow.on { background: var(--good); border-color: var(--good); color: #fff }
+.delete { display: grid; gap: 12px; max-width: 520px }
+.delete .btn.danger { justify-self: start }
 .quick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
 .quick input { flex: 1 1 70px; min-width: 0; padding: 5px 8px }
 .quick .small { flex-basis: 100% }
@@ -286,9 +294,29 @@ table.data .r { text-align: right }
   .btn { min-height: 44px }
   .btn.small { min-height: 40px; padding: 8px 13px; font-size: 14px }
   .seg button { padding: 10px 14px; min-height: 42px }
-  .toolbar select { flex: 1 1 140px }
   .acts .btn { flex: 1 1 auto }
   .box[id], form.box[id] { scroll-margin-top: 64px }
+  /* search and sort share a line; the filter runs along one line of its own and scrolls sideways if it is long */
+  .toolbar .grow { flex: 1 1 150px }
+  .toolbar select { flex: 0 1 148px }
+  .toolbar .seg { display: flex; order: 2; flex: 1 1 100%; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch }
+  .toolbar .seg::-webkit-scrollbar { display: none }
+  .toolbar .seg button { flex: 1 0 auto; white-space: nowrap }
+  .toolbar:has(.seg) > button.btn { order: 3; flex: 1 1 100% }
+  /* a listing is a row: cover on the left, the facts and its buttons beside it */
+  .grid.market { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  .grid.market .book { grid-template-columns: 108px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line) }
+  .grid.market .book:first-child { border-top: 0; padding-top: 4px }
+  .grid.market .side { gap: 10px }
+  .grid.market .book .stamp { top: 8px; right: 0 }
+  .grid.market .book:first-child .stamp { top: -2px }
+  .grid.market .facts { gap: 5px }
+  .grid.market .facts .t { font-size: 16px; padding-right: 58px; min-height: 40px }
+  .grid.market .facts .m { justify-content: flex-start; gap: 4px 12px }
+  .grid.market .facts .m .num { font-size: 18px; font-weight: 500 }
+  .grid.market .quick input { flex: 1 1 90px }
+  .delete { max-width: none }
+  .delete .btn.danger { justify-self: stretch }
   /* one chart per row, and a row's button beside its title where both fit */
   #growth { grid-template-columns: minmax(0, 1fr) }
   .rows li > div:first-child { flex: 1 1 120px }

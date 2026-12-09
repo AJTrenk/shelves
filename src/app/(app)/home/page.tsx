@@ -3,11 +3,13 @@ import Link from 'next/link'
 import { after } from 'next/server'
 import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
+import { GoneFollows } from '@/components/gone-follows'
 import { GrowthChart } from '@/components/growth-chart'
 import { requireUser } from '@/lib/auth'
 import { markLabels, money, type Book, type Listing } from '@/lib/books'
 import { loadLongboxPrices, loadSkippedSeries, loadWishlist, wishKey } from '@/lib/collection'
 import { loadConnections } from '@/lib/connections'
+import { followChange, goneFollows, loadFollows, type Follow } from '@/lib/follows'
 import { collectionGrowth } from '@/lib/growth'
 import { photoUrl } from '@/lib/env'
 import { loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/releases'
@@ -34,7 +36,7 @@ type Offer = Listing & { updated_at: string }
 
 const LISTING_COLUMNS = 'id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, updated_at'
 
-const toGrid = (l: Offer): GridBook => ({
+const toGrid = (l: Offer, followed?: Map<string, Follow>): GridBook => ({
   id: l.id,
   title: l.title,
   issue: l.issue,
@@ -48,6 +50,7 @@ const toGrid = (l: Offer): GridBook => ({
   askCents: l.ask_cents,
   forTrade: l.for_trade,
   seller: l.seller,
+  follow: followed ? { on: followed.has(l.id), change: followed.has(l.id) ? followChange(followed.get(l.id)!, l) : null } : undefined,
 })
 
 /** "Wednesday, Dec 9", for a date like "2026-12-09". */
@@ -55,7 +58,7 @@ const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(
 
 async function Dashboard() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped] = await Promise.all([
+  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped, follows] = await Promise.all([
     supabase.from('books').select('id, title, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
     supabase.from('series_runs').select('title').eq('owner_id', userId).limit(2000),
     loadWishlist(supabase, userId),
@@ -64,6 +67,7 @@ async function Dashboard() {
     supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
     loadLongboxPrices(supabase),
     loadSkippedSeries(supabase, userId),
+    loadFollows(supabase, userId),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
   const books = (booksQuery.data as Owned[]).map((b) => ({ ...b, longbox_cents: longbox.get(b.id) ?? null }))
@@ -95,8 +99,21 @@ async function Dashboard() {
   const friends = new Set(connections.connected.map((c) => c.id))
   const friendOffers = listings.filter((l) => friends.has(l.owner_id)).slice(0, 12)
 
+  // Listings the member follows: the ones that changed first, then the rest; and the ones that have come down.
+  const followed = new Map(follows.map((f) => [f.book_id, f]))
+  const watching = listings.filter((l) => followed.has(l.id)).map((l) => ({ l, change: followChange(followed.get(l.id)!, l) }))
+  watching.sort((a, b) => Number(Boolean(b.change)) - Number(Boolean(a.change)) || Number(b.change?.good ?? false) - Number(a.change?.good ?? false))
+  const changed = watching.filter((w) => w.change).length
+  const gone = await goneFollows(supabase, follows, new Set(listings.map((l) => l.id)))
+  const news = changed + gone.length
+
   return (
     <>
+      {news ? (
+        <p className="note good" id="follow-news" role="status">
+          {news === 1 ? 'A listing you follow has changed.' : `${news} listings you follow have changed.`} <a href="#follows">See what changed</a>
+        </p>
+      ) : null}
       {asked ? (
         <p className="note good" id="asked" role="status">
           {asked === 1 ? 'A member has asked to connect with you.' : `${asked} members have asked to connect with you.`}{' '}
@@ -160,7 +177,7 @@ async function Dashboard() {
       <section className="stack" id="wish-offers" style={{ gap: 18 }}>
         <h2>From your wishlist, for sale now</h2>
         {wishOffers.length ? (
-          <BookGrid books={wishOffers.map(toGrid)} variant="market" empty="" plain />
+          <BookGrid books={wishOffers.map((l) => toGrid(l, followed))} variant="market" empty="" plain />
         ) : (
           <p className="muted">
             {wishes.length ? 'Nobody has listed a book from your wishlist yet. They will show here when someone does.' : <>Your wishlist is empty. <Link href="/wishlist">Add the books you are looking for</Link> and they will show here when a member lists one.</>}
@@ -168,10 +185,26 @@ async function Dashboard() {
         )}
       </section>
 
+      {follows.length ? (
+        <section className="stack" id="follows" style={{ gap: 18 }}>
+          <h2>Listings you follow</h2>
+          <GoneFollows gone={gone} />
+          {watching.length ? (
+            <>
+              <BookGrid books={watching.slice(0, 12).map((w) => toGrid(w.l, followed))} variant="market" empty="" plain />
+              <p className="muted small">
+                {changed ? '' : 'No price changes yet. '}
+                <Link href="/market?show=following">{watching.length > 12 ? `See all ${watching.length} in the Marketplace` : 'See them in the Marketplace'}</Link>
+              </p>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
       <section className="stack" id="friend-offers" style={{ gap: 18 }}>
         <h2>Newly listed by your connections</h2>
         {friendOffers.length ? (
-          <BookGrid books={friendOffers.map(toGrid)} variant="market" empty="" plain />
+          <BookGrid books={friendOffers.map((l) => toGrid(l, followed))} variant="market" empty="" plain />
         ) : (
           <p className="muted">
             {friends.size ? 'None of your connections has a book listed right now.' : <>You have no connections yet. <Link href="/connections">Find a member</Link> to see what they list.</>}

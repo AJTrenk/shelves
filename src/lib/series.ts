@@ -28,6 +28,8 @@ export function issueKey(issue: string) {
   let text = issue.trim().replace(/^#/, '')
   while (/\[[^\]]*\]\s*$/.test(text)) text = text.replace(/\s*\[[^\]]*\]\s*$/, '')
   text = text.split(' - ')[0].trim().toLowerCase()
+  // "1 (681)": a relaunched series' issue with its legacy number after it. The issue is 1.
+  text = text.replace(/^(\d+)\s*\((?:lgy\s*#?\s*)?\d+\)$/, '$1')
   return (/^\d+$/.test(text) ? String(Number(text)) : text).slice(0, 12)
 }
 
@@ -37,7 +39,7 @@ export function issueNumber(issue: string) {
   return /^\d{1,5}$/.test(text) ? Number(text) : null
 }
 
-export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null }
+export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null; cover_price_cents?: number | null }
 
 /** The catalog series a member's series is matched to. */
 export type CatalogMatch = {
