@@ -26,7 +26,7 @@ export type CatalogSeries = {
  * "?format=json" to the addresses in its answers, so anything after the
  * number's slash is ignored.
  */
-export function idFromUrl(url: unknown, kind: 'series' | 'publisher') {
+export function idFromUrl(url: unknown, kind: 'series' | 'publisher' | 'issue') {
   const match = typeof url === 'string' ? new RegExp(`/api/${kind}/(\\d+)/?(?:[?#].*)?$`).exec(url) : null
   return match ? Number(match[1]) : null
 }
@@ -79,4 +79,41 @@ export function rankSeries(series: CatalogSeries[], query: string) {
   const score = (s: CatalogSeries) =>
     (s.name_key === wanted ? 8 : s.name_key.startsWith(wanted) ? 2 : 0) + (s.language === 'en' ? 4 : 0) + (s.country === 'us' ? 1 : 0)
   return [...series].sort((a, b) => score(b) - score(a) || b.issue_count - a.issue_count || a.name.localeCompare(b.name))
+}
+
+/**
+ * Which catalog issue each issue number of a series is. The GCD lists a
+ * series' issues and their descriptions side by side, the regular cover before
+ * its variants, so the first issue under a number is the one to ask about.
+ */
+export function issueIdsFromSeries(raw: unknown): Record<string, number> {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const urls = Array.isArray(r.active_issues) ? r.active_issues : []
+  const descriptors = Array.isArray(r.issue_descriptors) ? r.issue_descriptors : []
+  const ids: Record<string, number> = {}
+  if (urls.length !== descriptors.length) return ids
+  for (let i = 0; i < urls.length && i < 20000; i++) {
+    const key = typeof descriptors[i] === 'string' ? issueKey(descriptors[i] as string) : ''
+    const id = idFromUrl(urls[i], 'issue')
+    if (key && id !== null && !(key in ids)) ids[key] = id
+  }
+  return ids
+}
+
+/** What the catalog says about one issue: the year on its cover, its cover price in US cents, and the day it went on sale. */
+export type CatalogIssue = { year: number | null; cover_price_cents: number | null; on_sale: string | null }
+
+/** Reads a GCD issue: key_date "2026-03-00", price "5.99 USD" (or "0.12 USD; 0.15 CAD"), on_sale_date "2026-01-28". */
+export function parseIssue(raw: unknown): CatalogIssue {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const dated = typeof r.key_date === 'string' ? /^(\d{4})-/.exec(r.key_date) : null
+  const sold = typeof r.on_sale_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.on_sale_date) ? r.on_sale_date : null
+  const yearOf = dated ? Number(dated[1]) : sold ? Number(sold.slice(0, 4)) : null
+  const usd = typeof r.price === 'string' ? /(\d{1,4}(?:\.\d{1,2})?)\s*USD/i.exec(r.price) : null
+  const cents = usd ? Math.round(Number(usd[1]) * 100) : null
+  return {
+    year: yearOf !== null && yearOf >= 1900 && yearOf <= 2100 ? yearOf : null,
+    cover_price_cents: cents !== null && cents > 0 && cents <= 100_000 ? cents : null,
+    on_sale: sold,
+  }
 }

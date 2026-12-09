@@ -39,7 +39,7 @@ export function issueNumber(issue: string) {
   return /^\d{1,5}$/.test(text) ? Number(text) : null
 }
 
-export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null; cover_price_cents?: number | null }
+export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null; cover_price_cents?: number | null; catalog_checked_at?: string | null }
 
 /** The catalog series a member's series is matched to. */
 export type CatalogMatch = {

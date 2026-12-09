@@ -4,12 +4,13 @@ import { Suspense } from 'react'
 import { SubmitButton } from '@/components/submit-button'
 import { requireUser } from '@/lib/auth'
 import { savedCandidates } from '@/lib/catalog'
+import { needsCatalog } from '@/lib/catalog-fill'
 import { loadSeries, loadWishlist, wishKey } from '@/lib/collection'
 import type { CatalogSeries } from '@/lib/gcd-parse'
 import { ownedBySeries, pickSeries } from '@/lib/match'
 import { formatRanges, issueKey, MAX_RUN, seriesAnchor, type Series } from '@/lib/series'
 import { trackSeries } from '../catalog/actions'
-import { checkForNewIssues, clearRun, matchMySeries, saveRun, skipSeries, unmatchCatalog, unskipSeries, wishMissing } from './actions'
+import { checkForNewIssues, clearRun, fillMyBooks, matchMySeries, saveRun, skipSeries, unmatchCatalog, unskipSeries, wishMissing } from './actions'
 
 export const metadata: Metadata = { title: 'Series' }
 
@@ -66,6 +67,8 @@ async function SeriesList({ searchParams }: Props) {
   }
   const count = (value: string | string[] | undefined) => (typeof value === 'string' && /^\d{1,4}$/.test(value) ? Number(value) : 0)
   const [matched, unsure, left] = [count(query.matched), count(query.unsure), count(query.left)]
+  // Books in matched series the catalog could still give a year or cover price.
+  const fillable = series.filter((s) => s.catalog).flatMap((s) => s.books).filter(needsCatalog).length
 
   if (everySeries.length === 0) {
     return (
@@ -119,6 +122,23 @@ async function SeriesList({ searchParams }: Props) {
           <span className="muted small">
             {untried.length} of your series {untried.length === 1 ? 'has' : 'have'} not been checked against the catalog yet.
             Longbox checks up to six at a time.
+          </span>
+        </form>
+      ) : null}
+      {typeof query.filled === 'string' ? (
+        <p className="note good" id="fill-note" role="status">
+          {count(query.filled) ? `Filled in the year or cover price on ${count(query.filled)} ${count(query.filled) === 1 ? 'book' : 'books'} from the catalog.` : 'The catalog had nothing new for the books it looked at.'}
+          {count(query.waiting) ? ` ${count(query.waiting)} still to look up: press the button again.` : ''}
+        </p>
+      ) : null}
+      {fillable ? (
+        <form className="acts" id="fill-books" action={fillMyBooks}>
+          <SubmitButton className="btn ghost small" busy="Asking the catalog. This can take a minute">
+            Fill in years and cover prices from the catalog
+          </SubmitButton>
+          <span className="muted small">
+            {fillable} of your books in matched series {fillable === 1 ? 'has' : 'have'} no year or no cover price.
+            Longbox looks up ten at a time and only fills in blanks.
           </span>
         </form>
       ) : null}

@@ -117,6 +117,11 @@ async function Account({ searchParams }: Props) {
       <form className="panel form" action={setPriceSharing}>
         <h2>Longbox price data</h2>
         <p className="muted">
+          Longbox also keeps a record of which comics members have added (title, issue, publisher, year and cover
+          price), to build its own comic database. That record says what the comic is, never whose it was, and it
+          stays after a book is removed.
+        </p>
+        <p className="muted">
           Longbox builds its own price guide from what members paid for their books, asked for them and sold them for.
           Your prices are only ever used in combined figures, such as the typical price paid for an issue, and only
           once three or more members have a price for it. No other member is shown what you paid.

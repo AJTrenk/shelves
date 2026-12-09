@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 import { after } from 'next/server'
 import { requireUser } from '@/lib/auth'
-import { autoMatch } from '@/lib/auto-match'
+import { matchThenFill } from '@/lib/catalog-fill'
 import { issueKey, titleKey } from '@/lib/series'
 
 /**
@@ -37,13 +37,7 @@ export async function boughtRelease(release: { title: string; issue: string; yea
       return
     }
     await supabase.from('wishlist').delete().eq('owner_id', userId).eq('title_key', key).eq('issue', issue)
-    after(async () => {
-      try {
-        await autoMatch(supabase, userId, key)
-      } catch (problem) {
-        console.error('Automatic catalog match failed', problem)
-      }
-    })
+    after(() => matchThenFill(supabase, userId, key))
   }
   refresh()
 }
