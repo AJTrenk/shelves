@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
 import { GoneFollows } from '@/components/gone-follows'
 import { GrowthChart } from '@/components/growth-chart'
+import { SubmitButton } from '@/components/submit-button'
 import { requireUser } from '@/lib/auth'
 import { markLabels, money, type Book, type Listing } from '@/lib/books'
 import { loadLongboxPrices, loadSkippedSeries, loadWishlist, wishKey } from '@/lib/collection'
@@ -13,8 +14,9 @@ import { followChange, goneFollows, loadFollows, type Follow } from '@/lib/follo
 import { collectionGrowth } from '@/lib/growth'
 import { photoUrl } from '@/lib/env'
 import { loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/releases'
-import { issueNumber, titleKey } from '@/lib/series'
+import { issueKey, issueNumber, titleKey } from '@/lib/series'
 import { createAdminClient } from '@/lib/supabase/server'
+import { boughtRelease } from './actions'
 
 export const metadata: Metadata = { title: 'Home' }
 
@@ -31,7 +33,7 @@ export default function HomePage() {
   )
 }
 
-type Owned = Pick<Book, 'id' | 'title' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'created_at'>
+type Owned = Pick<Book, 'id' | 'title' | 'issue' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'created_at'>
 type Offer = Listing & { updated_at: string }
 
 const LISTING_COLUMNS = 'id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, updated_at'
@@ -59,7 +61,7 @@ const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(
 async function Dashboard() {
   const { supabase, userId } = await requireUser()
   const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped, follows] = await Promise.all([
-    supabase.from('books').select('id, title, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
+    supabase.from('books').select('id, title, issue, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
     supabase.from('series_runs').select('title').eq('owner_id', userId).limit(2000),
     loadWishlist(supabase, userId),
     supabase.from('listings').select(LISTING_COLUMNS).neq('owner_id', userId).order('updated_at', { ascending: false }).limit(1000),
@@ -87,6 +89,9 @@ async function Dashboard() {
     // Once the page has gone out, bring the saved calendar up to date for everyone.
     if (admin) after(() => refreshReleases(admin))
   }
+  // Issues on the calendar the member already has, so "I bought it" is not offered twice.
+  const have = new Set(books.map((b) => `${titleKey(b.title)}#${issueKey(b.issue)}`))
+  const today = new Date().toISOString().slice(0, 10)
   const byDay = new Map<string, Release[]>()
   for (const r of releases.slice(0, 60)) byDay.set(r.d, [...(byDay.get(r.d) ?? []), r])
 
@@ -139,19 +144,26 @@ async function Dashboard() {
       </section>
 
       <section className="panel stack" id="releases">
-        <h2>Coming out soon in your series</h2>
+        <h2>New and coming out in your series</h2>
         {!calendarOn ? (
           <p className="muted">The release calendar is not switched on yet. When it is, new issues in the series you collect will be listed here by the day they reach the shops.</p>
         ) : byDay.size ? (
           <>
             {[...byDay].map(([d, issues]) => (
               <div key={d} className="stack">
-                <h3>{releaseDay(d)}</h3>
+                <h3>{releaseDay(d)}{d <= today ? <span className="chip ok" style={{ marginLeft: 8 }}>Out now</span> : null}</h3>
                 <ul className="rows" style={{ marginTop: 0 }}>
                   {issues.map((r) => (
                     <li key={`${r.k}#${r.y}#${r.n}`}>
                       <div><b>{r.s} #{r.n}</b>{r.y ? <span className="muted small"> {r.y} series</span> : null}</div>
-                      <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
+                      {have.has(`${r.k}#${issueKey(r.n)}`) ? (
+                        <span className="chip ok">In your collection</span>
+                      ) : (
+                        <form className="acts" action={boughtRelease.bind(null, { title: r.s, issue: r.n, year: Number((r.c ?? r.d).slice(0, 4)) })}>
+                          <SubmitButton className="btn small" busy="Adding">I bought it</SubmitButton>
+                          <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
+                        </form>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -167,7 +179,7 @@ async function Dashboard() {
         )}
         {calendarOn ? (
           <p className="muted small">
-            The next five weeks, for every series you own a book from or track on the Series page. Release dates from{' '}
+            This week and the four after it, for every series you own a book from or track on the Series page. I bought it adds the issue to your collection, bought today. Release dates from{' '}
             <a href="https://metron.cloud" target="_blank" rel="noreferrer">Metron</a>, licensed under{' '}
             <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Dates can move.
           </p>

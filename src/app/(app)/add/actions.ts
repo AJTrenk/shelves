@@ -30,7 +30,14 @@ export type NewBook = {
   certified: boolean
   aiGradeId: string | null
   photos: { front: string | null; back: string | null; spine: string | null }
+  /** How many copies of this book to add. Each is saved as its own book. */
+  copies?: number
+  /** A front cover photo for each copy after the first, so every copy shows its cover. */
+  extraFronts?: string[]
 }
+
+/** The most copies of one book that can be added in one go. */
+const MAX_COPIES = 25
 
 /** Saves a book to the member's collection. `error` is a message to show, or null when the book was saved. */
 export async function addBook(input: NewBook): Promise<{ error: string | null }> {
@@ -48,7 +55,8 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
   const own = (path: string | null) => (path && path.startsWith(`${userId}/`) ? path : null)
 
   const issue = input.issue.trim().replace(/^#/, '').slice(0, 12) || '1'
-  const { error } = await supabase.from('books').insert({
+  const copies = Math.min(Math.max(Math.trunc(Number(input.copies) || 1), 1), MAX_COPIES)
+  const book = {
     owner_id: userId,
     title,
     issue,
@@ -69,7 +77,18 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
     photo_front: own(input.photos.front),
     photo_back: own(input.photos.back),
     photo_spine: own(input.photos.spine),
-  })
+  }
+  // The other copies carry the same details, each as a book of its own. An AI
+  // estimate is of the one copy in the photos, so the others are saved ungraded;
+  // the back and spine photos stay with the photographed copy too.
+  const others = Array.from({ length: copies - 1 }, (_, i) => ({
+    ...book,
+    ...(useAi ? { grade: null, grade_source: null, ai_grade_id: null } : {}),
+    photo_front: own(input.extraFronts?.[i] ?? null),
+    photo_back: null,
+    photo_spine: null,
+  }))
+  const { error } = await supabase.from('books').insert(others.length ? [book, ...others] : book)
   if (error) {
     console.error('addBook failed', error)
     return { error: 'The book could not be saved. Try again.' }

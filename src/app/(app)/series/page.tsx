@@ -298,6 +298,7 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
               <Link className="btn ghost small" href={`/series/list?key=${encodeURIComponent(s.key)}`}>
                 List {s.books.length === 1 ? 'this book' : `all ${s.books.length} books`} for sale
               </Link>
+              <Link className="btn ghost small" href={`/add/run?${new URLSearchParams({ title: s.title, ...(s.books[0]?.publisher ? { publisher: s.books[0].publisher } : {}) })}`}>Add more issues</Link>
               <button className="btn ghost small" type="submit" formAction={skipSeries.bind(null, s.key)}>Not collecting this series</button>
             </form>
           </div>

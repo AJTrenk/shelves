@@ -15,7 +15,12 @@ const MAX_PAGES = 6
 /** Whether the site has a Metron account to fetch releases with. */
 export const releasesOn = () => Boolean(process.env.METRON_USERNAME && process.env.METRON_PASSWORD)
 
-export type Release = { s: string; k: string; y: number | null; n: string; d: string }
+/**
+ * One upcoming issue: series name `s` and its key `k`, the year the series
+ * began `y`, issue number `n`, the day it reaches shops `d`. Where Metron gives
+ * them, the cover date `c` and the address of its cover picture `i` are kept too.
+ */
+export type Release = { s: string; k: string; y: number | null; n: string; d: string; c?: string; i?: string }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -28,7 +33,7 @@ export function comingWeeks(now = new Date(), count = WEEKS_AHEAD) {
 
 /** One issue from Metron's list, cut down to what the calendar shows. Null if it cannot be read. */
 export function parseRelease(raw: unknown): Release | null {
-  const item = raw as { series?: { name?: unknown; year_began?: unknown }; number?: unknown; issue?: unknown; store_date?: unknown } | null
+  const item = raw as { series?: { name?: unknown; year_began?: unknown }; number?: unknown; issue?: unknown; store_date?: unknown; cover_date?: unknown; image?: unknown } | null
   const date = typeof item?.store_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.store_date) ? item.store_date : null
   // "Captain America (2025) #18" when the series is not given on its own.
   const fromName = typeof item?.issue === 'string' ? item.issue.match(/^(.*?)\s*(?:\((\d{4})\))?\s*#\s*(\S+)$/) : null
@@ -36,7 +41,9 @@ export function parseRelease(raw: unknown): Release | null {
   const number = typeof item?.number === 'string' || typeof item?.number === 'number' ? String(item.number).trim() : (fromName?.[3] ?? '')
   const year = Number(item?.series?.year_began ?? fromName?.[2])
   if (!date || !name || !number) return null
-  return { s: name.slice(0, 120), k: titleKey(name), y: Number.isInteger(year) && year > 1900 ? year : null, n: number.slice(0, 12), d: date }
+  const cover = typeof item?.cover_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.cover_date) ? item.cover_date : undefined
+  const image = typeof item?.image === 'string' && /^https:\/\/[^\s"'<>]{8,300}$/.test(item.image) ? item.image : undefined
+  return { s: name.slice(0, 120), k: titleKey(name), y: Number.isInteger(year) && year > 1900 ? year : null, n: number.slice(0, 12), d: date, ...(cover ? { c: cover } : {}), ...(image ? { i: image } : {}) }
 }
 
 async function fetchWeek(weekStart: string): Promise<Release[]> {
@@ -87,7 +94,10 @@ export async function refreshReleases(admin: SupabaseClient) {
   }
 }
 
-/** Upcoming issues, soonest first, in the series whose keys are given. One line per issue, however many covers it has. */
+/**
+ * This week's and the coming weeks' issues, soonest first, in the series whose keys are given. One line per issue,
+ * however many covers it has. Issues that reached shops earlier this week stay on, so a member can mark them bought.
+ */
 export async function loadReleases(supabase: SupabaseClient, keys: Set<string>, now = new Date()) {
   const weeks = comingWeeks(now)
   const { data, error } = await supabase.from('release_weeks').select('week_start, issues, fetched_at').in('week_start', weeks)
@@ -96,13 +106,12 @@ export async function loadReleases(supabase: SupabaseClient, keys: Set<string>, 
     return { releases: [] as Release[], ready: false }
   }
   const rows = data as { week_start: string; issues: Release[] | null; fetched_at: string | null }[]
-  const today = iso(now)
   const seen = new Set<string>()
   const releases: Release[] = []
   for (const row of rows) {
     for (const r of row.issues ?? []) {
       const id = `${r.k}#${r.y}#${r.n}`
-      if (!keys.has(r.k) || r.d < today || seen.has(id)) continue
+      if (!keys.has(r.k) || r.d < weeks[0] || seen.has(id)) continue
       seen.add(id)
       releases.push(r)
     }

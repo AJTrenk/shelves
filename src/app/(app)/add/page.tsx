@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
@@ -16,7 +17,8 @@ export default function AddPage(props: Props) {
         <h1>Add a book</h1>
         <p className="muted lede-sm">
           Photograph the front cover and Longbox fills in the title, issue and publisher. It can also estimate the
-          grade from your photos. Setting a grade yourself is always free, and you can grade a book later.
+          grade from your photos. Setting a grade yourself is always free, and you can grade a book later.{' '}
+          <Link href="/add/run">Have several issues of one series? Add a run at once</Link>
         </p>
       </section>
       <Suspense fallback={<p className="muted">Loading</p>}>
