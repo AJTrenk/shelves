@@ -395,6 +395,22 @@ assert.equal((await as('authenticated', D, 'select * from public.series_skips'))
 assert.equal((await as('authenticated', D, 'delete from public.series_skips returning 1')).rows.length, 0)
 assert.equal((await as('authenticated', C, `delete from public.series_skips where title_key = 'nova' returning 1`)).rows.length, 1)
 
+// Following a listing: a member's own list only, one follow per listing, and it outlives the book.
+const followed = (await db.query('select id from public.books limit 1')).rows[0].id
+await as('authenticated', C, `insert into public.listing_follows (book_id, title, issue, ask_cents, for_trade) values ($1, 'Nova', '1', 2500, false)`, [followed])
+await fails(as('authenticated', C, `insert into public.listing_follows (book_id, title, issue) values ($1, 'Nova', '1')`, [followed]), /duplicate key/)
+await fails(as('authenticated', C, `insert into public.listing_follows (follower_id, book_id, title, issue) values ($1, $2, 'Nova', '1')`, [D, followed]), /row-level security/)
+await fails(as('authenticated', C, `insert into public.listing_follows (book_id, title, issue) values ($1, '', '1')`, [followed]), /check constraint/)
+await fails(as('authenticated', C, `insert into public.listing_follows (book_id, title, issue, ask_cents) values (gen_random_uuid(), 'Nova', '2', -1)`), /check constraint/)
+await fails(as('authenticated', C, `update public.listing_follows set ask_cents = 1`), /permission denied/)
+await fails(as('anon', null, 'select * from public.listing_follows'), /permission denied/)
+assert.deepEqual((await as('authenticated', C, 'select title, issue, ask_cents, for_trade from public.listing_follows')).rows, [{ title: 'Nova', issue: '1', ask_cents: 2500, for_trade: false }])
+assert.equal((await as('authenticated', D, 'select * from public.listing_follows')).rows.length, 0)
+assert.equal((await as('authenticated', D, 'delete from public.listing_follows returning 1')).rows.length, 0)
+await as('authenticated', C, `insert into public.listing_follows (book_id, title, issue) values (gen_random_uuid(), 'A book since removed', '9')`)
+assert.equal((await as('authenticated', C, 'select * from public.listing_follows')).rows.length, 2)
+assert.equal((await as('authenticated', C, 'delete from public.listing_follows returning 1')).rows.length, 2)
+
 // Admin dashboard: only the server can read the admin list or call the dashboard functions.
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)

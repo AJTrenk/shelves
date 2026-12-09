@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Cover, ListingChips, Stamp } from '@/components/book-bits'
+import { followListing, unfollowListing } from '@/app/(app)/market/actions'
 import { quickList, quickUnlist } from '@/app/(app)/shelf/actions'
 import { bookName, money, priceInput, SOURCE_LABEL, variantLabel, type GradeSource } from '@/lib/books'
 
@@ -29,9 +30,11 @@ export type GridBook = {
   seller?: string
   /** Marketplace only: the listing is the member's own, so they can manage it there. */
   mine?: boolean
+  /** Marketplace only, another member's listing: whether this member follows it, and what has changed since they did. */
+  follow?: { on: boolean; change: { good: boolean; text: string } | null }
 }
 
-const FILTERS = { all: 'All', sale: 'For sale', trade: 'For trade', unlisted: 'Not listed', mine: 'My listings' }
+const FILTERS = { all: 'All', sale: 'For sale', trade: 'For trade', unlisted: 'Not listed', following: 'Following', mine: 'My listings' }
 type Filter = keyof typeof FILTERS
 type Sort = 'new' | 'value' | 'grade' | 'title' | 'issue'
 
@@ -47,6 +50,7 @@ export function BookGrid({
   variant,
   empty,
   initialQuery = '',
+  initialFilter = 'all',
   plain = false,
 }: {
   books: GridBook[]
@@ -54,11 +58,13 @@ export function BookGrid({
   variant: 'shelf' | 'market' | 'member'
   empty: string
   initialQuery?: string
+  /** The filter the page opens on: the Marketplace can open straight on the listings a member follows. */
+  initialFilter?: Filter
   /** Just the cards: no search box, filter or sort. For short lists on the dashboard. */
   plain?: boolean
 }) {
   const [q, setQ] = useState(initialQuery)
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(initialFilter)
   const [sort, setSort] = useState<Sort>('new')
   const shelf = variant === 'shelf'
   const market = variant === 'market'
@@ -71,6 +77,7 @@ export function BookGrid({
     if (filter === 'trade' && !b.forTrade) return false
     if (filter === 'unlisted' && (b.askCents || b.forTrade)) return false
     if (filter === 'mine' && !b.mine) return false
+    if (filter === 'following' && !b.follow?.on) return false
     return !needle || `${b.title} ${b.issue} ${b.publisher ?? ''} ${b.variantNote ?? ''} ${(b.marks ?? []).join(' ')} ${b.seller ?? ''}`.toLowerCase().includes(needle)
   })
   // Books arrive newest first, so "new" keeps the order as it is.
@@ -93,11 +100,11 @@ export function BookGrid({
         </div>
         <div className="seg" role="group" aria-label="Filter">
           {(Object.keys(FILTERS) as Filter[])
-            // "Not listed" only makes sense in a collection, "My listings" only in the marketplace.
-            .filter((f) => (f === 'unlisted' ? shelf : f === 'mine' ? market && books.some((b) => b.mine) : true))
+            // "Not listed" only makes sense in a collection; "Following" and "My listings" only in the marketplace.
+            .filter((f) => (f === 'unlisted' ? shelf : f === 'mine' ? market && books.some((b) => b.mine) : f === 'following' ? market && (filter === 'following' || books.some((b) => b.follow?.on)) : true))
             .map((f) => (
               <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {f === 'trade' && market ? 'Open to trade' : f === 'mine' ? `${FILTERS[f]} (${books.filter((b) => b.mine).length})` : FILTERS[f]}
+                {f === 'trade' && market ? 'Open to trade' : f === 'mine' ? `${FILTERS[f]} (${books.filter((b) => b.mine).length})` : f === 'following' ? `${FILTERS[f]} (${books.filter((b) => b.follow?.on).length})` : FILTERS[f]}
               </button>
             ))}
         </div>
@@ -121,15 +128,15 @@ export function BookGrid({
           the Marketplace. Unlist takes it off sale.
         </p>
       ) : null}
-      <div className="grid">
+      <div className={market ? 'grid market' : 'grid'}>
         {shown.length === 0 ? (
-          <p className="empty">{books.length === 0 ? empty : 'No books match. Clear the search or change the filter.'}</p>
+          <p className="empty">
+            {books.length === 0 ? empty : filter === 'following' ? 'You are not following a listing. Press Follow on one to see here when its price changes.' : 'No books match. Clear the search or change the filter.'}
+          </p>
         ) : (
           shown.map((b) => {
-            const card = (
-              <>
-                <Stamp grade={b.grade} />
-                <Cover book={b} src={b.photo} />
+            const info = (
+                <>
                 <span className="t">{bookName(b)}</span>
                 {b.variantNote ? <span className="muted small">{variantLabel(b.variantNote)}</span> : null}
                 {b.marks?.map((m) => <span key={m} className="muted small">{m}</span>)}
@@ -148,10 +155,32 @@ export function BookGrid({
                   <>
                     <ListingChips askCents={null} forTrade={b.forTrade && Boolean(b.askCents)} />
                     {b.mine ? <span><span className="chip ok">Your listing</span></span> : <span className="muted small">Offered by {b.seller}</span>}
+                    {b.follow?.on && b.follow.change ? <span className={b.follow.change.good ? 'chg up' : 'chg bad'}>{b.follow.change.text}</span> : null}
                   </>
                 )}
+                </>
+            )
+            const card = (
+              <>
+                <Stamp grade={b.grade} />
+                <Cover book={b} src={b.photo} />
+                <span className="facts">{info}</span>
               </>
             )
+            if (market) {
+              // A listing: the cover, and beside it (under it on a wide screen) the facts with the listing's buttons.
+              // The member's own listing opens their book, and carries its price and a way to take it down.
+              return (
+                <div className="book" key={b.id}>
+                  <Stamp grade={b.grade} />
+                  {b.mine ? <Link className="book-in" href={`/book/${b.id}`} aria-label={bookName(b)}><Cover book={b} src={b.photo} /></Link> : <Cover book={b} src={b.photo} />}
+                  <div className="side">
+                    {b.mine ? <Link className="facts" href={`/book/${b.id}`}>{info}</Link> : <div className="facts">{info}</div>}
+                    {b.mine ? <QuickList book={b} market /> : b.follow ? <FollowButton book={b} /> : null}
+                  </div>
+                </div>
+              )
+            }
             return shelf && listing ? (
               <div className="book" key={b.id}>
                 <Link className="book-in" href={`/book/${b.id}`}>{card}</Link>
@@ -159,12 +188,6 @@ export function BookGrid({
               </div>
             ) : shelf ? (
               <Link className="book" key={b.id} href={`/book/${b.id}`}>{card}</Link>
-            ) : market && b.mine ? (
-              // The member's own listing: opens their book, with the price and a way to take it down right there.
-              <div className="book" key={b.id}>
-                <Link className="book-in" href={`/book/${b.id}`}>{card}</Link>
-                <QuickList book={b} market />
-              </div>
             ) : (
               <div className="book" key={b.id}>{card}</div>
             )
@@ -225,5 +248,37 @@ function QuickList({ book, market = false }: { book: GridBook; market?: boolean 
       ) : null}
       {note ? <span className={note.good ? 'small up' : 'small bad'} role={note.good ? 'status' : 'alert'}>{note.text}</span> : null}
     </form>
+  )
+}
+
+/** Follow another member's listing, to be shown when its price drops or it changes. Press again to stop. */
+function FollowButton({ book }: { book: GridBook }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const on = Boolean(book.follow?.on)
+
+  async function toggle() {
+    setBusy(true)
+    setFailed(null)
+    try {
+      const { error } = await (on ? unfollowListing(book.id) : followListing(book.id))
+      setFailed(error)
+    } catch {
+      setFailed('That did not go through. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="ctl">
+      <button
+        className={on ? 'btn small follow on' : 'btn ghost small follow'} type="button" aria-pressed={on} disabled={busy} onClick={() => void toggle()}
+        aria-label={on ? `Stop following ${bookName(book)}` : `Follow ${bookName(book)}`} title={on ? 'Press to stop following' : 'See when the price drops or the listing changes'}
+      >
+        {on ? 'Following' : 'Follow'}
+      </button>
+      {failed ? <span className="small bad" role="alert">{failed}</span> : null}
+    </div>
   )
 }

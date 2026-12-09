@@ -3,11 +3,12 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { MarksField, PublisherField, VariantField } from '@/components/book-fields'
+import { DeleteButton } from '@/components/delete-button'
 import { SubmitButton } from '@/components/submit-button'
 import { requireAdmin } from '@/lib/admin'
 import { priceInput, type Book } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
-import { adminSaveBook } from '../actions'
+import { adminSaveBook, deleteBook } from '../actions'
 
 export const metadata: Metadata = { title: 'Admin: edit a book' }
 
@@ -85,6 +86,14 @@ async function EditBook({ params, searchParams }: Props) {
           recommended price is set on the All books list.
         </p>
       </form>
+      <div id="delete-book" style={{ marginTop: 20 }}>
+        <DeleteButton
+          action={deleteBook.bind(null, b.id)}
+          fields={{ back }}
+          label="Delete this book"
+          question={`Delete ${b.title} #${b.issue} from ${handle}'s collection, with its photos and Longbox price? ${handle} is not told, and it cannot be undone.`}
+        />
+      </div>
     </section>
   )
 }

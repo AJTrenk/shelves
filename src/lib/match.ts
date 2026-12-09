@@ -12,6 +12,8 @@ export type Owned = {
   publisher: string | null
   /** Cover years the member entered, if any. */
   years: number[]
+  /** The highest original cover price on the member's copies, in cents, when one is known. */
+  topCoverCents?: number
 }
 
 export type SeriesPick = {
@@ -52,13 +54,15 @@ export function samePublisher(a: string | null, b: string | null) {
 /**
  * A series fits when it has the same name and lists every numbered issue the
  * member owns. Among those, English-language and US series come first, a year
- * the member entered must fall inside the series' run, and the publisher
- * settles a tie. Longbox matches only when exactly one series is left.
+ * the member entered must fall inside the series' run, a modern cover price
+ * points to a modern series, and the publisher settles a tie. Longbox matches
+ * only when exactly one series is left, and never to a series in another
+ * language: a lone foreign reprint is offered as a choice instead.
  */
 export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPick {
   const key = compactKey(owned.title)
   const numbered = owned.issues.filter((issue) => issueNumber(issue) !== null)
-  let pool = candidates.filter((s) => s.name_key.replace(/ /g, '') === key && s.issue_count > 0 && numbered.every((issue) => s.issues.includes(issue)))
+  let pool = candidates.filter((s) => s.name_key.replace(/ /g, '') === key && s.issue_count > 0 && numbered.every((issue) => listsIssue(s, issue)))
 
   const prefer = (test: (s: CatalogSeries) => boolean) => {
     const kept = pool.filter(test)
@@ -75,6 +79,10 @@ export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPic
     pool = inRun
   }
 
+  // A cover price of $3.99 or more was not printed on a regular comic before 2008,
+  // so a series that ended before then is not the first place to look.
+  if ((owned.topCoverCents ?? 0) >= MODERN_PRICE_CENTS) prefer((s) => s.year_ended === null || s.year_ended >= MODERN_PRICE_YEAR)
+
   let needsPublishers = false
   if (pool.length > 1 && owned.publisher) {
     // Only trust the publisher once every series in the running has a name to compare.
@@ -83,11 +91,31 @@ export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPic
   }
 
   const finalists = rankSeries(pool, owned.title).slice(0, OFFERED)
-  return { match: pool.length === 1 ? pool[0] : null, finalists, needsPublishers }
+  const sure = pool.length === 1 && (pool[0].language === null || pool[0].language === 'en')
+  return { match: sure ? pool[0] : null, finalists, needsPublishers }
+}
+
+const MODERN_PRICE_CENTS = 399
+const MODERN_PRICE_YEAR = 2008
+
+/** A series still coming out may be an issue or two ahead of the catalog. */
+const CATALOG_LAG = 3
+
+/**
+ * Whether a catalog series has this issue. The catalog is kept by volunteers
+ * and runs a little behind the shops, so a series still being published also
+ * counts as having the next few issues after the last one listed.
+ */
+function listsIssue(s: CatalogSeries, issue: string) {
+  if (s.issues.includes(issue)) return true
+  const n = issueNumber(issue)
+  if (n === null || s.year_ended !== null) return false
+  const last = Math.max(0, ...s.issues.map((i) => issueNumber(i) ?? 0))
+  return last > 0 && n > last && n <= last + CATALOG_LAG
 }
 
 /** Gathers a member's books into what `pickSeries` needs, per series. */
-export function ownedBySeries(books: { title: string; issue: string; publisher: string | null; year: number | null }[], issueKeyOf: (issue: string) => string) {
+export function ownedBySeries(books: { title: string; issue: string; publisher: string | null; year: number | null; cover_price_cents?: number | null }[], issueKeyOf: (issue: string) => string) {
   const groups = new Map<string, Owned & { publishers: Map<string, number> }>()
   for (const book of books) {
     const key = titleKey(book.title)
@@ -95,6 +123,7 @@ export function ownedBySeries(books: { title: string; issue: string; publisher: 
     const issue = issueKeyOf(book.issue)
     if (issue && !group.issues.includes(issue)) group.issues.push(issue)
     if (book.year && !group.years.includes(book.year)) group.years.push(book.year)
+    if (book.cover_price_cents) group.topCoverCents = Math.max(group.topCoverCents ?? 0, book.cover_price_cents)
     if (book.publisher) group.publishers.set(book.publisher, (group.publishers.get(book.publisher) ?? 0) + 1)
     groups.set(key, group)
   }

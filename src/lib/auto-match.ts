@@ -26,7 +26,7 @@ const SERIES_PER_RUN = 300
 export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKey?: string): Promise<AutoMatchOutcome> {
   const outcome: AutoMatchOutcome = { matched: 0, unsure: 0, left: 0, stopped: null }
   const [books, runs, declines, skips] = await Promise.all([
-    supabase.from('books').select('title, issue, publisher, year').eq('owner_id', userId).limit(5000),
+    supabase.from('books').select('title, issue, publisher, year, cover_price_cents').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select('title_key, catalog_series_id').eq('owner_id', userId),
     supabase.from('series_match_declines').select('title_key').eq('owner_id', userId),
     supabase.from('series_skips').select('title_key').eq('owner_id', userId),

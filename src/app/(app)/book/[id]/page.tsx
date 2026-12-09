@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Cover, DefectList, Stamp } from '@/components/book-bits'
+import { DeleteButton } from '@/components/delete-button'
 import { SubmitButton } from '@/components/submit-button'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
@@ -347,15 +348,15 @@ async function BookDetail({ params, searchParams }: Props) {
               <div><button className="btn ghost" type="submit">Record the sale and remove the book</button></div>
             </form>
           </details>
-
-          <details>
-            <summary className="muted">Remove this book</summary>
-            <form className="box" style={{ marginTop: 10 }} action={removeBook.bind(null, b.id)}>
-              <p>This takes {bookName(b)} out of your collection and deletes its photos. It cannot be undone.</p>
-              <div><button className="btn ghost" type="submit">Remove from my collection</button></div>
-            </form>
-          </details>
         </div>
+      </section>
+
+      <section id="delete-book">
+        <DeleteButton
+          action={removeBook.bind(null, b.id)}
+          label="Delete this book"
+          question={`Delete ${bookName(b)} from your collection, with its photos? This cannot be undone.`}
+        />
       </section>
     </>
   )

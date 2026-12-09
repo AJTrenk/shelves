@@ -1,5 +1,6 @@
 import 'server-only'
 import { idFromUrl, parseSeries, type CatalogSeries } from '@/lib/gcd-parse'
+import { titleKey } from '@/lib/series'
 
 // Talks to the Grand Comics Database API (https://www.comics.org/api/).
 // It is run by volunteers and limits how often it can be called: 30 requests
@@ -37,13 +38,29 @@ async function get(url: string): Promise<Record<string, unknown> | null> {
   }
 }
 
-/** Series whose name contains `name`, optionally only those that began in `year`. */
+/** How far a search reads on, past its usual pages, to reach the series with exactly the name asked for. */
+const DEEP_PAGES = 7
+
+/** How the GCD orders names: "The Invincible Iron Man" files under I. */
+const sortKey = (name: string) => titleKey(name).replace(/^(the|an|a) /, '')
+
+/**
+ * Series whose name contains `name`, optionally only those that began in `year`.
+ *
+ * The GCD answers a hundred at a time, in name order. A well-known name is
+ * part of hundreds of series names ("Iron Man" is in 461), and the series
+ * called exactly that sit deep in the list, after "Avengers / Iron Man" and
+ * "Invincible Iron Man". So the search reads past its usual `maxPages` until
+ * the list has gone beyond the name itself.
+ */
 export async function searchGcdSeries(name: string, year: number | null, maxPages = 2) {
   const path = `/series/name/${encodeURIComponent(name)}/${year ? `year/${year}/` : ''}`
   const series: CatalogSeries[] = []
+  const wanted = sortKey(name)
+  const pastTheName = () => series.length > 0 && sortKey(series[series.length - 1].name) > wanted
   let total = 0
   let url: string | null = `${BASE}${path}?format=json`
-  for (let page = 0; url && page < maxPages; page++) {
+  for (let page = 0; url && (page < maxPages || (page < DEEP_PAGES && !pastTheName())); page++) {
     const body: Record<string, unknown> | null = await get(url)
     if (!body) break
     total = typeof body.count === 'number' ? body.count : total
