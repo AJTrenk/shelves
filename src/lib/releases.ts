@@ -95,6 +95,18 @@ export async function refreshReleases(admin: SupabaseClient) {
 }
 
 /**
+ * Whether a release belongs to a series the member follows. An annual or a
+ * giant-size special comes out under its own name ("Daredevil Annual",
+ * "Giant-Size Daredevil"), so it counts when the member follows the series it
+ * is an annual of.
+ */
+export function follows(keys: Set<string>, key: string) {
+  if (keys.has(key)) return true
+  const parent = key.replace(/ annual( \d{4})?$/, '').replace(/^giant size /, '')
+  return parent !== key && parent.length > 1 && keys.has(parent)
+}
+
+/**
  * This week's and the coming weeks' issues, soonest first, in the series whose keys are given. One line per issue,
  * however many covers it has. Issues that reached shops earlier this week stay on, so a member can mark them bought.
  */
@@ -111,7 +123,7 @@ export async function loadReleases(supabase: SupabaseClient, keys: Set<string>, 
   for (const row of rows) {
     for (const r of row.issues ?? []) {
       const id = `${r.k}#${r.y}#${r.n}`
-      if (!keys.has(r.k) || r.d < weeks[0] || seen.has(id)) continue
+      if (!follows(keys, r.k) || r.d < weeks[0] || seen.has(id)) continue
       seen.add(id)
       releases.push(r)
     }

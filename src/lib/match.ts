@@ -81,7 +81,8 @@ export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPic
 
   // A cover price of $3.99 or more was not printed on a regular comic before 2008,
   // so a series that ended before then is not the first place to look.
-  if ((owned.topCoverCents ?? 0) >= MODERN_PRICE_CENTS) prefer((s) => s.year_ended === null || s.year_ended >= MODERN_PRICE_YEAR)
+  const modern = (owned.topCoverCents ?? 0) >= MODERN_PRICE_CENTS
+  if (modern) prefer((s) => s.year_ended === null || s.year_ended >= MODERN_PRICE_YEAR)
 
   let needsPublishers = false
   if (pool.length > 1 && owned.publisher) {
@@ -91,7 +92,11 @@ export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPic
   }
 
   const finalists = rankSeries(pool, owned.title).slice(0, OFFERED)
-  const sure = pool.length === 1 && (pool[0].language === null || pool[0].language === 'en')
+  // A lone candidate is still not a match when it is in another language, or when a modern cover
+  // price says the book cannot belong to a series that ended years before: a new annual is not
+  // an issue of the 1964 annuals just because that is the only series by the name.
+  const tooOld = modern && pool.length === 1 && pool[0].year_ended !== null && pool[0].year_ended < MODERN_PRICE_YEAR
+  const sure = pool.length === 1 && !tooOld && (pool[0].language === null || pool[0].language === 'en')
   return { match: sure ? pool[0] : null, finalists, needsPublishers }
 }
 
