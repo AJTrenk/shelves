@@ -12,6 +12,7 @@ import { loadLongboxPrices, loadSkippedSeries, loadWishlist, wishKey } from '@/l
 import { loadConnections } from '@/lib/connections'
 import { followChange, goneFollows, loadFollows, type Follow } from '@/lib/follows'
 import { collectionGrowth } from '@/lib/growth'
+import { isNewTo, loadOffers } from '@/lib/offers'
 import { photoUrl } from '@/lib/env'
 import { loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/releases'
 import { issueKey, issueNumber, titleKey } from '@/lib/series'
@@ -60,7 +61,7 @@ const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(
 
 async function Dashboard() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped, follows] = await Promise.all([
+  const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped, follows, offers] = await Promise.all([
     supabase.from('books').select('id, title, issue, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
     supabase.from('series_runs').select('title').eq('owner_id', userId).limit(2000),
     loadWishlist(supabase, userId),
@@ -70,6 +71,7 @@ async function Dashboard() {
     loadLongboxPrices(supabase),
     loadSkippedSeries(supabase, userId),
     loadFollows(supabase, userId),
+    loadOffers(supabase, userId),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
   const books = (booksQuery.data as Owned[]).map((b) => ({ ...b, longbox_cents: longbox.get(b.id) ?? null }))
@@ -112,8 +114,15 @@ async function Dashboard() {
   const gone = await goneFollows(supabase, follows, new Set(listings.map((l) => l.id)))
   const news = changed + gone.length
 
+  const offerNews = offers.filter((o) => isNewTo(o, userId)).length
+
   return (
     <>
+      {offerNews ? (
+        <p className="note good" id="offer-news" role="status">
+          {offerNews === 1 ? 'An offer has something new for you.' : `${offerNews} offers have something new for you.`} <Link href="/offers">Open your offers</Link>
+        </p>
+      ) : null}
       {news ? (
         <p className="note good" id="follow-news" role="status">
           {news === 1 ? 'A listing you follow has changed.' : `${news} listings you follow have changed.`} <a href="#follows">See what changed</a>

@@ -12,6 +12,7 @@ const LINKS = [
   { href: '/wishlist', label: 'Wishlist', match: /^\/wishlist/ },
   { href: '/add', label: 'Add a book', match: /^\/add/ },
   { href: '/market', label: 'Marketplace', match: /^\/market/ },
+  { href: '/offers', label: 'Offers', match: /^\/offers/ },
   { href: '/connections', label: 'Connections', match: /^\/(connections|member)/ },
 ]
 
@@ -27,6 +28,7 @@ const TABS = [
 const MORE = [
   { href: '/series', label: 'Series', hint: 'Runs you collect and the issues you are missing', match: /^\/series/ },
   { href: '/wishlist', label: 'Wishlist', hint: 'Books you are looking for', match: /^\/(wishlist|catalog)/ },
+  { href: '/offers', label: 'Offers', hint: 'Offers and messages on listings', match: /^\/offers/ },
   { href: '/connections', label: 'Connections', hint: 'Other collectors and their collections', match: /^\/(connections|member)/ },
   { href: '/account', label: 'Account', hint: 'Your details, plan and settings', match: /^\/(account|admin)/ },
 ]

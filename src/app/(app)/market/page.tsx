@@ -7,6 +7,7 @@ import { requireUser } from '@/lib/auth'
 import { markLabels, type Listing } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
 import { followChange, goneFollows, loadFollows } from '@/lib/follows'
+import { isNewTo, loadOffers } from '@/lib/offers'
 
 export const metadata: Metadata = { title: 'Marketplace' }
 
@@ -19,7 +20,7 @@ export default function MarketPage(props: Props) {
         <h1>Marketplace</h1>
         <p className="muted lede-sm">
           Books members are offering for sale or trade, yours included. Follow a listing to see when its price drops
-          or it changes. <Link href="/shelf">List one of yours</Link>
+          or it changes, or open it to make an offer. <Link href="/shelf">List one of yours</Link>
         </p>
       </section>
       <section className="stack" style={{ gap: 18 }}>
@@ -44,6 +45,8 @@ async function Listings({ searchParams }: Props) {
   ])
   if (error) throw new Error(error.message)
   const followed = new Map(follows.map((f) => [f.book_id, f]))
+  const offers = await loadOffers(supabase, userId)
+  const fresh = offers.filter((o) => isNewTo(o, userId)).length
   const gone = await goneFollows(supabase, follows, new Set((data as Listing[]).map((l) => l.id)))
 
   const books: GridBook[] = (data as Listing[]).map((l) => ({
@@ -67,6 +70,12 @@ async function Listings({ searchParams }: Props) {
 
   return (
     <>
+      {offers.length ? (
+        <p className={fresh ? 'note good' : 'note'} id="offers-note" role={fresh ? 'status' : undefined}>
+          {fresh ? `${fresh} ${fresh === 1 ? 'offer has' : 'offers have'} something new for you. ` : `You have ${offers.length} ${offers.length === 1 ? 'offer' : 'offers'} going. `}
+          <Link href="/offers">Open your offers</Link>
+        </p>
+      ) : null}
       <GoneFollows gone={gone} />
       <BookGrid
         key={q}
