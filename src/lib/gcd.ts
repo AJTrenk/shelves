@@ -1,5 +1,5 @@
 import 'server-only'
-import { idFromUrl, parseSeries, type CatalogSeries } from '@/lib/gcd-parse'
+import { idFromUrl, issueIdsFromSeries, parseIssue, parseSeries, type CatalogSeries } from '@/lib/gcd-parse'
 import { titleKey } from '@/lib/series'
 
 // Talks to the Grand Comics Database API (https://www.comics.org/api/).
@@ -83,6 +83,18 @@ export async function searchGcdSeries(name: string, year: number | null, maxPage
 
 export async function getGcdSeries(id: number) {
   return parseSeries(await get(`${BASE}/series/${id}/?format=json`))
+}
+
+/** Which catalog issue each issue number of the series is. Null when the series is not there. */
+export async function getGcdIssueIds(seriesId: number) {
+  const body = await get(`${BASE}/series/${seriesId}/?format=json`)
+  return body ? issueIdsFromSeries(body) : null
+}
+
+/** One issue's cover year, cover price and on-sale day. Null when the issue is not there. */
+export async function getGcdIssue(id: number) {
+  const body = await get(`${BASE}/issue/${id}/?format=json`)
+  return body ? parseIssue(body) : null
 }
 
 export async function getGcdPublisherName(id: number) {

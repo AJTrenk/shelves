@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
 import { autoMatch } from '@/lib/auto-match'
 import { refreshCatalogSeries } from '@/lib/catalog'
+import { fillFromCatalog } from '@/lib/catalog-fill'
 import { loadSeries } from '@/lib/collection'
 import { toCents } from '@/lib/books'
 import { MAX_RUN, seriesAnchor, titleKey } from '@/lib/series'
@@ -49,6 +50,20 @@ export async function matchMySeries() {
     note = `matched=${matched}&unsure=${unsure}&left=${left}${stopped ? `&error=catalog-${stopped}` : ''}`
   } catch (problem) {
     console.error('matchMySeries failed', problem)
+    note = 'error=save'
+  }
+  redirect(`/series?${note}`)
+}
+
+/** Fills in blank years and cover prices from the catalog, a few books at a time. */
+export async function fillMyBooks() {
+  const { supabase, userId } = await requireUser()
+  let note: string
+  try {
+    const { filled, checked, left, stopped } = await fillFromCatalog(supabase, userId, { max: 10 })
+    note = `filled=${filled}&looked=${checked}&waiting=${left}${stopped ? `&error=catalog-${stopped}` : ''}`
+  } catch (problem) {
+    console.error('fillMyBooks failed', problem)
     note = 'error=save'
   }
   redirect(`/series?${note}`)

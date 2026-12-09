@@ -22,6 +22,7 @@ export default function AdminEditBookPage(props: Props) {
         <nav className="toolbar" aria-label="Admin">
           <Link className="btn ghost small" href="/admin">Members</Link>
           <Link className="btn ghost small" href="/admin/books">All books</Link>
+          <Link className="btn ghost small" href="/admin/comics">Comics</Link>
         </nav>
       </section>
       <Suspense fallback={<p className="muted">Loading the book</p>}>

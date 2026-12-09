@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import { requireUser } from '@/lib/auth'
-import { autoMatch } from '@/lib/auto-match'
+import { matchThenFill } from '@/lib/catalog-fill'
 import { tidyPublisher, toCents, toDate } from '@/lib/books'
 import { issueKey, parseIssueList, titleKey } from '@/lib/series'
 
@@ -55,13 +55,7 @@ export async function addRun(form: FormData) {
     }
     // Now that the member owns them, they come off the wishlist.
     await supabase.from('wishlist').delete().eq('owner_id', userId).eq('title_key', key).in('issue', wanted)
-    after(async () => {
-      try {
-        await autoMatch(supabase, userId, key)
-      } catch (problem) {
-        console.error('Automatic catalog match failed', problem)
-      }
-    })
+    after(() => matchThenFill(supabase, userId, key, 6))
   }
   redirect(`/add/run?${new URLSearchParams({ added: String(wanted.length), skipped: skipped.join(', ').slice(0, 300), title })}`)
 }

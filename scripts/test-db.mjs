@@ -462,6 +462,26 @@ assert.deepEqual((await as('authenticated', F, 'select status, amount_cents from
 await as('authenticated', C, 'delete from public.books where id = $1', [forSale])
 assert.equal((await seen(D)).length, 1)
 
+// The lasting record of comics: every book leaves a line, corrections follow it, and it stays when the book goes.
+const linesBefore = (await db.query('select count(*)::int n from public.comic_records')).rows[0].n
+assert.equal((await db.query('select count(*)::int n from public.comic_records where removed_at is null')).rows[0].n, (await db.query('select count(*)::int n from public.books')).rows[0].n)   // one live line per book
+assert.ok(linesBefore > (await db.query('select count(*)::int n from public.books')).rows[0].n)   // books removed earlier in these tests left their lines
+const keptBooks = (await as('authenticated', C, `insert into public.books (title, issue, title_key, issue_key, publisher, paid_cents, cover_price_cents) values ('Alpha Flight', '1', 'alpha flight', '1', 'Marvel', 100, 60), ('Alpha Flight', '1', 'alpha flight', '1', 'Marvel', 100, 60) returning id`)).rows.map((r) => r.id)
+await as('authenticated', C, `update public.books set year = 1983, variant = 'Newsstand' where id = $1`, [keptBooks[0]])
+await as('authenticated', C, `update public.books set paid_cents = 250 where id = $1`, [keptBooks[1]])   // not a detail of the comic: nothing to record
+const comicLine = async (id) => (await db.query('select title, issue, publisher, year, variant, cover_price_cents, removed_at is not null as removed from public.comic_records where book_id = $1', [id])).rows[0]
+assert.deepEqual(await comicLine(keptBooks[0]), { title: 'Alpha Flight', issue: '1', publisher: 'Marvel', year: 1983, variant: 'Newsstand', cover_price_cents: 60, removed: false })
+await as('authenticated', C, 'delete from public.books where id = $1', [keptBooks[0]])
+assert.deepEqual(await comicLine(keptBooks[0]), { title: 'Alpha Flight', issue: '1', publisher: 'Marvel', year: 1983, variant: 'Newsstand', cover_price_cents: 60, removed: true })
+assert.equal((await db.query('select count(*)::int n from public.comic_records')).rows[0].n, linesBefore + 2)
+// No owner is kept, and members cannot read or change the record.
+assert.ok(!(await db.query(`select column_name from information_schema.columns where table_name = 'comic_records'`)).rows.some((c) => /owner|member|user/.test(c.column_name)))
+await fails(as('authenticated', C, 'select * from public.comic_records'), /permission denied/)
+await fails(as('authenticated', C, 'delete from public.comic_records'), /permission denied/)
+await fails(as('authenticated', C, `select * from public.admin_comic_list('', 10, 0)`), /permission denied/)
+const knownComics = (await as('service_role', null, `select * from public.admin_comic_list('alpha', 10, 0)`)).rows
+assert.deepEqual(knownComics.map((k) => [k.title, k.issue, k.variant, Number(k.ever_added), Number(k.in_collections), k.year]), [['Alpha Flight', '1', null, 1, 1, null], ['Alpha Flight', '1', 'Newsstand', 1, 0, 1983]])
+
 // Admin dashboard: only the server can read the admin list or call the dashboard functions.
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)
