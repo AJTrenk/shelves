@@ -13,7 +13,7 @@ import { PhotoTools } from '@/components/turn-photo'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
-import { aiGradeBook, removeBook, saveDetails, saveGrade, saveListing, sellBook, restoreAiGrade } from './actions'
+import { addCopies, aiGradeBook, removeBook, saveDetails, saveGrade, saveListing, sellBook, restoreAiGrade } from './actions'
 
 export const metadata: Metadata = { title: 'Book' }
 
@@ -25,12 +25,14 @@ const SAVED: Record<string, string> = {
   grade: 'Grade updated.',
   ai: 'AI estimate added. Check the grade and what it found below.',
   listing: 'Listing saved.',
+  copies: 'Copies added. Each is its own book in your collection.',
 }
 const ERRORS: Record<string, string> = {
   price: 'Set an asking price of at least $1 to put the book up for sale.',
   title: 'A book needs a title.',
   grade: 'Pick a grade from the list.',
   sold: 'Enter what the book sold for, at least $1.',
+  copies: 'Say how many more copies you have, from 1 to 24.',
   save: 'That change could not be saved. Try again.',
   ai_not_configured: 'AI grading is not switched on yet. Set your own grade for now.',
   ai_no_front: 'An AI estimate needs a front cover photo, and this book was saved without one.',
@@ -163,7 +165,16 @@ async function BookDetail({ params, searchParams }: Props) {
             ) : (
               <p className="muted small">Each copy is kept on its own, with its own photos, grade and price.</p>
             )}
-            <div><Link className="btn ghost small" href={copyLink}>Add another copy</Link></div>
+            <form className="more-copies" action={addCopies.bind(null, b.id)}>
+              <label className="lbl" htmlFor="c-more">How many more copies do you have?</label>
+              <input id="c-more" name="more" type="number" min={1} max={24} step={1} inputMode="numeric" defaultValue={1} required />
+              <SubmitButton className="btn small" busy="Adding">Add copies</SubmitButton>
+            </form>
+            <p className="muted small">
+              Each added copy gets this book&apos;s details, cover photo and what you paid
+              {b.grade_source === 'owner' ? ', and the grade you set' : b.grade_source ? ', but no grade: the grade here is for this copy only' : ''}.
+              A signature, remark or listing stays with this copy. <Link href={copyLink}>Add a copy with its own photos and grade instead</Link>
+            </p>
           </div>
 
           <div className="kv">

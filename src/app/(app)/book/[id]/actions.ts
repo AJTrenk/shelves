@@ -6,7 +6,7 @@ import { PHOTO_TYPES, runAiGrade } from '@/lib/ai-grade'
 import { requireUser } from '@/lib/auth'
 import { isOnScale, tidyMarks, toCents, toDate, tidyPublisher } from '@/lib/books'
 import { issueKey, titleKey } from '@/lib/series'
-import { PHOTO_BUCKET } from '@/lib/env'
+import { PHOTO_BUCKET, photoUrl } from '@/lib/env'
 import type { Photo } from '@/lib/grading'
 import { createAdminClient } from '@/lib/supabase/server'
 
@@ -171,4 +171,79 @@ export async function replacePhoto(id: string, slot: 'front' | 'back' | 'spine',
   if (old && old !== path) await supabase.storage.from(PHOTO_BUCKET).remove([old])
   refresh()
   return { error: null }
+}
+
+/** The most copies that can be added to a book in one go. */
+const MORE_COPIES = 24
+
+/**
+ * "I have 4 of these": adds more copies of a book already in the collection.
+ * Each is a book of its own with the same title, issue, publisher, year,
+ * variant, cover price, what was paid and the front cover photo. A grade the
+ * member set themselves is carried over; an AI or certified grade belongs to
+ * the one copy that was looked at, so those copies are saved ungraded. A
+ * signature, a remark, the back and spine photos and a listing stay with the
+ * original.
+ */
+export async function addCopies(id: string, form: FormData) {
+  const { supabase, userId } = await requireUser()
+  const more = Math.min(Math.max(Math.trunc(Number(form.get('more')) || 0), 0), MORE_COPIES)
+  if (more < 1) redirect(`/book/${id}?error=copies#copies`)
+  const { data: b } = await supabase
+    .from('books')
+    .select('title, issue, title_key, issue_key, publisher, year, variant, cover_price_cents, paid_cents, value_cents, bought_on, grade, grade_source, photo_front')
+    .eq('id', id)
+    .eq('owner_id', userId)
+    .maybeSingle()
+  if (!b) redirect('/shelf')
+
+  // Every copy gets its own file of the cover photo, so removing one copy never takes another's picture.
+  const fronts: (string | null)[] = Array.from({ length: more }, () => null)
+  if (b.photo_front) {
+    try {
+      const response = await fetch(photoUrl(b.photo_front)!, { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
+      if (response.ok) {
+        const picture = await response.arrayBuffer()
+        const type = response.headers.get('content-type')?.startsWith('image/') ? response.headers.get('content-type')! : 'image/jpeg'
+        const batch = crypto.randomUUID()
+        for (let i = 0; i < more; i++) {
+          const path = `${userId}/${batch}-front-copy${i + 1}.jpg`
+          const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, picture, { contentType: type })
+          if (error) break
+          fronts[i] = path
+        }
+      }
+    } catch (problem) {
+      // The copies are still worth saving without their picture.
+      console.error('Copying the cover photo failed', problem)
+    }
+  }
+
+  const own = b.grade_source === 'owner'
+  const { error } = await supabase.from('books').insert(
+    fronts.map((front) => ({
+      owner_id: userId,
+      title: b.title,
+      issue: b.issue,
+      title_key: b.title_key ?? titleKey(b.title),
+      issue_key: b.issue_key ?? issueKey(b.issue),
+      publisher: b.publisher,
+      year: b.year,
+      variant: b.variant,
+      cover_price_cents: b.cover_price_cents,
+      paid_cents: b.paid_cents,
+      value_cents: b.value_cents,
+      bought_on: b.bought_on,
+      grade: own ? b.grade : null,
+      grade_source: own ? 'owner' : null,
+      photo_front: front,
+    })),
+  )
+  if (error) {
+    console.error('addCopies failed', error)
+    const made = fronts.filter((f): f is string => Boolean(f))
+    if (made.length) await supabase.storage.from(PHOTO_BUCKET).remove(made)
+    redirect(`/book/${id}?error=save#copies`)
+  }
+  redirect(`/book/${id}?saved=copies#copies`)
 }
