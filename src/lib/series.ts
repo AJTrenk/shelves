@@ -161,3 +161,40 @@ export function formatRanges(issues: string[]) {
   }
   return parts.join(', ')
 }
+
+/** The most books a run can add in one go. */
+export const RUN_LIMIT = 150
+
+/**
+ * Reads a list of issues typed in one box: "1-11", "1 to 5, 7, 9-12", "Annual 1".
+ * A range needs two whole numbers. `error` is a message to show, or null.
+ */
+export function parseIssueList(text: string): { issues: string[]; error: string | null } {
+  const seen = new Set<string>()
+  const issues: string[] = []
+  const add = (issue: string) => {
+    const key = issueKey(issue)
+    if (key && !seen.has(key)) {
+      seen.add(key)
+      issues.push(issue)
+    }
+  }
+  for (const part of text.split(/[,;\n]+/)) {
+    const token = part.trim().replace(/^#/, '')
+    if (!token) continue
+    const range = /^(\d{1,5})\s*(?:-|\u2013|\u2014|to|through)\s*#?(\d{1,5})$/i.exec(token)
+    if (range) {
+      const [from, to] = [Number(range[1]), Number(range[2])]
+      if (to < from) return { issues: [], error: `"${token}" runs backwards. Put the lower issue first.` }
+      if (to - from >= RUN_LIMIT) return { issues: [], error: `That is more than ${RUN_LIMIT} issues. Add the run in smaller parts.` }
+      for (let n = from; n <= to; n++) add(String(n))
+    } else if (token.length <= 12) {
+      add(/^\d+$/.test(token) ? String(Number(token)) : token)
+    } else {
+      return { issues: [], error: `"${token.slice(0, 30)}" is not an issue number. Use numbers, ranges like 1-11, and commas between them.` }
+    }
+    if (issues.length > RUN_LIMIT) return { issues: [], error: `That is more than ${RUN_LIMIT} issues. Add the run in smaller parts.` }
+  }
+  if (!issues.length) return { issues: [], error: 'Say which issues you have, such as 1-11 or 3, 5, 8.' }
+  return { issues, error: null }
+}

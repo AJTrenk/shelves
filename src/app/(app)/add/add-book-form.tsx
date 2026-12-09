@@ -51,6 +51,9 @@ export function AddBookForm({
   const [certified, setCertified] = useState(false)
   const [isVariant, setIsVariant] = useState(false)
   const [marks, setMarks] = useState(NO_MARKS)
+  // How many copies of this book the member is adding.
+  const [copies, setCopies] = useState('1')
+  const howMany = Math.min(Math.max(Math.trunc(Number(copies)) || 1, 1), 25)
   // Bumped after each save, so the pickers start fresh for the next book.
   const [round, setRound] = useState(0)
   const [result, setResult] = useState<GradeResult | null>(null)
@@ -193,6 +196,15 @@ export function AddBookForm({
         uploaded.push(path)
         paths[key] = path
       }
+      // Every extra copy gets the cover photo too, as a file of its own, so removing one copy never takes another's picture.
+      const extraFronts: string[] = []
+      for (let i = 1; photos.front && i < howMany; i++) {
+        const path = `${userId}/${batch}-front-copy${i + 1}.jpg`
+        const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, photos.front.blob, { contentType: 'image/jpeg' })
+        if (error) throw error
+        uploaded.push(path)
+        extraFronts.push(path)
+      }
       const outcome = await addBook({
         ...fields,
         variant: variantValue(isVariant, fields.variant),
@@ -205,6 +217,8 @@ export function AddBookForm({
         certified,
         aiGradeId: result?.id ?? null,
         photos: paths,
+        copies: howMany,
+        extraFronts,
       })
       if (!outcome.error) {
         // Next.js keeps this page alive in the background, so clear it for the next book.
@@ -213,6 +227,7 @@ export function AddBookForm({
         setFields(BLANK)
         setIsVariant(false)
         setMarks(NO_MARKS)
+        setCopies('1')
         setRound((n) => n + 1)
         setGradeChoice('later')
         setCertified(false)
@@ -322,6 +337,20 @@ export function AddBookForm({
             <label htmlFor="a-bought">When you bought it</label>
             <input id="a-bought" type="date" value={fields.boughtOn} onChange={set('boughtOn')} />
           </div>
+        </div>
+        <div className="field copies">
+          <label htmlFor="a-copies">How many copies</label>
+          <div className="stepper">
+            <button className="btn ghost" type="button" aria-label="One copy fewer" disabled={howMany <= 1} onClick={() => setCopies(String(howMany - 1))}>-</button>
+            <input id="a-copies" type="number" min={1} max={25} step={1} inputMode="numeric" value={copies} onChange={(e) => setCopies(e.target.value)} onBlur={() => setCopies(String(howMany))} />
+            <button className="btn ghost" type="button" aria-label="One copy more" disabled={howMany >= 25} onClick={() => setCopies(String(howMany + 1))}>+</button>
+          </div>
+          {howMany > 1 ? (
+            <p className="muted small" id="copies-note">
+              Saves {howMany} books with these details, {fields.paid ? 'each at the price you paid, ' : ''}so you can grade, price or sell each one on its own later.
+              {gradeChoice === 'ai' ? ' The AI estimate is for the copy in your photos; the other copies are saved ungraded.' : ''}
+            </p>
+          ) : null}
         </div>
         <p className="muted small">
           Once Longbox sets a recommended price for this book, your collection value uses that. Until then it uses
