@@ -1,16 +1,19 @@
 :root {
-  /* Longbox brand: navy ink, gold accent, cream paper. The one loud element is the gold grade stamp. */
-  --paper: #f4f0e8; --card: #ffffff; --ink: #17243a; --muted: #5b6474; --line: #dcd5c7;
-  --key: #f5b841; --key-ink: #17243a; --sale: #b8173a; --trade: #0a5f99; --good: #17734a;
-  --stamp-shadow: #17243a;
-  --shadow: 0 1px 0 rgba(23, 36, 58, .06), 0 8px 20px rgba(23, 36, 58, .08);
+  /* Longbox brand, from the logo: deep navy ink, royal blue for the main buttons, gold for the grade
+     stamp and the one action that matters most on a page, on cream paper. */
+  --paper: #f4f0e8; --card: #ffffff; --ink: #06103a; --muted: #565f78; --line: #dcd5c7;
+  --brand: #0033d7; --brand-ink: #ffffff;
+  --key: #fdce02; --key-ink: #06103a; --sale: #b8173a; --trade: #0a5f99; --good: #17734a;
+  --stamp-shadow: #06103a;
+  --shadow: 0 1px 0 rgba(6, 16, 58, .06), 0 8px 20px rgba(6, 16, 58, .08);
   --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
   --body: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --num: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0e1626; --card: #17243a; --ink: #f4f0e8; --muted: #a2abbd; --line: #2b3b57;
+    --paper: #040922; --card: #0a1238; --ink: #f4f0e8; --muted: #a3abc7; --line: #252f66;
+    --brand: #2a55f0;
     --sale: #ff7285; --trade: #62bcf2; --good: #58cb8d;
     --stamp-shadow: #000; --shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 8px 20px rgba(0, 0, 0, .35);
     color-scheme: dark;
@@ -39,13 +42,13 @@ a { color: inherit }
 
 /* top bar */
 .top { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5 }
-.top .wrap { display: flex; align-items: center; gap: 20px; min-height: 58px; flex-wrap: wrap }
-.mark { display: flex; align-items: center; gap: 10px; font: 400 26px/1 var(--display); letter-spacing: .03em; color: var(--ink); text-decoration: none }
-.mark svg { flex: none }
+.top .wrap { display: flex; align-items: center; gap: 14px; min-height: 58px; flex-wrap: wrap }
+.mark { display: flex; align-items: center; flex: none; text-decoration: none }
+.mark img { display: block; height: 40px; width: auto }
 .nav { display: flex; gap: 4px; margin-left: auto; align-items: center }
-.nav a { padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 600 }
+.nav a { padding: 8px 9px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 600 }
 .nav a:hover { color: var(--ink) }
-.nav a[aria-current="page"] { color: var(--ink); background: var(--paper) }
+.nav a[aria-current="page"] { color: var(--ink); background: var(--paper); box-shadow: inset 0 -3px 0 var(--key) }
 .out { margin: 0; display: flex; gap: 8px; align-items: center }
 .tabbar { display: none }
 table.data input.price-in { width: 130px }
@@ -54,7 +57,7 @@ summary { cursor: pointer }
 main.wrap { padding-top: 28px; display: grid; gap: 28px }
 
 /* buttons, inputs, chips */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--card); padding: 9px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; text-decoration: none }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid var(--brand); background: var(--brand); color: var(--brand-ink); padding: 9px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; text-decoration: none }
 .btn:hover { filter: brightness(1.12) }
 .btn.key { background: var(--key); color: var(--key-ink); border-color: var(--key-ink); box-shadow: 3px 3px 0 var(--stamp-shadow) }
 .btn.key:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--stamp-shadow) }
@@ -89,7 +92,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .stamp.big { padding: 12px 20px 9px; box-shadow: 4px 4px 0 var(--stamp-shadow) }
 
 /* covers */
-.cover { aspect-ratio: 2/3; position: relative; border-radius: 3px; overflow: hidden; background: var(--cb, #17243a); color: var(--cf, #f5b841); display: flex; flex-direction: column; justify-content: space-between; padding: 8%; container-type: inline-size; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .28); transition: transform .15s ease, box-shadow .15s ease }
+.cover { aspect-ratio: 2/3; position: relative; border-radius: 3px; overflow: hidden; background: var(--cb, #06103a); color: var(--cf, #f5b841); display: flex; flex-direction: column; justify-content: space-between; padding: 8%; container-type: inline-size; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .28); transition: transform .15s ease, box-shadow .15s ease }
 .cover::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle, currentColor 1px, transparent 1.4px); background-size: 6px 6px; opacity: .2; -webkit-mask-image: linear-gradient(155deg, transparent 30%, #000 100%); mask-image: linear-gradient(155deg, transparent 30%, #000 100%) }
 .cover > * { position: relative }
 .cover .c-pub { font: 500 10px/1.2 var(--num); font-size: max(8px, 6cqw); letter-spacing: .08em; text-transform: uppercase }
@@ -250,7 +253,9 @@ table.data .r { text-align: right }
 /* home page */
 .lp { display: grid; gap: 64px; padding-bottom: 24px }
 .lp-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 36px; align-items: center; padding-top: 20px }
-.lp-hero h1 { font-size: clamp(46px, 7.6vw, 96px); line-height: .94; margin-top: 8px }
+.lp-logo { display: block; width: min(100%, 440px); height: auto; margin-left: -6px }
+.tagline { font: italic 800 19px/1.2 var(--body); letter-spacing: .01em; margin-top: 6px }
+.lp-hero h1 { font-size: clamp(46px, 7.6vw, 96px); line-height: .94; margin-top: 18px }
 .lp-hero h1 em { font-style: normal; display: inline-block; white-space: nowrap; border-bottom: .11em solid var(--key); line-height: .92; margin-bottom: .06em }
 .lede { font-size: 18px; line-height: 1.45; max-width: 44ch; margin-top: 18px }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; align-items: center }
@@ -288,6 +293,7 @@ table.data .r { text-align: right }
   /* the pages move to a tab bar along the bottom, within reach of a thumb */
   .nav, .top .out { display: none }
   .top .wrap { min-height: 50px }
+  .mark img { height: 34px }
   .tabbar { display: block }
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--card); border-top: 1px solid var(--line); padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)) }
   .tab { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 11px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent }
@@ -296,7 +302,7 @@ table.data .r { text-align: right }
   .tab[aria-current="page"] .ico, .tab[aria-expanded="true"] .ico, .tab[data-here] .ico { background: var(--paper) }
   .tab.add { color: var(--ink) }
   .tab.add .ico, .tab.add[aria-current="page"] .ico { width: 44px; background: var(--key); color: var(--key-ink); border: 1.5px solid var(--key-ink); box-shadow: 2px 2px 0 var(--stamp-shadow) }
-  .sheet-back { position: fixed; inset: 0; z-index: 6; border: 0; padding: 0; background: rgba(14, 22, 38, .5) }
+  .sheet-back { position: fixed; inset: 0; z-index: 6; border: 0; padding: 0; background: rgba(4, 9, 34, .55) }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: grid; background: var(--card); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(14, 22, 38, .25); padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(70px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)) }
   .sheet a, .sheet button { display: grid; gap: 1px; align-content: center; width: 100%; min-height: 58px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; text-decoration: none; font-weight: 700; font-size: 16px; cursor: pointer }
   .sheet a .small { font-weight: 400 }

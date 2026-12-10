@@ -55,7 +55,8 @@ export default function Home() {
         <div className="lp">
           <section className="lp-hero">
             <div>
-              <p className="lbl">Your collection. Connected.</p>
+              <img className="lp-logo" src="/brand/longbox-wordmark.png" alt="Longbox" width={1334} height={360} />
+              <p className="tagline">Your collection. Connected.</p>
               <h1>Know what is in your <em>long boxes</em></h1>
               <p className="lede">
                 Longbox is where you keep track of your comics: every book you own, the issues you are missing, the
