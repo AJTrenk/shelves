@@ -62,7 +62,11 @@ export function samePublisher(a: string | null, b: string | null) {
 export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPick {
   const key = compactKey(owned.title)
   const numbered = owned.issues.filter((issue) => issueNumber(issue) !== null)
-  let pool = candidates.filter((s) => s.name_key.replace(/ /g, '') === key && s.issue_count > 0 && numbered.every((issue) => listsIssue(s, issue)))
+  // A big run may hold a stray: a book filed under its legacy number, or a typo. One issue in
+  // twenty may be missing from a series before it is ruled out; a short list has to fit whole.
+  const strays = numbered.length >= 10 ? Math.max(1, Math.floor(numbered.length / 20)) : 0
+  const missing = (s: CatalogSeries) => numbered.filter((issue) => !listsIssue(s, issue)).length
+  let pool = candidates.filter((s) => s.name_key.replace(/ /g, '') === key && s.issue_count > 0 && missing(s) <= strays)
 
   const prefer = (test: (s: CatalogSeries) => boolean) => {
     const kept = pool.filter(test)
@@ -77,7 +81,12 @@ export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPic
     // The member's year rules every series out: offer them all, match none.
     if (!inRun.length) return { match: null, finalists: rankSeries(pool, owned.title).slice(0, OFFERED), needsPublishers: false }
     pool = inRun
+    // Two volumes can both be running in a book's year (2018 to 2023, and 2023 on). The one that
+    // began in a year on the member's books is the likelier, as is the one that fits most issues.
+    prefer((s) => s.year_began !== null && owned.years.some((y) => Math.abs(y - s.year_began!) <= 1))
   }
+  const fewest = Math.min(...pool.map(missing))
+  prefer((s) => missing(s) === fewest)
 
   // A cover price of $3.99 or more was not printed on a regular comic before 2008,
   // so a series that ended before then is not the first place to look.
