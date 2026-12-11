@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { tidyPublisher } from '@/lib/books'
+import { titleKey } from '@/lib/series'
 import { AddBookForm } from './add-book-form'
 
 export const metadata: Metadata = { title: 'Add a book' }
@@ -35,7 +36,16 @@ async function Form({ searchParams }: Props) {
   const year = /^(19|20)\d\d$/.test(text('year', 4)) ? text('year', 4) : ''
   const known = { title: text('title', 120), issue: text('issue', 12), publisher: tidyPublisher(text('publisher', 60)), year }
   const anotherCopy = query.copy === '1' && known.title !== ''
-  const grades = await aiGrades(supabase, userId)
+  const [grades, { data: owned }] = await Promise.all([aiGrades(supabase, userId), supabase.from('books').select('title').eq('owner_id', userId).limit(5000)])
+  // The series the member already has, most books first, so a book scanned under a shorter or
+  // longer title ("Moon Knight" for "Moon Knight: Fist of Khonshu") can be filed with the rest.
+  const counts = new Map<string, { title: string; key: string; books: number }>()
+  for (const b of owned ?? []) {
+    const key = titleKey(b.title as string)
+    const seen = counts.get(key) ?? { title: b.title as string, key, books: 0 }
+    counts.set(key, { ...seen, books: seen.books + 1 })
+  }
+  const mySeries = [...counts.values()].sort((a, b) => b.books - a.books).slice(0, 500)
   return (
     <>
       {anotherCopy ? (
@@ -52,6 +62,7 @@ async function Form({ searchParams }: Props) {
         readLimit={grades.reads}
         unlimited={grades.unlimited}
         known={known}
+        mySeries={mySeries}
       />
     </>
   )

@@ -144,7 +144,7 @@ async function SeriesList({ searchParams }: Props) {
       ) : null}
       <section className="series-list">
         {series.map((s) => (
-          <SeriesBlock key={s.key} s={s} wanted={wanted} open={s.key === open} suggestions={suggestions.get(s.key) ?? []} />
+          <SeriesBlock key={s.key} s={s} wanted={wanted} open={s.key === open || s.alsoFiledAs.some((t) => t.key === open)} suggestions={suggestions.get(s.key) ?? []} />
         ))}
       </section>
       {skipped.length ? (
@@ -226,6 +226,9 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
                 : ''}
               , {c.issues.length} {c.issues.length === 1 ? 'issue' : 'issues'}.
               {ranged ? ` You are collecting #${s.first} to #${s.last}.` : ''}
+              {s.alsoFiledAs.length ? (
+                <span className="also-filed"> Includes your books filed as {s.alsoFiledAs.map((t) => `"${t.title}"`).join(' and ')}, which are matched to the same series.</span>
+              ) : null}
               {s.auto ? (
                 <>
                   {' '}Wrong series? <Link href={matchLink}>Pick another</Link>.

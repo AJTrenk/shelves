@@ -64,6 +64,11 @@ export type Run = {
 
 export type Series = {
   key: string
+  /**
+   * Other titles the member filed books of this series under, folded in because they are matched to
+   * the same catalog series: "Moon Knight" for books of "Moon Knight: Fist of Khonshu".
+   */
+  alsoFiledAs: { key: string; title: string }[]
   title: string
   publisher: string | null
   /** The member's copies, in issue order. */
@@ -98,6 +103,25 @@ export function buildSeries(books: SeriesBook[], runs: Run[], skipped: Set<strin
   }
   const goals = new Map(runs.map((run) => [run.title_key, run]))
 
+  // The same series is often filed under two titles: a cover scan reads "Moon Knight" off one book
+  // and "Moon Knight: Fist of Khonshu" off the next. Once both titles are matched to the same
+  // catalog series they are one series. It goes under the title the catalog uses if the member has
+  // it, otherwise under the title with the most books.
+  const sameSeries = new Map<number, string[]>()
+  for (const run of runs) if (run.catalog) sameSeries.set(run.catalog.id, [...(sameSeries.get(run.catalog.id) ?? []), run.title_key])
+  const folded = new Map<string, { key: string; title: string }[]>()
+  for (const [, titles] of sameSeries) {
+    if (titles.length < 2) continue
+    const named = titleKey(goals.get(titles[0])!.catalog!.name)
+    const lead = titles.includes(named) ? named : [...titles].sort((a, b) => (groups.get(b)?.length ?? 0) - (groups.get(a)?.length ?? 0) || a.localeCompare(b))[0]
+    for (const other of titles.filter((t) => t !== lead)) {
+      folded.set(lead, [...(folded.get(lead) ?? []), { key: other, title: groups.get(other)?.[0]?.title ?? goals.get(other)!.title }])
+      groups.set(lead, [...(groups.get(lead) ?? []), ...(groups.get(other) ?? [])])
+      groups.delete(other)
+      goals.delete(other)
+    }
+  }
+
   const keys = new Set([...groups.keys(), ...goals.keys()])
   const all = [...keys].map((key): Series => {
     const owned = (groups.get(key) ?? []).sort(byIssue)
@@ -130,9 +154,12 @@ export function buildSeries(books: SeriesBook[], runs: Run[], skipped: Set<strin
     if (!collecting) run = []
     const missing = run.filter((issue) => !ownedKeys.has(issue))
 
+    const alsoFiledAs = folded.get(key) ?? []
     return {
       key,
-      title: owned[0]?.title ?? goal?.title ?? key,
+      alsoFiledAs,
+      // A series made of several titles goes by the one it is filed under, not by whichever book sorts first.
+      title: (alsoFiledAs.length ? goal?.title : undefined) ?? owned.find((b) => titleKey(b.title) === key)?.title ?? owned[0]?.title ?? goal?.title ?? key,
       publisher: owned.find((b) => b.publisher)?.publisher ?? goal?.catalog?.publisher ?? null,
       books: owned,
       hasGoal: Boolean(goal),
