@@ -54,7 +54,10 @@ const sortKey = (name: string) => titleKey(name).replace(/^(the|an|a) /, '')
  * the list has gone beyond the name itself.
  */
 export async function searchGcdSeries(name: string, year: number | null, maxPages = 2) {
-  const path = `/series/name/${encodeURIComponent(name)}/${year ? `year/${year}/` : ''}`
+  // The GCD looks for the words inside a series name, and files Marvel's 2023 series as "Avengers",
+  // not "The Avengers". Asking without the leading article finds the series under either name.
+  const words = name.trim().replace(/^(the|an|a)\s+(?=\S)/i, '')
+  const path = `/series/name/${encodeURIComponent(words)}/${year ? `year/${year}/` : ''}`
   const series: CatalogSeries[] = []
   const wanted = sortKey(name)
   const pastTheName = () => series.length > 0 && sortKey(series[series.length - 1].name) > wanted
