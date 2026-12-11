@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { MarksPicker, NO_MARKS, PublisherPicker, VariantPicker, variantValue } from '@/components/book-fields'
 import { DefectList, Stamp } from '@/components/book-bits'
 import { formatGrade, gradeLabel, priceInput, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
+import { titleKey } from '@/lib/series'
 import { PHOTO_BUCKET } from '@/lib/env'
 import { preparePhoto, turnBy, turnPhoto } from '@/lib/photo'
 import { createClient } from '@/lib/supabase/client'
@@ -33,7 +34,10 @@ export function AddBookForm({
   readLimit,
   unlimited,
   known,
+  mySeries = [],
 }: {
+  /** The series the member already has books of. */
+  mySeries?: { title: string; key: string; books: number }[]
   userId: string
   aiLeft: number
   /** AI grades and cover reads the member's plan gives them each month. */
@@ -54,6 +58,13 @@ export function AddBookForm({
   // How many copies of this book the member is adding.
   const [copies, setCopies] = useState('1')
   const howMany = Math.min(Math.max(Math.trunc(Number(copies)) || 1, 1), 25)
+  // Series the member has whose title is this one with a subtitle added or dropped: usually the
+  // same series, read two ways off two covers. Offered, never applied without a press.
+  const typedKey = titleKey(fields.title)
+  const sameSeries =
+    typedKey.length < 3 || mySeries.some((s) => s.key === typedKey)
+      ? []
+      : mySeries.filter((s) => s.key.startsWith(`${typedKey} `) || typedKey.startsWith(`${s.key} `)).slice(0, 2)
   // Bumped after each save, so the pickers start fresh for the next book.
   const [round, setRound] = useState(0)
   const [result, setResult] = useState<GradeResult | null>(null)
@@ -306,6 +317,19 @@ export function AddBookForm({
             <input id="a-issue" type="text" autoComplete="off" maxLength={12} placeholder="300" value={fields.issue} onChange={set('issue')} />
           </div>
         </div>
+        {sameSeries.length ? (
+          <div className="note" id="same-series">
+            <p>
+              You already have {sameSeries.map((s) => `${s.title} (${s.books} ${s.books === 1 ? 'book' : 'books'})`).join(' and ')}.
+              If this book belongs with {sameSeries.length === 1 ? 'it' : 'one of them'}, use the same title so they count as one series.
+            </p>
+            <div className="acts">
+              {sameSeries.map((s) => (
+                <button className="btn ghost small" type="button" key={s.key} onClick={() => setFields((f) => ({ ...f, title: s.title }))}>Use &quot;{s.title}&quot;</button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div className="row2">
           <div className="field">
             <label htmlFor="a-pub">Publisher</label>
