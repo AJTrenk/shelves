@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin'
 import { tidyMarks, tidyPublisher, toCents } from '@/lib/books'
+import { lookUpRefs, priceChartingToken } from '@/lib/pricecharting-api'
 import { issueKey, titleKey } from '@/lib/series'
 import { PHOTO_BUCKET } from '@/lib/env'
 
@@ -93,4 +94,42 @@ export async function adminSaveBook(bookId: string, form: FormData) {
     redirect(`${here}&error=save`)
   }
   redirect(withMark(target, `edited=${encodeURIComponent(`${title} #${issue}`.slice(0, 140))}`))
+}
+
+export type PriceRefStep = { looked: number; found: number; left: number; error: string | null }
+
+const REF_STOPS = {
+  off: 'PriceCharting is not switched on.',
+  denied: 'PriceCharting turned the request away. Check that the subscription is active and the token in Vercel is the current one.',
+  busy: 'PriceCharting says the requests came too fast. Wait a minute, then press the button again.',
+  down: 'PriceCharting could not be reached just now. Try again in a minute.',
+}
+
+/**
+ * Looks up a few issues at PriceCharting and keeps the figures as a reference
+ * for the admin. The admin list calls it again and again until none are left.
+ * Nothing here touches a book or its Longbox price. Admins only.
+ */
+export async function lookUpPrices(): Promise<PriceRefStep> {
+  const { admin } = await requireAdmin()
+  if (priceChartingToken().state !== 'on') return { looked: 0, found: 0, left: 0, error: REF_STOPS.off }
+  try {
+    const step = await lookUpRefs(admin)
+    return { looked: step.looked, found: step.found, left: step.left, error: step.stopped ? REF_STOPS[step.stopped] : null }
+  } catch (problem) {
+    console.error('lookUpPrices failed', problem)
+    return { looked: 0, found: 0, left: 0, error: 'The look-up stopped part way. Press the button to carry on.' }
+  }
+}
+
+/**
+ * Deletes every figure fetched from PriceCharting. Their licence asks for
+ * this when the subscription ends. Longbox prices are not touched: they are
+ * the admin's own figures. Admins only.
+ */
+export async function clearPriceRefs(form: FormData) {
+  const { admin } = await requireAdmin()
+  const { error } = await admin.from('price_refs').delete().neq('ref_key', '')
+  if (error) console.error('clearPriceRefs failed', error)
+  redirect(withMark(backTo(form), error ? 'error=clear' : 'cleared=1'))
 }
