@@ -167,6 +167,8 @@ export type Book = {
   ask_cents: number | null
   for_trade: boolean
   photo_front: string | null
+  /** The catalog's scan of this issue's cover, shown while the book has no photo of its own. */
+  stock_cover?: string | null
   photo_back: string | null
   photo_spine: string | null
   /** When the member bought it, if they said. */
@@ -200,7 +202,7 @@ export type PriceSummary = {
 /** A listed book as other members see it. */
 export type Listing = Pick<
   Book,
-  'id' | 'owner_id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'note' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'owner_id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'note' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front' | 'stock_cover'
 > & { seller: string }
 
 /** The result of one AI estimate, as the browser receives it. */

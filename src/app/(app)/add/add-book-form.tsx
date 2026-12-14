@@ -49,6 +49,8 @@ export function AddBookForm({
   known: { title: string; issue: string; publisher: string; year: string }
 }) {
   const [photos, setPhotos] = useState<Partial<Record<SlotKey, Photo>>>({})
+  // Adding without a picture: the photo slots and the AI steps that need a photo are put away.
+  const [noPhoto, setNoPhoto] = useState(false)
   const [fields, setFields] = useState({ ...BLANK, ...known })
   // 'later' (save ungraded), 'ai' (use the estimate) or a grade the member picked.
   const [gradeChoice, setGradeChoice] = useState('later')
@@ -77,6 +79,14 @@ export function AddBookForm({
   const [saveError, setSaveError] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
   const router = useRouter()
+
+  function skipPhotos() {
+    setNoPhoto(true)
+    setPhotos({})
+    setResult(null)
+    setReadNote(null)
+    setGradeChoice((choice) => (choice === 'ai' ? 'later' : choice))
+  }
 
   const set = (key: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setFields((f) => ({ ...f, [key]: e.target.value }))
@@ -261,6 +271,18 @@ export function AddBookForm({
   return (
     <section className="two">
       <form className="panel form" onSubmit={save} noValidate>
+        <div className="seg" id="add-mode" role="group" aria-label="How to add this book">
+          <button type="button" aria-pressed={!noPhoto} onClick={() => setNoPhoto(false)}>With photos</button>
+          <button type="button" aria-pressed={noPhoto} onClick={skipPhotos}>No photo</button>
+        </div>
+        {noPhoto ? (
+          <p className="muted small" id="no-photo-note">
+            Type the title and issue and save. Once the series is matched to the catalog, Longbox shows a stock cover
+            of the issue, marked as stock. You can add your own photos from the book&apos;s page at any time; an AI grade
+            needs one.
+          </p>
+        ) : (
+          <>
         <div>
           <p className="lbl" style={{ marginBottom: 6 }}>Photos</p>
           <div className="slots">
@@ -307,6 +329,8 @@ export function AddBookForm({
           does not use an AI grade. {unlimited ? 'Your account reads as many covers as you like.' : `Your plan reads ${readLimit} covers a month.`}
         </p>
         {readNote ? <p className={readNote.good ? 'note good' : 'note bad'} role={readNote.good ? 'status' : 'alert'}>{readNote.text}</p> : null}
+          </>
+        )}
         <div className="row2">
           <div className="field">
             <label htmlFor="a-title">Title</label>
@@ -409,6 +433,17 @@ export function AddBookForm({
         </div>
       </form>
 
+      {noPhoto ? (
+        <div className="panel stack" id="no-photo-help">
+          <h2>No photo</h2>
+          <p className="muted">Three ways to add books without taking a picture:</p>
+          <ul className="defects">
+            <li><span className="sev minor">1</span><span>One book: fill in the title and issue here and save.</span></li>
+            <li><span className="sev minor">2</span><span>Several copies of it: set &quot;How many copies&quot; before you save.</span></li>
+            <li><span className="sev minor">3</span><span>A whole run: <a href="/add/run">add several issues of one series at once</a>.</span></li>
+          </ul>
+        </div>
+      ) : (
       <div className="panel" aria-live="polite">
         <h2 style={{ marginBottom: 12 }}>Estimated grade</h2>
         {grading ? (
@@ -443,6 +478,7 @@ export function AddBookForm({
           </div>
         )}
       </div>
+      )}
     </section>
   )
 }

@@ -108,7 +108,7 @@ async function BookDetail({ params, searchParams }: Props) {
       <p><Link href="/shelf">Back to my collection</Link></p>
       <section className="detail">
         <div className="detail-side">
-          <Cover book={b} src={photoUrl(b.photo_front)} />
+          <Cover book={b} src={photoUrl(b.photo_front)} stock={b.stock_cover} />
           <PhotoTools
             bookId={b.id}
             userId={userId}
@@ -250,7 +250,7 @@ async function BookDetail({ params, searchParams }: Props) {
             <form className="box" id="ai-grade" action={aiGradeBook.bind(null, b.id)}>
               <h3>{b.ai_grade_id ? 'Get a new AI estimate' : 'Get an AI estimate'}</h3>
               {!b.photo_front ? (
-                <p className="muted small">An AI estimate needs a front cover photo, and this book was saved without one.</p>
+                <p className="muted small">An AI estimate needs a front cover photo of your copy, and this book was saved without one. {b.stock_cover ? 'The picture shown is a stock cover of the issue. ' : ''}Add a photo under Change photos to get an estimate.</p>
               ) : aiLeft <= 0 ? (
                 <p className="muted small">You have used this month&apos;s {ai.limit} AI grades. They come back next month.</p>
               ) : (

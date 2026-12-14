@@ -1,3 +1,5 @@
+import { StockCover } from '@/components/stock-cover'
+import { STOCK_COVER } from '@/lib/gcd-parse'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { bookName, formatGrade, gradeLabel, money, type Defect } from '@/lib/books'
@@ -16,7 +18,11 @@ function hash(s: string) {
 type CoverBook = { title: string; issue: string; publisher?: string | null; year?: number | null }
 
 /** The member's own photo when there is one; otherwise a drawn placeholder (never publisher art). */
-export function Cover({ book, src }: { book: CoverBook; src?: string | null }) {
+/**
+ * A book's cover: the member's own photo, else the catalog's stock cover of
+ * the issue (marked as stock), else a drawn cover with the title on it.
+ */
+export function Cover({ book, src, stock }: { book: CoverBook; src?: string | null; stock?: string | null }) {
   if (src) {
     return (
       <div className="cover">
@@ -24,6 +30,12 @@ export function Cover({ book, src }: { book: CoverBook; src?: string | null }) {
       </div>
     )
   }
+  const drawn = <DrawnCover book={book} />
+  // Only the catalog's own picture server, whatever is stored.
+  return stock && STOCK_COVER.test(stock) ? <StockCover src={stock} name={bookName(book)} fallback={drawn} /> : drawn
+}
+
+function DrawnCover({ book }: { book: CoverBook }) {
   const [bg, fg] = PALETTE[hash(book.title) % PALETTE.length]
   return (
     <div

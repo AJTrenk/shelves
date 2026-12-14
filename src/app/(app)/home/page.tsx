@@ -37,7 +37,7 @@ export default function HomePage() {
 type Owned = Pick<Book, 'id' | 'title' | 'issue' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'created_at'>
 type Offer = Listing & { updated_at: string }
 
-const LISTING_COLUMNS = 'id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, updated_at'
+const LISTING_COLUMNS = 'id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, stock_cover, updated_at'
 
 const toGrid = (l: Offer, followed?: Map<string, Follow>): GridBook => ({
   id: l.id,
@@ -50,6 +50,7 @@ const toGrid = (l: Offer, followed?: Map<string, Follow>): GridBook => ({
   grade: l.grade === null ? null : Number(l.grade),
   source: l.grade_source,
   photo: photoUrl(l.photo_front),
+  stock: l.stock_cover,
   askCents: l.ask_cents,
   forTrade: l.for_trade,
   seller: l.seller,
