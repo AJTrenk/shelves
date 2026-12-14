@@ -2,17 +2,35 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { logout } from '@/app/login/actions'
 
-const LINKS = [
+type Item = { href: string; label: string; match: RegExp }
+type Entry = Item | { label: string; match: RegExp; items: Item[] }
+
+// The menu along the top. Pages that belong together share one menu, so the
+// bar stays short: the collection with its series and wishlist, and the
+// marketplace with the offers made there. "Add a book" is a button of its own
+// beside the menu (see the layout).
+const MENU: Entry[] = [
   { href: '/home', label: 'Home', match: /^\/home/ },
-  { href: '/shelf', label: 'Collection', match: /^\/(shelf|book)/ },
-  { href: '/series', label: 'Series', match: /^\/series/ },
-  { href: '/wishlist', label: 'Wishlist', match: /^\/wishlist/ },
-  { href: '/add', label: 'Add a book', match: /^\/add/ },
-  { href: '/market', label: 'Marketplace', match: /^\/market/ },
-  { href: '/offers', label: 'Offers', match: /^\/offers/ },
+  {
+    label: 'Collection',
+    match: /^\/(shelf|book|series|wishlist|catalog)/,
+    items: [
+      { href: '/shelf', label: 'My collection', match: /^\/(shelf|book)/ },
+      { href: '/series', label: 'Series', match: /^\/series/ },
+      { href: '/wishlist', label: 'Wishlist', match: /^\/(wishlist|catalog)/ },
+    ],
+  },
+  {
+    label: 'Marketplace',
+    match: /^\/(market|offers)/,
+    items: [
+      { href: '/market', label: 'Marketplace', match: /^\/market/ },
+      { href: '/offers', label: 'Offers', match: /^\/offers/ },
+    ],
+  },
   { href: '/connections', label: 'Connections', match: /^\/(connections|member)/ },
 ]
 
@@ -39,14 +57,65 @@ export function NavLinks() {
 
 /** `path` is empty while the page address is still loading: links show, none highlighted. */
 export function Links({ path = '' }: { path?: string }) {
+  // Which menu is open, and the page it was opened on, so moving to another page closes it.
+  const [opened, setOpened] = useState<{ label: string; path: string } | null>(null)
+  const open = opened && opened.path === path ? opened.label : null
+  const nav = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpened(null)
+    }
+    // A click or a Tab that lands outside the menu closes it.
+    const onAway = (e: Event) => {
+      if (!nav.current?.contains(e.target as Node)) setOpened(null)
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onAway)
+    document.addEventListener('focusin', onAway)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onAway)
+      document.removeEventListener('focusin', onAway)
+    }
+  }, [open])
+
   return (
     <>
-      <nav className="nav" aria-label="Main">
-        {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} aria-current={l.match.test(path) ? 'page' : undefined}>
-            {l.label}
-          </Link>
-        ))}
+      <nav className="nav" aria-label="Main" ref={nav}>
+        {MENU.map((entry) =>
+          'items' in entry ? (
+            <div className="menu" key={entry.label}>
+              <button
+                className="menu-btn"
+                type="button"
+                aria-expanded={open === entry.label}
+                aria-controls={`menu-${entry.label.toLowerCase()}`}
+                data-here={entry.match.test(path) || undefined}
+                onClick={() => setOpened(open === entry.label ? null : { label: entry.label, path })}
+              >
+                {entry.label}
+                <svg viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M1 1l4 4 4-4" />
+                </svg>
+              </button>
+              {open === entry.label ? (
+                <div className="menu-list" id={`menu-${entry.label.toLowerCase()}`}>
+                  {entry.items.map((item) => (
+                    <Link key={item.href} href={item.href} aria-current={item.match.test(path) ? 'page' : undefined} onClick={() => setOpened(null)}>
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <Link key={entry.href} href={entry.href} aria-current={entry.match.test(path) ? 'page' : undefined} onClick={() => setOpened(null)}>
+              {entry.label}
+            </Link>
+          ),
+        )}
       </nav>
       <TabBar path={path} />
     </>
