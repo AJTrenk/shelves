@@ -1,15 +1,24 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { PriceRefs } from '@/components/price-refs'
 import { SubmitButton } from '@/components/submit-button'
 import { day, requireAdmin, type AdminBook } from '@/lib/admin'
 import { formatGrade, markLabels, money, priceInput, SOURCE_LABEL, variantLabel } from '@/lib/books'
 import { ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { priceChartingUrl } from '@/lib/pricecharting'
+import { priceChartingToken } from '@/lib/pricecharting-api'
+import { figuresFor, type PcPrices } from '@/lib/pricecharting-match'
 import { deleteBook, setLongboxPrice } from './actions'
 
 export const metadata: Metadata = { title: 'Admin: all books' }
+
+// A round of PriceCharting look-ups runs for up to half a minute.
+export const maxDuration = 60
+
+/** What PriceCharting had for one issue. For the admin's eyes only. */
+type PriceRef = { ref_key: string; status: 'found' | 'unsure' | 'none'; product_name: string | null; prices: PcPrices; fetched_at: string }
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
@@ -54,9 +63,32 @@ async function Books({ searchParams }: Props) {
   const rows = books.data as AdminBook[]
   // The cover price of each book shown, which stands in for a purchase price the member did not give.
   const covers = new Map<string, number>()
+  // The PriceCharting figure for each book shown, where its issue has been looked up.
+  const refOf = new Map<string, PriceRef>()
+  const pc = priceChartingToken().state
+  const [todo, kept] = await Promise.all([
+    pc === 'on' ? admin.rpc('price_ref_todo', { p_limit: 1 }) : null,
+    admin.from('price_refs').select('ref_key', { count: 'exact', head: true }),
+  ])
+  const waiting = todo?.data?.length ? Number((todo.data as { waiting: number }[])[0].waiting) : 0
+  const saved = kept.count ?? 0
   if (rows.length) {
-    const { data: priced } = await admin.from('books').select('id, cover_price_cents').in('id', rows.map((b) => b.id)).not('cover_price_cents', 'is', null)
-    for (const p of (priced ?? []) as { id: string; cover_price_cents: number }[]) covers.set(p.id, p.cover_price_cents)
+    const { data: more } = await admin.from('books').select('id, cover_price_cents, title_key, issue_key').in('id', rows.map((b) => b.id))
+    const keyOf = new Map<string, string>()
+    for (const p of (more ?? []) as { id: string; cover_price_cents: number | null; title_key: string | null; issue_key: string | null }[]) {
+      if (p.cover_price_cents != null) covers.set(p.id, p.cover_price_cents)
+      const b = rows.find((r) => r.id === p.id)
+      // The same key the database builds in price_ref_todo.
+      if (b) keyOf.set(p.id, `${p.title_key ?? b.title.toLowerCase()}|${p.issue_key ?? b.issue.toLowerCase()}|${b.year ?? 0}`)
+    }
+    const keys = saved ? [...new Set(keyOf.values())].filter((k) => !k.includes('"')) : []
+    const chunks = Array.from({ length: Math.ceil(keys.length / 40) }, (_, i) => keys.slice(i * 40, i * 40 + 40))
+    const found = await Promise.all(chunks.map((chunk) => admin.from('price_refs').select('ref_key, status, product_name, prices, fetched_at').in('ref_key', chunk)))
+    const byKey = new Map(found.flatMap((f) => (f.data ?? []) as PriceRef[]).map((r) => [r.ref_key, r]))
+    for (const [id, key] of keyOf) {
+      const ref = byKey.get(key)
+      if (ref) refOf.set(id, ref)
+    }
   }
   const total = rows.length ? Number(rows[0].total) : 0
   const first = (page - 1) * PER_PAGE + 1
@@ -97,6 +129,21 @@ async function Books({ searchParams }: Props) {
         {q || member || unpriced || duplicates ? <Link className="btn ghost small" href="/admin/books">Show all</Link> : null}
       </form>
 
+      {pc === 'on' || saved > 0 ? (
+        <div className="box stack" id="pc-refs">
+          <h3>PriceCharting reference prices</h3>
+          <p className="muted small">
+            {pc === 'on'
+              ? 'Looks each issue up at PriceCharting and shows its figure under the Longbox price box, for you only. It never fills the box in: you still type the Longbox price yourself.'
+              : pc === 'bad'
+                ? 'The PriceCharting token in Vercel does not look right: it should be 40 letters and numbers. Look-ups are off until it is fixed.'
+                : 'The PriceCharting token is no longer in Vercel, so look-ups are off. The figures already saved are still shown.'}
+          </p>
+          {pc === 'on' ? <PriceRefs waiting={waiting} saved={saved} back={link()} /> : <PriceRefs waiting={0} saved={saved} back={link()} />}
+        </div>
+      ) : null}
+      {query.cleared === '1' ? <p className="note good" role="status">Every PriceCharting figure has been deleted. Your Longbox prices are unchanged.</p> : null}
+      {query.error === 'clear' ? <p className="note bad" role="alert">The PriceCharting figures could not be deleted. Try again.</p> : null}
       {query.error === 'price' ? <p className="note bad" role="alert">That price could not be saved. Try again.</p> : null}
       {query.error === 'delete' ? <p className="note bad" role="alert">That book could not be deleted. It may already be gone.</p> : null}
       {deleted ? <p className="note good" role="status">Deleted {deleted}.</p> : null}
@@ -170,6 +217,7 @@ async function Books({ searchParams }: Props) {
                         Look it up: <a href={priceChartingUrl(b.title, b.issue)} target="_blank" rel="noreferrer">PriceCharting</a>{' · '}
                         <a href={ebaySoldUrl(b.title, b.issue)} target="_blank" rel="noreferrer">eBay sold</a>
                       </span>
+                      {refOf.has(b.id) ? <Reference found={refOf.get(b.id)!} grade={b.grade === null ? null : Number(b.grade)} variant={b.variant} /> : null}
                     </td>
                     <td className="nowrap">
                       {b.for_sale && b.ask_cents ? <span className="chip sale">{money(b.ask_cents)}</span> : null}
@@ -205,7 +253,31 @@ async function Books({ searchParams }: Props) {
         save to take it away. Paid is what the member said they paid,
         with the date they bought it where they gave one; where they gave none it shows the original cover price, and their value is their own estimate. Other members never
         see what a member paid or their value: keep them to yourself.
+        {pc === 'on' || saved > 0
+          ? ' PriceCharting figures are a reference for you alone: members never see them and they are not saved as the Longbox price. Graded figures are for professionally graded copies; "check the match" means the title or year did not line up exactly, so compare the name shown with the book. Each figure is refreshed after 30 days.'
+          : ''}
       </p>
     </section>
+  )
+}
+
+/** PriceCharting's figure for one copy, under its Longbox price box. Shown to the admin only. */
+function Reference({ found, grade, variant }: { found: PriceRef; grade: number | null; variant: string | null }) {
+  if (found.status === 'none') return <span className="small muted pc-ref">PriceCharting: no match</span>
+  const figures = figuresFor(found.prices ?? {}, grade)
+  return (
+    <span className="small pc-ref">
+      PriceCharting:{' '}
+      {figures.length
+        ? figures.map((f, i) => <span key={f.label} className="nowrap">{i ? ' · ' : ''}{f.label} <b className="num">{money(f.cents)}</b></span>)
+        : <span className="muted">no price yet</span>}
+      <span className="muted">
+        <br />
+        {found.product_name}
+        {found.status === 'unsure' ? ' · check the match' : ''}
+        {variant ? ' · regular cover' : ''}
+        {' · '}{day(found.fetched_at)}
+      </span>
+    </span>
   )
 }

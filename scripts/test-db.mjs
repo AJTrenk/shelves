@@ -593,4 +593,32 @@ const paged = (await as('service_role', null, `select * from public.admin_book_l
 const left = all.filter((b) => b.id !== other.id)
 assert.equal(paged.length, Math.min(1, left.length - 1)); if (paged.length) assert.equal(paged[0].id, left[1].id)
 
+// PriceCharting reference figures: for the server only. No member, admin or not, can read or write them.
+for (const who of [['authenticated', F], ['authenticated', C], ['anon', null]]) {
+  await fails(as(who[0], who[1], 'select * from public.price_refs'), /permission denied/)
+  await fails(as(who[0], who[1], `insert into public.price_refs (ref_key, title, issue, status) values ('x men|1|1991', 'X-Men', '1', 'none')`), /permission denied/)
+  await fails(as(who[0], who[1], 'delete from public.price_refs'), /permission denied/)
+  await fails(as(who[0], who[1], 'select * from public.price_ref_todo(5)'), /permission denied/)
+}
+// Every issue in any collection waits once, however many copies there are; a looked-up issue stops waiting.
+const issuesNow = (await db.query(`select count(distinct coalesce(title_key, lower(title)) || '|' || coalesce(issue_key, lower(issue)) || '|' || coalesce(year, 0))::int n from public.books`)).rows[0].n
+const todoAll = (await as('service_role', null, 'select * from public.price_ref_todo(50)')).rows
+assert.ok(issuesNow >= 2); assert.equal(todoAll.length, Math.min(issuesNow, 50)); assert.ok(todoAll.every((t) => Number(t.waiting) === issuesNow))
+assert.equal(new Set(todoAll.map((t) => t.ref_key)).size, todoAll.length)
+const pick = todoAll[0]
+assert.equal(pick.ref_key.split('|').length, 3); assert.equal(pick.ref_key.split('|')[2], String(pick.year ?? 0))
+assert.equal((await as('service_role', null, 'select * from public.price_ref_todo(1)')).rows.length, 1)
+await as('service_role', null, `insert into public.price_refs (ref_key, title, issue, year, status, product_id, product_name, console_name, prices) values ($1, $2, $3, $4, 'found', '77', 'A Comic #1 (1990)', 'Comic Books A Comic', '{"raw": 1250, "9.8": 8500}')`, [pick.ref_key, pick.title, pick.issue, pick.year])
+const todoLess = (await as('service_role', null, 'select * from public.price_ref_todo(50)')).rows
+assert.ok(!todoLess.some((t) => t.ref_key === pick.ref_key)); assert.ok(todoLess.every((t) => Number(t.waiting) === issuesNow - 1))
+// A figure older than 30 days is looked up again.
+await as('service_role', null, `update public.price_refs set fetched_at = now() - interval '31 days' where ref_key = $1`, [pick.ref_key])
+assert.ok((await as('service_role', null, 'select * from public.price_ref_todo(50)')).rows.some((t) => t.ref_key === pick.ref_key))
+await fails(as('service_role', null, `insert into public.price_refs (ref_key, title, issue, status) values ('a|1|0', 'A', '1', 'maybe')`), /check constraint/)
+// Nothing about a reference figure reaches a book's Longbox price or the member's own lists.
+assert.equal((await db.query('select count(*)::int n from public.book_prices where cents = 1250 or cents = 8500')).rows[0].n, 0)
+// The admin's delete-all empties it.
+await as('service_role', null, `delete from public.price_refs where ref_key <> ''`)
+assert.equal((await db.query('select count(*)::int n from public.price_refs')).rows[0].n, 0)
+
 console.log('Database rules: all checks passed')
