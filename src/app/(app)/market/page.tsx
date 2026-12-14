@@ -38,7 +38,7 @@ async function Listings({ searchParams }: Props) {
   const [{ data, error }, follows] = await Promise.all([
     supabase
       .from('listings')
-      .select('id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front')
+      .select('id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, stock_cover')
       .order('updated_at', { ascending: false })
       .limit(500),
     loadFollows(supabase, userId),
@@ -60,6 +60,7 @@ async function Listings({ searchParams }: Props) {
     grade: l.grade === null ? null : Number(l.grade),
     source: l.grade_source,
     photo: photoUrl(l.photo_front),
+    stock: l.stock_cover,
     askCents: l.ask_cents,
     forTrade: l.for_trade,
     seller: l.seller,

@@ -17,7 +17,7 @@ type Props = { params: Promise<{ handle: string }> }
 /** What a connection is shown of a book: never what was paid or the owner's value. */
 type Shown = Pick<
   Book,
-  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'ask_cents' | 'for_trade' | 'photo_front' | 'stock_cover'
 >
 
 export default function MemberPage(props: Props) {
@@ -62,7 +62,7 @@ async function Member({ params }: Props) {
 
   const { data, error } = await supabase
     .from('connection_books')
-    .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front')
+    .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, stock_cover')
     .eq('owner_id', member.id)
     .order('created_at', { ascending: false })
     .limit(5000)
@@ -78,6 +78,7 @@ async function Member({ params }: Props) {
     grade: b.grade === null ? null : Number(b.grade),
     source: b.grade_source,
     photo: photoUrl(b.photo_front),
+    stock: b.stock_cover,
     askCents: b.ask_cents,
     forTrade: b.for_trade,
   }))

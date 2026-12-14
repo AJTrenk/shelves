@@ -31,7 +31,7 @@ async function ListingView({ params, searchParams }: Props) {
   const valid = /^[0-9a-f-]{36}$/i.test(id)
   const [{ data: found }, { data: mine }, follows] = await Promise.all([
     valid
-      ? supabase.from('listings').select('id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, note, grade, grade_source, grade_low, grade_high, ask_cents, for_trade, photo_front').eq('id', id).limit(1).maybeSingle()
+      ? supabase.from('listings').select('id, owner_id, seller, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, note, grade, grade_source, grade_low, grade_high, ask_cents, for_trade, photo_front, stock_cover').eq('id', id).limit(1).maybeSingle()
       : Promise.resolve({ data: null }),
     valid ? supabase.from('offers').select(OFFER_COLUMNS).eq('book_id', id).eq('buyer_id', userId).limit(1).maybeSingle() : Promise.resolve({ data: null }),
     loadFollows(supabase, userId),
@@ -59,7 +59,13 @@ async function ListingView({ params, searchParams }: Props) {
       <p className="small"><Link href="/market">Back to the Marketplace</Link></p>
       <section className="detail" id="listing">
         <div className="detail-side">
-          <Cover book={l} src={photoUrl(l.photo_front)} />
+          <Cover book={l} src={photoUrl(l.photo_front)} stock={l.stock_cover} />
+          {!l.photo_front ? (
+            <p className="note" id="no-photo">
+              {l.stock_cover ? 'This is a stock picture of the issue, not this copy.' : 'There is no photo of this copy.'} {l.seller} has not added
+              one, so ask for photos in a message before you agree a price.
+            </p>
+          ) : null}
           <div className="stack">
             <Stamp grade={grade} big />
             <p className="muted small">

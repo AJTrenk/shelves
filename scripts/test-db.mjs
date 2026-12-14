@@ -482,6 +482,15 @@ await fails(as('authenticated', C, `select * from public.admin_comic_list('', 10
 const knownComics = (await as('service_role', null, `select * from public.admin_comic_list('alpha', 10, 0)`)).rows
 assert.deepEqual(knownComics.map((k) => [k.title, k.issue, k.variant, Number(k.ever_added), Number(k.in_collections), k.year]), [['Alpha Flight', '1', null, 1, 1, null], ['Alpha Flight', '1', 'Newsstand', 1, 0, 1983]])
 
+// Stock covers: only an address on the catalog's picture server can be stored, and listings carry it.
+const noPhoto = (await as('authenticated', C, `insert into public.books (title, issue, title_key, issue_key, paid_cents, for_sale, ask_cents) values ('Dazzler', '1', 'dazzler', '1', 100, true, 900) returning id`)).rows[0].id
+await as('authenticated', C, `update public.books set stock_cover = 'https://files1.comics.org/img/gcd/covers_by_id/1818/w400/1818881.jpg' where id = $1`, [noPhoto])
+await fails(as('authenticated', C, `update public.books set stock_cover = 'https://evil.example/pixel.gif' where id = $1`, [noPhoto]), /check constraint/)
+await fails(as('authenticated', C, `update public.books set stock_cover = 'https://files1.comics.org.evil.example/x.jpg' where id = $1`, [noPhoto]), /check constraint/)
+await fails(as('authenticated', C, `update public.books set stock_cover = 'https://files1.comics.org/x.jpg?next=https://evil.example' where id = $1`, [noPhoto]), /check constraint/)
+assert.equal((await as('authenticated', D, 'select stock_cover from public.listings where id = $1', [noPhoto])).rows[0].stock_cover, 'https://files1.comics.org/img/gcd/covers_by_id/1818/w400/1818881.jpg')
+await as('authenticated', C, 'delete from public.books where id = $1', [noPhoto])
+
 // Admin dashboard: only the server can read the admin list or call the dashboard functions.
 await fails(as('authenticated', F, 'select * from public.admins'), /permission denied/)
 await fails(as('authenticated', F, 'insert into public.admins (member_id) values ($1)', [F]), /permission denied/)

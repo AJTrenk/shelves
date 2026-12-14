@@ -22,6 +22,8 @@ export type GridBook = {
   grade: number | null
   source: GradeSource | null
   photo: string | null
+  /** The catalog's cover of the issue, shown when the book has no photo. */
+  stock?: string | null
   askCents: number | null
   forTrade: boolean
   /** Collection only: the owner's own value estimate. */
@@ -163,7 +165,7 @@ export function BookGrid({
             const card = (
               <>
                 <Stamp grade={b.grade} />
-                <Cover book={b} src={b.photo} />
+                <Cover book={b} src={b.photo} stock={b.stock} />
                 <span className="facts">{info}</span>
               </>
             )
@@ -174,7 +176,7 @@ export function BookGrid({
               return (
                 <div className="book" key={b.id}>
                   <Stamp grade={b.grade} />
-                  <Link className="book-in" href={b.mine ? `/book/${b.id}` : `/market/${b.id}`} aria-label={bookName(b)}><Cover book={b} src={b.photo} /></Link>
+                  <Link className="book-in" href={b.mine ? `/book/${b.id}` : `/market/${b.id}`} aria-label={bookName(b)}><Cover book={b} src={b.photo} stock={b.stock} /></Link>
                   <div className="side">
                     <Link className="facts" href={b.mine ? `/book/${b.id}` : `/market/${b.id}`}>{info}</Link>
                     {b.mine ? <QuickList book={b} market /> : b.follow ? <FollowButton book={b} /> : null}

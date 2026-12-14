@@ -21,7 +21,7 @@ export default function ShelfPage() {
 
 type Row = Pick<
   Book,
-  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front'
+  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front' | 'stock_cover'
 >
 
 async function Shelf() {
@@ -29,7 +29,7 @@ async function Shelf() {
   const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped] = await Promise.all([
     supabase
       .from('books')
-      .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front')
+      .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front, stock_cover')
       .eq('owner_id', userId)
       .order('created_at', { ascending: false })
       .limit(5000),
@@ -82,6 +82,7 @@ async function Shelf() {
     grade: b.grade === null ? null : Number(b.grade),
     source: b.grade_source,
     photo: photoUrl(b.photo_front),
+    stock: b.stock_cover,
     askCents: b.for_sale ? b.ask_cents : null,
     forTrade: b.for_trade,
     valueCents: bookValue(b).cents,

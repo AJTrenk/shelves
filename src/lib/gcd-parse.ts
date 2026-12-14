@@ -101,7 +101,10 @@ export function issueIdsFromSeries(raw: unknown): Record<string, number> {
 }
 
 /** What the catalog says about one issue: the year on its cover, its cover price in US cents, and the day it went on sale. */
-export type CatalogIssue = { year: number | null; cover_price_cents: number | null; on_sale: string | null }
+export type CatalogIssue = { year: number | null; cover_price_cents: number | null; on_sale: string | null; cover_url: string | null }
+
+/** A cover scan on the catalog's own picture server. Nothing else is ever shown as a stock cover. */
+export const STOCK_COVER = /^https:\/\/files[0-9]*\.comics\.org\/[A-Za-z0-9_./-]+$/
 
 /** Reads a GCD issue: key_date "2026-03-00", price "5.99 USD" (or "0.12 USD; 0.15 CAD"), on_sale_date "2026-01-28". */
 export function parseIssue(raw: unknown): CatalogIssue {
@@ -115,5 +118,6 @@ export function parseIssue(raw: unknown): CatalogIssue {
     year: yearOf !== null && yearOf >= 1900 && yearOf <= 2100 ? yearOf : null,
     cover_price_cents: cents !== null && cents > 0 && cents <= 100_000 ? cents : null,
     on_sale: sold,
+    cover_url: typeof r.cover === 'string' && STOCK_COVER.test(r.cover) ? r.cover : null,
   }
 }
