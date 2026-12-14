@@ -16,6 +16,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <NavLinks />
           </Suspense>
           <form action={logout} className="out">
+            <Link className="btn key add-book" href="/add">
+              <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 1.5v9M1.5 6h9" />
+              </svg>
+              Add a book
+            </Link>
             <Link className="btn ghost small" href="/account">Account</Link>
             <button className="btn ghost small" type="submit">Log out</button>
           </form>
