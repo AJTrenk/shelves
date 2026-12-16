@@ -16,6 +16,41 @@ export function titleKey(title: string) {
   return (plain || lower).slice(0, 120)
 }
 
+/**
+ * A title can say which run of a series it is, by the year the run began:
+ * "Iron Man (2024)" and "Iron Man" are two series of a member's, both called
+ * Iron Man in the catalog. `base` is the name without the year.
+ */
+export function splitVolume(title: string): { base: string; year: number | null } {
+  const text = title.trim()
+  const m = /^(.*\S)\s*\((\d{4})\)$/.exec(text)
+  const year = m ? Number(m[2]) : null
+  return m && year !== null && year >= 1900 && year <= 2100 ? { base: m[1].trim(), year } : { base: text, year: null }
+}
+
+/** "Iron Man" as the run that began in 2024: "Iron Man (2024)". A year already on the title is replaced. */
+export const withVolume = (title: string, year: number) => `${splitVolume(title).base.slice(0, 112)} (${year})`
+
+/**
+ * True when a book cannot be the catalog's issue of the series it is filed
+ * under: its year is outside the series' years, or its year or cover price
+ * disagrees with the catalog's entry for that issue. Such a book is usually
+ * from another run of the same title. Blanks never disagree.
+ */
+export function fromAnotherRun(
+  book: { year?: number | null; cover_price_cents?: number | null; variant?: string | null },
+  entry: { year: number | null; cover_price_cents: number | null } | null | undefined,
+  series?: { year_began: number | null; year_ended: number | null } | null,
+) {
+  const year = book.year ?? null
+  // A year off by one is common (cover date against sale date).
+  if (year !== null && series && ((series.year_began !== null && year < series.year_began - 1) || (series.year_ended !== null && year > series.year_ended + 1))) return true
+  if (!entry) return false
+  if (year !== null && entry.year !== null && Math.abs(year - entry.year) > 1) return true
+  // A variant cover often carries its own price, so its price says nothing about the run.
+  return !book.variant && book.cover_price_cents != null && entry.cover_price_cents !== null && book.cover_price_cents !== entry.cover_price_cents
+}
+
 /** The id of a series' block on the series page, so links can jump to it. */
 export const seriesAnchor = (key: string) => 's-' + key.replace(/[^\p{L}\p{N}]+/gu, '-')
 
@@ -39,7 +74,7 @@ export function issueNumber(issue: string) {
   return /^\d{1,5}$/.test(text) ? Number(text) : null
 }
 
-export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null; cover_price_cents?: number | null; catalog_checked_at?: string | null; photo_front?: string | null; stock_cover?: string | null }
+export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null; cover_price_cents?: number | null; catalog_checked_at?: string | null; photo_front?: string | null; stock_cover?: string | null; variant?: string | null }
 
 /** The catalog series a member's series is matched to. */
 export type CatalogMatch = {

@@ -1,13 +1,14 @@
 'use server'
 
+import { after } from 'next/server'
 import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth'
 import { autoMatch } from '@/lib/auto-match'
 import { refreshCatalogSeries } from '@/lib/catalog'
-import { fillFromCatalog } from '@/lib/catalog-fill'
+import { fillFromCatalog, keptIssues, matchThenFill } from '@/lib/catalog-fill'
 import { loadSeries } from '@/lib/collection'
 import { toCents } from '@/lib/books'
-import { MAX_RUN, seriesAnchor, titleKey } from '@/lib/series'
+import { fromAnotherRun, issueKey, MAX_RUN, seriesAnchor, splitVolume, titleKey, withVolume } from '@/lib/series'
 
 /** Back to the series page with this series open and scrolled to. */
 const back = (key: string, note = '') => redirect(`/series?open=${encodeURIComponent(key)}${note}#${seriesAnchor(key)}`)
@@ -152,4 +153,73 @@ export async function listSeries(key: string, form: FormData) {
   }
   if (failed) console.error('listSeries: some books were not listed', failed)
   back(key, `&listed=${priced.length - failed}${failed ? '&error=save' : ''}`)
+}
+
+/**
+ * Moves the ticked books of one title into a series of their own, for a
+ * member who owns two runs of the same title (the 2024 Iron Man and the 2026
+ * Iron Man). The year the other run began goes on the moved books' title,
+ * "Iron Man (2024)", which is how Longbox tells the two apart everywhere.
+ *
+ * On the moved books, a year, cover price or stock cover equal to what the
+ * catalog holds for that issue of the old run was filled in from it, so it is
+ * cleared; the new run fills it in again once it is matched.
+ */
+export async function splitSeries(key: string, form: FormData) {
+  const { supabase, userId } = await requireUser()
+  const fail = (why: string) => redirect(`/series/split?key=${encodeURIComponent(key)}&error=${why}`)
+  const year = parseInt(String(form.get('year')), 10)
+  if (!(year >= 1900 && year <= new Date().getFullYear() + 1)) fail('year')
+  const ticked = new Set(form.getAll('book').map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id)))
+  if (!ticked.size) fail('none')
+
+  const [booksQuery, runQuery] = await Promise.all([
+    supabase.from('books').select('id, title, issue, year, cover_price_cents, stock_cover, variant').eq('owner_id', userId).limit(5000),
+    supabase.from('series_runs').select('catalog_series_id').eq('owner_id', userId).eq('title_key', key).maybeSingle(),
+  ])
+  if (booksQuery.error) throw new Error(booksQuery.error.message)
+  type Row = { id: string; title: string; issue: string; year: number | null; cover_price_cents: number | null; stock_cover: string | null; variant: string | null }
+  const mine = (booksQuery.data as Row[]).filter((b) => titleKey(b.title) === key)
+  const moving = mine.filter((b) => ticked.has(b.id))
+  if (!moving.length) fail('none')
+  if (moving.length === mine.length) fail('all')
+  if (moving.every((b) => splitVolume(b.title).year === year)) fail('same')
+
+  const seriesId = (runQuery.data?.catalog_series_id as number | null | undefined) ?? null
+  const entries = seriesId ? (await keptIssues([seriesId])).get(seriesId) : undefined
+  const newKey = titleKey(withVolume(moving[0].title, year))
+  let failed = false
+  for (let i = 0; i < moving.length; i += 10) {
+    const results = await Promise.all(
+      moving.slice(i, i + 10).map((b) => {
+        const entry = entries?.get(issueKey(b.issue))
+        const title = withVolume(b.title, year)
+        // Longbox never fills in a book that disagrees with the catalog's issue, so on such a book the cover price is the member's own.
+        const own = fromAnotherRun(b, entry)
+        return supabase
+          .from('books')
+          .update({
+            title,
+            title_key: titleKey(title),
+            year: entry && entry.year !== null && b.year === entry.year ? null : b.year,
+            cover_price_cents: entry && !own && entry.cover_price_cents !== null && b.cover_price_cents === entry.cover_price_cents ? null : b.cover_price_cents,
+            stock_cover: entry && entry.cover_url !== null && b.stock_cover === entry.cover_url ? null : b.stock_cover,
+            // So the run they now belong to is asked about them.
+            catalog_checked_at: null,
+          })
+          .eq('id', b.id)
+          .eq('owner_id', userId)
+      }),
+    )
+    for (const r of results) {
+      if (r.error) {
+        console.error('splitSeries failed', r.error)
+        failed = true
+      }
+    }
+  }
+  if (failed) fail('save')
+  // Once the answer has gone back: match the new series to the catalog and fill its books in.
+  after(() => matchThenFill(supabase, userId, newKey, 6))
+  redirect(`/series?open=${encodeURIComponent(newKey)}&split=${moving.length}#${seriesAnchor(newKey)}`)
 }

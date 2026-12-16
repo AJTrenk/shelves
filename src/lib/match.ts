@@ -2,7 +2,7 @@
 // can be tested without the catalog.
 
 import { rankSeries, type CatalogSeries } from '@/lib/gcd-parse'
-import { issueNumber, titleKey } from '@/lib/series'
+import { issueNumber, splitVolume, titleKey } from '@/lib/series'
 
 /** What Longbox knows about a member's copies of one series. */
 export type Owned = {
@@ -60,7 +60,9 @@ export function samePublisher(a: string | null, b: string | null) {
  * language: a lone foreign reprint is offered as a choice instead.
  */
 export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPick {
-  const key = compactKey(owned.title)
+  // "Iron Man (2024)" is the series called Iron Man that began in 2024.
+  const volume = splitVolume(owned.title)
+  const key = compactKey(volume.base)
   const numbered = owned.issues.filter((issue) => issueNumber(issue) !== null)
   // A big run may hold a stray: a book filed under its legacy number, or a typo. One issue in
   // twenty may be missing from a series before it is ruled out; a short list has to fit whole.
@@ -75,11 +77,20 @@ export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPic
   prefer((s) => s.language === 'en')
   prefer((s) => s.country === 'us')
 
+  if (volume.year !== null) {
+    // The member named the run by the year it began. Only a series that began then will do
+    // (the catalog can be a year out); with none, the choice goes to the member.
+    const began = (gap: number) => pool.filter((s) => s.year_began !== null && Math.abs(s.year_began - volume.year!) <= gap)
+    const named = began(0).length ? began(0) : began(1)
+    if (!named.length) return { match: null, finalists: rankSeries(pool, volume.base).slice(0, OFFERED), needsPublishers: false }
+    pool = named
+  }
+
   if (owned.years.length) {
     // A year off by one is common (cover date against sale date).
     const inRun = pool.filter((s) => owned.years.every((y) => (s.year_began === null || y >= s.year_began - 1) && (s.year_ended === null || y <= s.year_ended + 1)))
     // The member's year rules every series out: offer them all, match none.
-    if (!inRun.length) return { match: null, finalists: rankSeries(pool, owned.title).slice(0, OFFERED), needsPublishers: false }
+    if (!inRun.length) return { match: null, finalists: rankSeries(pool, volume.base).slice(0, OFFERED), needsPublishers: false }
     pool = inRun
     // Two volumes can both be running in a book's year (2018 to 2023, and 2023 on). The one that
     // began in a year on the member's books is the likelier, as is the one that fits most issues.
@@ -100,7 +111,7 @@ export function pickSeries(candidates: CatalogSeries[], owned: Owned): SeriesPic
     else prefer((s) => samePublisher(s.publisher, owned.publisher))
   }
 
-  const finalists = rankSeries(pool, owned.title).slice(0, OFFERED)
+  const finalists = rankSeries(pool, volume.base).slice(0, OFFERED)
   // A lone candidate is still not a match when it is in another language, or when a modern cover
   // price says the book cannot belong to a series that ended years before: a new annual is not
   // an issue of the 1964 annuals just because that is the only series by the name.

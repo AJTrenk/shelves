@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { autoMatch } from '@/lib/auto-match'
 import { GcdError, getGcdIssue, getGcdIssueIds } from '@/lib/gcd'
 import type { CatalogIssue } from '@/lib/gcd-parse'
-import { issueKey, titleKey } from '@/lib/series'
+import { fromAnotherRun, issueKey, titleKey } from '@/lib/series'
 import { createAdminClient } from '@/lib/supabase/server'
 
 // Fills in the year and original cover price a member left blank, from the
@@ -22,7 +22,7 @@ export type FillOutcome = {
   stopped: 'off' | 'busy' | 'down' | null
 }
 
-type Waiting = { id: string; title: string; issue: string; year: number | null; cover_price_cents: number | null; catalog_checked_at: string | null; photo_front: string | null; stock_cover: string | null }
+type Waiting = { id: string; title: string; issue: string; year: number | null; cover_price_cents: number | null; catalog_checked_at: string | null; photo_front: string | null; stock_cover: string | null; variant: string | null }
 
 /** A book the catalog could still help with: a blank year or cover price, or no picture, and not looked up yet. */
 export const needsCatalog = (b: { year?: number | null; cover_price_cents?: number | null; catalog_checked_at?: string | null; photo_front?: string | null; stock_cover?: string | null }) =>
@@ -33,7 +33,7 @@ export async function fillFromCatalog(supabase: SupabaseClient, userId: string, 
   const db = createAdminClient()
   if (!db) return { ...outcome, stopped: 'off' }
   const [books, runs] = await Promise.all([
-    supabase.from('books').select('id, title, issue, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover').eq('owner_id', userId).is('catalog_checked_at', null).limit(5000),
+    supabase.from('books').select('id, title, issue, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover, variant').eq('owner_id', userId).is('catalog_checked_at', null).limit(5000),
     supabase.from('series_runs').select('title_key, catalog_series_id').eq('owner_id', userId).not('catalog_series_id', 'is', null),
   ])
   if (books.error || runs.error) throw new Error((books.error ?? runs.error)?.message)
@@ -69,6 +69,10 @@ export async function fillFromCatalog(supabase: SupabaseClient, userId: string, 
           }
         }
       }
+      // A book whose own year or cover price disagrees with the catalog's issue is from another run
+      // of the same title (a 2024 Iron Man #2 at $3.99 filed with the 2026 series). Nothing is
+      // filled in from the wrong run: its blanks stay blank.
+      if (fromAnotherRun(book, found)) found = null
       // Only blanks are filled: what the member typed, or the cover scan read, stays.
       const year = book.year ?? found?.year ?? null
       const cover = book.cover_price_cents ?? found?.cover_price_cents ?? null
@@ -85,6 +89,26 @@ export async function fillFromCatalog(supabase: SupabaseClient, userId: string, 
     outcome.stopped = problem.reason
   }
   return outcome
+}
+
+export type IssueEntry = { year: number | null; cover_price_cents: number | null; cover_url: string | null }
+
+/**
+ * What Longbox has kept from the catalog about the issues of these series, by
+ * series and issue key. Longbox's own copy only: the catalog is not asked.
+ */
+export async function keptIssues(seriesIds: number[]) {
+  const kept = new Map<number, Map<string, IssueEntry>>()
+  const db = createAdminClient()
+  const ids = [...new Set(seriesIds)].slice(0, 300)
+  if (!db || !ids.length) return kept
+  const { data, error } = await db.from('catalog_issues').select('series_id, issue_key, year, cover_price_cents, cover_url').in('series_id', ids).limit(20000)
+  if (error) console.error('catalog_issues read failed', error)
+  for (const row of (data ?? []) as (IssueEntry & { series_id: number; issue_key: string })[]) {
+    if (!kept.has(row.series_id)) kept.set(row.series_id, new Map())
+    kept.get(row.series_id)!.set(row.issue_key, { year: row.year, cover_price_cents: row.cover_price_cents, cover_url: row.cover_url })
+  }
+  return kept
 }
 
 /**

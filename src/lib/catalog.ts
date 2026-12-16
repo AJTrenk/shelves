@@ -123,8 +123,16 @@ export async function savedCandidates(keys: string[]) {
   const db = createAdminClient()
   if (!db || !keys.length) return found
   // A series may also have been searched with its words run together (see joinedTitle).
+  // "iron man 2024" is the key of "Iron Man (2024)", which is searched as Iron Man in 2024.
   const wanted = keys.slice(0, 200)
-  const queryKeys = [...new Set(wanted.flatMap((key) => [`${key}|`, `${key.replace(/ /g, '')}|`]))]
+  const searchOf = (key: string) => {
+    const m = /^(.+) ((?:19|20)\d{2})$/.exec(key)
+    return m ? { name: m[1], year: m[2] } : { name: key, year: '' }
+  }
+  const queryKeys = [...new Set(wanted.flatMap((key) => {
+    const { name, year } = searchOf(key)
+    return [`${key}|`, `${key.replace(/ /g, '')}|`, `${name}|${year}`, `${name.replace(/ /g, '')}|${year}`]
+  }))]
   const { data: searches } = await db.from('catalog_searches').select('query_key, series_ids').in('query_key', queryKeys)
   const ids = [...new Set((searches ?? []).flatMap((s) => s.series_ids as number[]))]
   const byId = new Map<number, CatalogSeries>()
@@ -133,9 +141,10 @@ export async function savedCandidates(keys: string[]) {
   }
   const bySearch = new Map((searches ?? []).map((s) => [String(s.query_key), s.series_ids as number[]]))
   for (const key of wanted) {
-    const main = bySearch.get(`${key}|`)
+    const { name, year } = searchOf(key)
+    const main = bySearch.get(`${key}|`) ?? bySearch.get(`${name}|${year}`)
     if (!main) continue // never searched
-    const all = [...new Set([...main, ...(bySearch.get(`${key.replace(/ /g, '')}|`) ?? [])])]
+    const all = [...new Set([...main, ...(bySearch.get(`${key.replace(/ /g, '')}|`) ?? []), ...(bySearch.get(`${name}|${year}`) ?? []), ...(bySearch.get(`${name.replace(/ /g, '')}|${year}`) ?? [])])]
     found.set(key, all.map((id) => byId.get(id)).filter((s): s is CatalogSeries => Boolean(s)))
   }
   return found

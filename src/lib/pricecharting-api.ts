@@ -1,6 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { pickProduct, pricesOf, type PcProduct, type PcWanted } from '@/lib/pricecharting-match'
+import { splitVolume } from '@/lib/series'
 
 // Talks to PriceCharting's paid API (https://www.pricecharting.com/api-documentation).
 //
@@ -108,8 +109,10 @@ export async function lookUpRefs(db: SupabaseClient, { max = 6, budgetMs = 28_00
   // Another run may have finished a moment ago, so the first call waits its second too.
   last = Date.now()
   try {
-    for (const want of todo) {
+    for (const asked of todo) {
       if (Date.now() - started > budgetMs) break
+      // "Iron Man (2024)" names a run of Iron Man; PriceCharting knows it by the plain name.
+      const want = { ...asked, title: splitVolume(asked.title).base }
       const words = `${want.title} #${want.issue.trim().replace(/^#/, '')}${want.year ? ` ${want.year}` : ''}`.replace(/\s+/g, ' ').slice(0, 160)
       const first = await call(token, 'product', { q: words })
       const firstProduct = asProduct(first)
@@ -136,7 +139,7 @@ export async function lookUpRefs(db: SupabaseClient, { max = 6, budgetMs = 28_00
       const shown = pick?.product ?? nearest
       const { error: unsaved } = await db.from('price_refs').upsert({
         ref_key: want.ref_key,
-        title: want.title.slice(0, 200),
+        title: asked.title.slice(0, 200),
         issue: want.issue.slice(0, 40),
         year: want.year,
         status,

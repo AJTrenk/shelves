@@ -2,7 +2,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { namePublishers, searchCatalog } from '@/lib/catalog'
 import { compactKey, joinedTitle, ownedBySeries, pickSeries } from '@/lib/match'
-import { issueKey } from '@/lib/series'
+import { issueKey, splitVolume } from '@/lib/series'
 
 // Matches a member's series to the catalog without being asked, so missing
 // issues show up by themselves. Longbox only matches when exactly one catalog
@@ -47,7 +47,9 @@ export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKe
     outcome.left = todo.length - index
     if (fresh >= FRESH_PER_RUN) break
     const mine = owned.get(key)!
-    const found = await searchCatalog(mine.title, null, 0)
+    // A title that names its run ("Iron Man (2024)") is searched by the name and the year the run began.
+    const volume = splitVolume(mine.title)
+    const found = await searchCatalog(volume.base, volume.year, 0)
     if (!found.ok && found.reason !== 'short') {
       outcome.stopped = found.reason
       break
@@ -60,9 +62,9 @@ export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKe
     if (found.fresh) fresh++
     let series = found.series
     // Nothing by that name: the catalog may write it as one word ("Cyberforce" for "Cyber Force").
-    const joined = joinedTitle(mine.title)
-    if (joined && !series.some((s) => s.name_key.replace(/ /g, '') === compactKey(mine.title))) {
-      const again = await searchCatalog(joined, null, 0)
+    const joined = joinedTitle(volume.base)
+    if (joined && !series.some((s) => s.name_key.replace(/ /g, '') === compactKey(volume.base))) {
+      const again = await searchCatalog(joined, volume.year, 0)
       if (again.ok) {
         if (again.fresh) fresh++
         series = [...series, ...again.series.filter((s) => !series.some((x) => x.id === s.id))]
