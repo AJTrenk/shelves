@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 // first time any member searches for it, then kept in Longbox's own database
 // for everyone. Only this file writes to the catalog, with the secret key.
 
-export const CATALOG_COLUMNS = 'id, name, name_key, publisher_id, publisher, country, language, year_began, year_ended, format, issues, issue_count'
+export const CATALOG_COLUMNS = 'id, name, name_key, publisher_id, publisher, country, language, year_began, year_ended, format, issues, issue_count, legacy_offset'
 
 /** Results shown for one search. */
 const SHOWN = 40

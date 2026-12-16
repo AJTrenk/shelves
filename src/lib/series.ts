@@ -38,17 +38,19 @@ export const withVolume = (title: string, year: number) => `${splitVolume(title)
  * from another run of the same title. Blanks never disagree.
  */
 export function fromAnotherRun(
-  book: { year?: number | null; cover_price_cents?: number | null; variant?: string | null },
+  book: { year?: number | null; cover_price_cents?: number | null; variant?: string | null; catalog_filled?: string[] | null },
   entry: { year: number | null; cover_price_cents: number | null } | null | undefined,
   series?: { year_began: number | null; year_ended: number | null } | null,
 ) {
-  const year = book.year ?? null
+  // A year or price Longbox itself wrote from the catalog says nothing about the book.
+  const wrote = book.catalog_filled ?? []
+  const year = wrote.includes('year') ? null : (book.year ?? null)
   // A year off by one is common (cover date against sale date).
   if (year !== null && series && ((series.year_began !== null && year < series.year_began - 1) || (series.year_ended !== null && year > series.year_ended + 1))) return true
   if (!entry) return false
   if (year !== null && entry.year !== null && Math.abs(year - entry.year) > 1) return true
   // A variant cover often carries its own price, so its price says nothing about the run.
-  return !book.variant && book.cover_price_cents != null && entry.cover_price_cents !== null && book.cover_price_cents !== entry.cover_price_cents
+  return !book.variant && !wrote.includes('cover') && book.cover_price_cents != null && entry.cover_price_cents !== null && book.cover_price_cents !== entry.cover_price_cents
 }
 
 /** The id of a series' block on the series page, so links can jump to it. */
@@ -74,7 +76,7 @@ export function issueNumber(issue: string) {
   return /^\d{1,5}$/.test(text) ? Number(text) : null
 }
 
-export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null; cover_price_cents?: number | null; catalog_checked_at?: string | null; photo_front?: string | null; stock_cover?: string | null; variant?: string | null }
+export type SeriesBook = { id: string; title: string; issue: string; publisher: string | null; year?: number | null; cover_price_cents?: number | null; catalog_checked_at?: string | null; photo_front?: string | null; stock_cover?: string | null; variant?: string | null; catalog_filled?: string[] | null; legacy_number?: number | null }
 
 /** The catalog series a member's series is matched to. */
 export type CatalogMatch = {

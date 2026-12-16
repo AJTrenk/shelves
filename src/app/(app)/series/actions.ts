@@ -174,11 +174,11 @@ export async function splitSeries(key: string, form: FormData) {
   if (!ticked.size) fail('none')
 
   const [booksQuery, runQuery] = await Promise.all([
-    supabase.from('books').select('id, title, issue, year, cover_price_cents, stock_cover, variant').eq('owner_id', userId).limit(5000),
+    supabase.from('books').select('id, title, issue, year, cover_price_cents, stock_cover, variant, catalog_filled').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select('catalog_series_id').eq('owner_id', userId).eq('title_key', key).maybeSingle(),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
-  type Row = { id: string; title: string; issue: string; year: number | null; cover_price_cents: number | null; stock_cover: string | null; variant: string | null }
+  type Row = { id: string; title: string; issue: string; year: number | null; cover_price_cents: number | null; stock_cover: string | null; variant: string | null; catalog_filled: string[] | null }
   const mine = (booksQuery.data as Row[]).filter((b) => titleKey(b.title) === key)
   const moving = mine.filter((b) => ticked.has(b.id))
   if (!moving.length) fail('none')
@@ -201,9 +201,11 @@ export async function splitSeries(key: string, form: FormData) {
           .update({
             title,
             title_key: titleKey(title),
-            year: entry && entry.year !== null && b.year === entry.year ? null : b.year,
-            cover_price_cents: entry && !own && entry.cover_price_cents !== null && b.cover_price_cents === entry.cover_price_cents ? null : b.cover_price_cents,
-            stock_cover: entry && entry.cover_url !== null && b.stock_cover === entry.cover_url ? null : b.stock_cover,
+            year: b.catalog_filled?.includes('year') || (entry && entry.year !== null && b.year === entry.year) ? null : b.year,
+            cover_price_cents: b.catalog_filled?.includes('cover') || (entry && !own && entry.cover_price_cents !== null && b.cover_price_cents === entry.cover_price_cents) ? null : b.cover_price_cents,
+            stock_cover: b.catalog_filled?.includes('stock') || (entry && entry.cover_url !== null && b.stock_cover === entry.cover_url) ? null : b.stock_cover,
+            catalog_filled: [],
+            run_year: year,
             // So the run they now belong to is asked about them.
             catalog_checked_at: null,
           })

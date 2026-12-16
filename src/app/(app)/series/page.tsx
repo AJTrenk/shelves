@@ -134,6 +134,15 @@ async function SeriesList({ searchParams }: Props) {
           </span>
         </form>
       ) : null}
+      {typeof query.filed === 'string' && query.filed ? (
+        <p className="note good" id="filed-note" role="status">
+          Saved as <b>{query.filed.slice(0, 140)}</b>.
+          {typeof query.apart === 'string' && query.apart
+            ? ` Its legacy number or the year its series began shows it is a different run from your ${query.apart.slice(0, 120)}, so Longbox filed it as a series of its own.`
+            : ' Longbox filed it with the run it belongs to.'}{' '}
+          Not right? Open the book and edit its title.
+        </p>
+      ) : null}
       {typeof query.split === 'string' && count(query.split) ? (
         <p className="note good" id="split-note" role="status">
           Moved {count(query.split)} {count(query.split) === 1 ? 'book' : 'books'} to a series of their own. Longbox is matching it to the catalog now:

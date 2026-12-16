@@ -19,6 +19,8 @@ export type CatalogSeries = {
   /** Issue numbers in order, with variant covers and reprints folded into one entry. */
   issues: string[]
   issue_count: number
+  /** For a series whose issues carry legacy numbers ("2 (672)"): legacy number minus issue number. */
+  legacy_offset?: number | null
 }
 
 /**
@@ -48,6 +50,17 @@ export function issuesFromDescriptors(descriptors: unknown): string[] {
   return [...seen].slice(0, 5000)
 }
 
+/** "2 (672)" and "3 (673)": the gap of 670 between an issue and its legacy number, when every numbered issue agrees. */
+export function legacyOffset(descriptors: unknown): number | null {
+  const gaps = new Set<number>()
+  for (const d of Array.isArray(descriptors) ? descriptors : []) {
+    const m = typeof d === 'string' ? /^(\d+)\s*\((?:lgy\s*#?\s*)?(\d+)\)/i.exec(d.trim()) : null
+    if (m) gaps.add(Number(m[2]) - Number(m[1]))
+  }
+  const [gap] = gaps
+  return gaps.size === 1 && gap > 0 ? gap : null
+}
+
 export function parseSeries(raw: unknown): CatalogSeries | null {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const id = idFromUrl(r.api_url, 'series')
@@ -67,6 +80,7 @@ export function parseSeries(raw: unknown): CatalogSeries | null {
     format: text(r.publishing_format, 80),
     issues,
     issue_count: issues.length,
+    legacy_offset: legacyOffset(r.issue_descriptors),
   }
 }
 
