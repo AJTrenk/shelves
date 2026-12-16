@@ -23,6 +23,7 @@ export default function AdminPage() {
           <Link className="btn small" href="/admin" aria-current="page">Members</Link>
           <Link className="btn ghost small" href="/admin/books">All books</Link>
           <Link className="btn ghost small" href="/admin/comics">Comics</Link>
+          <Link className="btn ghost small" href="/admin/reports">Reports</Link>
         </nav>
       </section>
       <Suspense fallback={<p className="muted">Loading the dashboard</p>}>
