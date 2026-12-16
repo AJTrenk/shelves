@@ -80,7 +80,7 @@ async function Account({ searchParams }: Props) {
           <div><span className="lbl">Password</span><b><Link href="/account/password">Change password</Link></b></div>
         </div>
         <p className="muted small">
-          Your name, email and phone number are private. Other members only ever see your username, on books you list.
+          Your name, email and phone number are private. Other people only ever see your username, on books you list. A book you list for sale or trade is public: anyone can see the listing, its photo, its grade and your asking price, without logging in.
           Members you connect with can see the books in your collection, but never what you paid or your values.
           Longbox staff can see your details and your collection, to run the site and help you.
         </p>

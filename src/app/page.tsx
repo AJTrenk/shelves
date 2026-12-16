@@ -50,6 +50,7 @@ export default function Home() {
         <div className="wrap">
           <Logo href="/" />
           <div className="pub">
+            <Link className="btn ghost small" href="/marketplace">Marketplace</Link>
             <Link className="btn ghost small" href="/login">Log in</Link>
             <Link className="btn key small" href={SIGNUP}>Sign up free</Link>
           </div>
@@ -70,7 +71,7 @@ export default function Home() {
                 <Link className="btn key" href={SIGNUP}>Start your collection free</Link>
                 <a className="btn ghost" href="#how">See how it works</a>
               </div>
-              <p className="muted small" style={{ marginTop: 14 }}>Free for every member. No subscription.</p>
+              <p className="muted small" style={{ marginTop: 14 }}>Free plan for every member. No card needed to start.</p>
             </div>
             <div className="fan" aria-hidden="true">
               {fan.map((b, i) => (
@@ -185,11 +186,14 @@ export default function Home() {
           </section>
 
           <section className="band">
-            <h2>Free to collect</h2>
+            <h2>Free to start</h2>
             <div className="cols">
               <div>
-                <b>No subscription</b>
-                <p>Catalog as many books as you own, with {PLANS.free.grades} free AI grades every month.</p>
+                <b>A free plan, for good</b>
+                <p>
+                  Catalog as many books as you own, with {PLANS.free.grades} AI grades and {PLANS.free.reads} cover scans every month, at no
+                  charge. Paid plans with more grades and scans each month are on the way for bigger collections.
+                </p>
               </div>
               <div>
                 <b>Yours and private</b>
@@ -197,7 +201,7 @@ export default function Home() {
               </div>
               <div>
                 <b>A fee only if you sell</b>
-                <p>Listing is free. When checkout on Longbox launches, it will take a seller fee on books sold through it. Nothing else.</p>
+                <p>Listing is free on every plan. When checkout on Longbox launches, it will take a seller fee on books sold through it.</p>
               </div>
             </div>
           </section>

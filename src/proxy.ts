@@ -37,8 +37,18 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims.sub)
   const path = request.nextUrl.pathname
 
+  // The Marketplace has a public version at /marketplace and the members' version at /market.
+  // Each kind of visitor is sent to theirs, on the same listing.
   const target =
-    !signedIn && MEMBER_PAGES.test(path) ? '/login' : signedIn && (path === '/' || path === '/login') ? '/home' : null
+    !signedIn && /^\/market(\/|$)/.test(path)
+      ? path.replace(/^\/market/, '/marketplace')
+      : signedIn && /^\/marketplace(\/|$)/.test(path)
+        ? path.replace(/^\/marketplace/, '/market')
+        : !signedIn && MEMBER_PAGES.test(path)
+          ? '/login'
+          : signedIn && (path === '/' || path === '/login')
+            ? '/home'
+            : null
   if (!target) return response
 
   const url = request.nextUrl.clone()
