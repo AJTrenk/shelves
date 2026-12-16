@@ -59,6 +59,20 @@ a { color: inherit }
 .menu-list a:hover { background: var(--paper) }
 .menu-list a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--key) }
 .out { margin: 0; display: flex; gap: 8px; align-items: center }
+/* report a problem, at the foot of every member page */
+.foot { padding-top: 8px; padding-bottom: 28px }
+.report { display: grid; gap: 8px; justify-items: start; max-width: 560px }
+.report-form { width: 100%; padding: 16px }
+.report-form textarea { width: 100% }
+.report-body { white-space: pre-wrap; overflow-wrap: anywhere }
+/* On a wide screen the button stays in the corner, so it is in reach on a long page. On a phone it sits at the foot, clear of the tab bar. */
+@media (min-width: 761px) {
+  .foot { position: fixed; right: 16px; bottom: 16px; z-index: 6; width: auto; max-width: none; margin: 0; padding: 0 }
+  .foot .report { justify-items: end }
+  .foot .report > .btn { background: var(--card); box-shadow: 0 4px 14px rgba(14, 22, 38, .18) }
+  .foot .report-form { width: 380px; box-shadow: 0 10px 28px rgba(14, 22, 38, .25) }
+  .foot .note { background: var(--card); box-shadow: 0 4px 14px rgba(14, 22, 38, .18) }
+}
 .btn.add-book { padding: 6px 14px; margin-right: 6px; white-space: nowrap }
 .tabbar { display: none }
 table.data input.price-in { width: 130px }

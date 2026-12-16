@@ -621,4 +621,17 @@ assert.equal((await db.query('select count(*)::int n from public.book_prices whe
 await as('service_role', null, `delete from public.price_refs where ref_key <> ''`)
 assert.equal((await db.query('select count(*)::int n from public.price_refs')).rows[0].n, 0)
 
+// Problem reports: a member files as themselves and reads their own; only the server changes or removes one.
+await as('authenticated', F, `insert into public.issue_reports (page, body) values ('/series', 'Two runs show as one series')`)
+await fails(as('authenticated', F, `insert into public.issue_reports (reporter_id, page, body) values ('${C}', '/series', 'Filed as someone else')`), /row-level security/)
+await fails(as('authenticated', F, `insert into public.issue_reports (page, body, status) values ('/series', 'Already done', 'done')`), /row-level security/)
+await fails(as('authenticated', F, `insert into public.issue_reports (page, body) values ('/series', 'Hi')`), /check constraint/)
+await fails(as('anon', null, `insert into public.issue_reports (reporter_id, page, body) values ('${F}', '/series', 'From a visitor')`), /permission denied/)
+assert.equal((await as('authenticated', F, 'select body, status from public.issue_reports')).rows.length, 1)
+assert.equal((await as('authenticated', C, 'select * from public.issue_reports')).rows.length, 0)
+await fails(as('authenticated', F, `update public.issue_reports set status = 'done'`), /permission denied/)
+await fails(as('authenticated', F, 'delete from public.issue_reports'), /permission denied/)
+await as('service_role', null, `update public.issue_reports set status = 'done', done_at = now()`)
+assert.equal((await as('authenticated', F, 'select status from public.issue_reports')).rows[0].status, 'done')
+
 console.log('Database rules: all checks passed')

@@ -20,6 +20,7 @@ export default function AdminComicsPage(props: Props) {
           <Link className="btn ghost small" href="/admin">Members</Link>
           <Link className="btn ghost small" href="/admin/books">All books</Link>
           <Link className="btn small" href="/admin/comics" aria-current="page">Comics</Link>
+          <Link className="btn ghost small" href="/admin/reports">Reports</Link>
         </nav>
       </section>
       <Suspense fallback={<p className="muted">Loading comics</p>}>

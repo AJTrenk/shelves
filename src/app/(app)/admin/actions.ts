@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { randomUUID } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import sharp from 'sharp'
@@ -145,4 +146,20 @@ export async function fixPhotos(): Promise<RescanResult> {
     left: count ?? 0,
     error: busy ? 'Claude is busy. Wait a minute, then press the button again.' : failed ? 'The photos could not be checked just now. Try again in a minute.' : null,
   }
+}
+
+/** Marks a member's problem report as dealt with. Admins only. */
+export async function closeReport(id: string) {
+  const { admin } = await requireAdmin()
+  const { error } = await admin.from('issue_reports').update({ status: 'done', done_at: new Date().toISOString() }).eq('id', id)
+  if (error) console.error('closeReport failed', error)
+  refresh()
+}
+
+/** Puts a report back in the queue. Admins only. */
+export async function reopenReport(id: string) {
+  const { admin } = await requireAdmin()
+  const { error } = await admin.from('issue_reports').update({ status: 'open', done_at: null }).eq('id', id)
+  if (error) console.error('reopenReport failed', error)
+  refresh()
 }

@@ -23,6 +23,7 @@ export default function AdminEditBookPage(props: Props) {
           <Link className="btn ghost small" href="/admin">Members</Link>
           <Link className="btn ghost small" href="/admin/books">All books</Link>
           <Link className="btn ghost small" href="/admin/comics">Comics</Link>
+          <Link className="btn ghost small" href="/admin/reports">Reports</Link>
         </nav>
       </section>
       <Suspense fallback={<p className="muted">Loading the book</p>}>
