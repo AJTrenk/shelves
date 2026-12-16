@@ -22,7 +22,7 @@ export type FillOutcome = {
   stopped: 'off' | 'busy' | 'down' | null
 }
 
-type Waiting = { id: string; title: string; issue: string; year: number | null; cover_price_cents: number | null; catalog_checked_at: string | null; photo_front: string | null; stock_cover: string | null; variant: string | null }
+type Waiting = { id: string; title: string; issue: string; year: number | null; cover_price_cents: number | null; catalog_checked_at: string | null; photo_front: string | null; stock_cover: string | null; variant: string | null; catalog_filled: string[] | null }
 
 /** A book the catalog could still help with: a blank year or cover price, or no picture, and not looked up yet. */
 export const needsCatalog = (b: { year?: number | null; cover_price_cents?: number | null; catalog_checked_at?: string | null; photo_front?: string | null; stock_cover?: string | null }) =>
@@ -33,7 +33,7 @@ export async function fillFromCatalog(supabase: SupabaseClient, userId: string, 
   const db = createAdminClient()
   if (!db) return { ...outcome, stopped: 'off' }
   const [books, runs] = await Promise.all([
-    supabase.from('books').select('id, title, issue, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover, variant').eq('owner_id', userId).is('catalog_checked_at', null).limit(5000),
+    supabase.from('books').select('id, title, issue, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover, variant, catalog_filled').eq('owner_id', userId).is('catalog_checked_at', null).limit(5000),
     supabase.from('series_runs').select('title_key, catalog_series_id').eq('owner_id', userId).not('catalog_series_id', 'is', null),
   ])
   if (books.error || runs.error) throw new Error((books.error ?? runs.error)?.message)
@@ -78,7 +78,9 @@ export async function fillFromCatalog(supabase: SupabaseClient, userId: string, 
       const cover = book.cover_price_cents ?? found?.cover_price_cents ?? null
       // The catalog's scan of the cover stands in for a book with no photo. Kept for every book, so it is there if a photo is removed.
       const stock = book.stock_cover ?? found?.cover_url ?? null
-      const { error } = await supabase.from('books').update({ year, cover_price_cents: cover, stock_cover: stock, catalog_checked_at: new Date().toISOString() }).eq('id', book.id).eq('owner_id', userId)
+      // What came from the catalog is remembered, so it can be taken back if the book turns out to be from another run.
+      const filled = [...new Set([...(book.catalog_filled ?? []), ...(year !== book.year ? ['year'] : []), ...(cover !== book.cover_price_cents ? ['cover'] : []), ...(stock !== book.stock_cover ? ['stock'] : [])])]
+      const { error } = await supabase.from('books').update({ year, cover_price_cents: cover, stock_cover: stock, catalog_filled: filled, catalog_checked_at: new Date().toISOString() }).eq('id', book.id).eq('owner_id', userId)
       if (error) throw new Error(error.message)
       outcome.checked++
       outcome.left--

@@ -18,6 +18,8 @@ export function identifiedFrom(d: Record<string, unknown>): GradeResult['identif
   const year = Number(d.year)
   const price = Number(d.coverPriceCents)
   const turns = Number(d.quarterTurns)
+  const legacy = Number(d.legacyNumber)
+  const began = Number(d.seriesYear)
   return {
     title: textOrNull(d.title, 120),
     issue: textOrNull(d.issue, 12)?.replace(/^#/, '') ?? null,
@@ -28,6 +30,9 @@ export function identifiedFrom(d: Record<string, unknown>): GradeResult['identif
     coverPriceCents: Number.isInteger(price) && price >= 1 && price <= 100_000 ? price : null,
     // Quarter turns clockwise the front photo needs to stand upright; 0 when it is fine or was not said.
     turns: turns === 1 || turns === 2 || turns === 3 ? turns : 0,
+    legacy: Number.isInteger(legacy) && legacy >= 1 && legacy <= 99_999 ? legacy : null,
+    // The year the volume began, not the issue's year. No comic series began before 1930 or in the future.
+    runYear: Number.isInteger(began) && began >= 1930 && began <= new Date().getFullYear() + 1 ? began : null,
   }
 }
 

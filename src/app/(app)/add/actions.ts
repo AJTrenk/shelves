@@ -5,6 +5,7 @@ import { after } from 'next/server'
 import { requireUser } from '@/lib/auth'
 import { matchThenFill } from '@/lib/catalog-fill'
 import { isOnScale, tidyMarks, toCents, toDate, tidyPublisher, type SignatureKind } from '@/lib/books'
+import { placeInRun } from '@/lib/run-place'
 import { issueKey, titleKey } from '@/lib/series'
 
 export type NewBook = {
@@ -30,6 +31,9 @@ export type NewBook = {
   certified: boolean
   aiGradeId: string | null
   photos: { front: string | null; back: string | null; spine: string | null }
+  /** The legacy number printed on the cover, and the year the series began, when known. Blank otherwise. */
+  legacy?: string
+  runYear?: string
   /** How many copies of this book to add. Each is saved as its own book. */
   copies?: number
   /** A front cover photo for each copy after the first, so every copy shows its cover. */
@@ -40,12 +44,26 @@ export type NewBook = {
 const MAX_COPIES = 25
 
 /** Saves a book to the member's collection. `error` is a message to show, or null when the book was saved. */
-export async function addBook(input: NewBook): Promise<{ error: string | null }> {
+export async function addBook(input: NewBook): Promise<{ error: string | null; filed?: { title: string; key: string; apart: string } }> {
   const { supabase, userId } = await requireUser()
 
-  const title = input.title.trim().slice(0, 120)
-  if (!title) return { error: 'Add a title first.' }
+  const typed = input.title.trim().slice(0, 120)
+  if (!typed) return { error: 'Add a title first.' }
   const year = parseInt(input.year, 10)
+  const whole = (text: string | undefined, low: number, high: number) => {
+    const n = parseInt(text ?? '', 10)
+    return n >= low && n <= high ? n : null
+  }
+  // A title the member owns more than one run of: the legacy number and the year the series
+  // began say which run this book is from, and it is filed with that run.
+  const placed = await placeInRun(supabase, userId, {
+    title: typed,
+    issue: input.issue.trim().replace(/^#/, '').slice(0, 12) || '1',
+    year: year >= 1900 && year <= 2100 ? year : null,
+    legacy: whole(input.legacy, 1, 99_999),
+    runYear: whole(input.runYear, 1930, 2100),
+  })
+  const title = placed.title.slice(0, 120)
   const useAi = input.grading === 'ai'
   const useOwn = input.grading === 'own'
   if (useAi && !input.aiGradeId) return { error: 'Run Identify and grade first, or pick another grade option.' }
@@ -54,7 +72,7 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
   // A photo path only counts if it sits in this member's own folder.
   const own = (path: string | null) => (path && path.startsWith(`${userId}/`) ? path : null)
 
-  const issue = input.issue.trim().replace(/^#/, '').slice(0, 12) || '1'
+  const issue = placed.issue
   const copies = Math.min(Math.max(Math.trunc(Number(input.copies) || 1), 1), MAX_COPIES)
   const book = {
     owner_id: userId,
@@ -68,6 +86,8 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
     variant: input.variant.trim().slice(0, 60) || null,
     ...tidyMarks(input),
     year: year >= 1900 && year <= 2100 ? year : null,
+    legacy_number: placed.legacy,
+    run_year: placed.runYear,
     // For an AI grade the database fills in the real numbers from the estimate.
     grade: useAi ? 0.5 : useOwn ? input.ownGrade : null,
     grade_source: useAi ? 'ai' : useOwn ? (input.certified ? 'certified' : 'owner') : null,
@@ -99,5 +119,7 @@ export async function addBook(input: NewBook): Promise<{ error: string | null }>
   // catalog, so its missing issues are waiting on the Series page. Never holds up the save.
   after(() => matchThenFill(supabase, userId, titleKey(title), Math.min(copies + 2, 6)))
   refresh()
-  return { error: null }
+  // Tell the member when the book went to a run of its own, or was read as a legacy number.
+  const moved = placed.apart ?? (placed.title !== typed || placed.issue !== (input.issue.trim().replace(/^#/, '').slice(0, 12) || '1') ? typed : null)
+  return moved ? { error: null, filed: { title: `${title} #${issue}`, key: titleKey(title), apart: placed.apart ?? '' } } : { error: null }
 }

@@ -23,7 +23,7 @@ export default function SplitSeriesPage(props: Props) {
   )
 }
 
-type Row = { id: string; title: string; issue: string; variant: string | null; year: number | null; cover_price_cents: number | null; created_at: string }
+type Row = { id: string; title: string; issue: string; variant: string | null; year: number | null; cover_price_cents: number | null; created_at: string; catalog_filled: string[] | null; legacy_number: number | null }
 
 const ERRORS: Record<string, string> = {
   year: 'Enter the year the other run began, as four digits.',
@@ -38,7 +38,7 @@ async function SplitSeries({ searchParams }: Props) {
   const key = typeof query.key === 'string' ? query.key.slice(0, 120) : ''
   if (!key) notFound()
   const [booksQuery, runQuery] = await Promise.all([
-    supabase.from('books').select('id, title, issue, variant, year, cover_price_cents, created_at').eq('owner_id', userId).limit(5000),
+    supabase.from('books').select('id, title, issue, variant, year, cover_price_cents, created_at, catalog_filled, legacy_number').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select('catalog_series_id, catalog:catalog_series(year_began, year_ended, name)').eq('owner_id', userId).eq('title_key', key).maybeSingle(),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)

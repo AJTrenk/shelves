@@ -19,7 +19,7 @@ const SLOTS = [
 type SlotKey = (typeof SLOTS)[number]['key']
 type Photo = { blob: Blob; preview: string }
 
-const BLANK = { title: '', issue: '', publisher: '', variant: '', year: '', coverPrice: '', value: '', paid: '', boughtOn: '' }
+const BLANK = { title: '', issue: '', publisher: '', variant: '', year: '', coverPrice: '', value: '', paid: '', boughtOn: '', legacy: '', runYear: '' }
 
 /** Shrinks a phone photo to a size that uploads fast and that Claude reads well, and stands it upright. */
 async function shrink(file: File): Promise<Photo> {
@@ -136,7 +136,7 @@ export function AddBookForm({
   }
 
   /** Fills in what Claude read from the cover, without overwriting what the member typed. */
-  function fillFrom({ title, issue, publisher, year, variant, coverPriceCents, turns }: GradeResult['identified']) {
+  function fillFrom({ title, issue, publisher, year, variant, coverPriceCents, turns, legacy, runYear }: GradeResult['identified']) {
     // The AI saw the cover lying on its side or upside down: stand the photo up before it is saved.
     if (turns) void standUp(turns)
     setFields((f) => ({
@@ -147,6 +147,8 @@ export function AddBookForm({
       year: f.year || (year ? String(year) : ''),
       variant: f.variant || variant || '',
       coverPrice: f.coverPrice || priceInput(coverPriceCents),
+      legacy: f.legacy || (legacy ? String(legacy) : ''),
+      runYear: f.runYear || (runYear ? String(runYear) : ''),
     }))
     if (variant) setIsVariant(true)
   }
@@ -256,7 +258,7 @@ export function AddBookForm({
         setGradeError(null)
         setReadNote(null)
         setSaving(false)
-        return router.push('/shelf')
+        return router.push(outcome.filed ? `/series?open=${encodeURIComponent(outcome.filed.key)}&filed=${encodeURIComponent(outcome.filed.title)}&apart=${encodeURIComponent(outcome.filed.apart)}` : '/shelf')
       }
       message = outcome.error
     } catch (error) {
@@ -365,6 +367,23 @@ export function AddBookForm({
           </div>
         </div>
         <VariantPicker id="a-variant" on={isVariant} text={fields.variant} onToggle={setIsVariant} onText={(variant) => setFields((f) => ({ ...f, variant }))} />
+        <details className="small" id="a-run" open={Boolean(fields.runYear || fields.legacy)}>
+          <summary>Which run of this series is it?</summary>
+          <p className="muted">
+            Many titles have started again at #1 more than once. If you own two runs with the same title, Longbox uses these to
+            file the book with the right one. Read the cover fills them in when it can; leave them blank if you are not sure.
+          </p>
+          <div className="row2">
+            <div className="field">
+              <label htmlFor="a-run-year">Year the series began</label>
+              <input id="a-run-year" type="number" min={1930} max={2100} placeholder="2024" value={fields.runYear} onChange={set('runYear')} />
+            </div>
+            <div className="field">
+              <label htmlFor="a-legacy">Legacy number on the cover</label>
+              <input id="a-legacy" type="number" min={1} max={99999} placeholder="LGY 672" value={fields.legacy} onChange={set('legacy')} />
+            </div>
+          </div>
+        </details>
         <MarksPicker id="a-marks" value={marks} onChange={setMarks} />
         <div className="row2">
           <div className="field">

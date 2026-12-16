@@ -26,7 +26,7 @@ const SERIES_PER_RUN = 300
 export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKey?: string): Promise<AutoMatchOutcome> {
   const outcome: AutoMatchOutcome = { matched: 0, unsure: 0, left: 0, stopped: null }
   const [books, runs, declines, skips] = await Promise.all([
-    supabase.from('books').select('title, issue, publisher, year, cover_price_cents').eq('owner_id', userId).limit(5000),
+    supabase.from('books').select('title, issue, publisher, year, cover_price_cents, catalog_filled').eq('owner_id', userId).limit(5000),
     supabase.from('series_runs').select('title_key, catalog_series_id').eq('owner_id', userId),
     supabase.from('series_match_declines').select('title_key').eq('owner_id', userId),
     supabase.from('series_skips').select('title_key').eq('owner_id', userId),
@@ -39,7 +39,9 @@ export async function autoMatch(supabase: SupabaseClient, userId: string, onlyKe
     // Series the member is not collecting are not worth a catalog search.
     ...(skips.data ?? []).map((d) => d.title_key as string),
   ])
-  const owned = ownedBySeries(books.data ?? [], issueKey)
+  // A year or price the catalog wrote on a book is left out: it would only confirm the match it came from.
+  const own = ((books.data ?? []) as { title: string; issue: string; publisher: string | null; year: number | null; cover_price_cents: number | null; catalog_filled: string[] | null }[]).map((b) => ({ ...b, year: b.catalog_filled?.includes('year') ? null : b.year, cover_price_cents: b.catalog_filled?.includes('cover') ? null : b.cover_price_cents }))
+  const owned = ownedBySeries(own, issueKey)
   const todo = [...owned.keys()].filter((key) => !skip.has(key) && (!onlyKey || key === onlyKey)).slice(0, SERIES_PER_RUN)
   let fresh = 0
 
