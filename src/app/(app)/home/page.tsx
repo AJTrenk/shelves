@@ -15,7 +15,7 @@ import { collectionGrowth } from '@/lib/growth'
 import { isNewTo, loadOffers } from '@/lib/offers'
 import { photoUrl } from '@/lib/env'
 import { loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/releases'
-import { issueKey, issueNumber, titleKey } from '@/lib/series'
+import { issueKey, issueNumber, splitVolume, titleKey } from '@/lib/series'
 import { createAdminClient } from '@/lib/supabase/server'
 import { boughtRelease } from './actions'
 
@@ -82,7 +82,8 @@ async function Dashboard() {
   const { count, worth, total, end: now } = collectionGrowth(books)
 
   // The series this member follows: every series they own a book from, and every one they track.
-  const following = new Set([...books.map((b) => titleKey(b.title)), ...((runsQuery.data ?? []) as { title: string }[]).map((r) => titleKey(r.title))])
+  // A title that names its run ("Iron Man (2024)") follows the series by its plain name too.
+  const following = new Set([...books.map((b) => b.title), ...((runsQuery.data ?? []) as { title: string }[]).map((r) => r.title)].flatMap((title) => [titleKey(title), titleKey(splitVolume(title).base)]))
   // Less the ones they have said they are not collecting.
   for (const key of skipped) following.delete(key)
   const calendarOn = releasesOn()

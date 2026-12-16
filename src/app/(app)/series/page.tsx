@@ -4,11 +4,11 @@ import { Suspense } from 'react'
 import { SubmitButton } from '@/components/submit-button'
 import { requireUser } from '@/lib/auth'
 import { savedCandidates } from '@/lib/catalog'
-import { needsCatalog } from '@/lib/catalog-fill'
+import { keptIssues, needsCatalog } from '@/lib/catalog-fill'
 import { loadSeries, loadWishlist, wishKey } from '@/lib/collection'
 import type { CatalogSeries } from '@/lib/gcd-parse'
 import { ownedBySeries, pickSeries } from '@/lib/match'
-import { formatRanges, issueKey, MAX_RUN, seriesAnchor, type Series } from '@/lib/series'
+import { formatRanges, fromAnotherRun, issueKey, MAX_RUN, seriesAnchor, splitVolume, titleKey, type Series } from '@/lib/series'
 import { trackSeries } from '../catalog/actions'
 import { checkForNewIssues, clearRun, fillMyBooks, matchMySeries, saveRun, skipSeries, unmatchCatalog, unskipSeries, wishMissing } from './actions'
 
@@ -52,10 +52,19 @@ async function SeriesList({ searchParams }: Props) {
 
   // For series with no catalog match yet: the catalog series it could be, from searches Longbox already holds.
   const unmatched = series.filter((s) => !s.catalog && s.books.length)
-  const [saved, declines] = await Promise.all([
+  const [saved, declines, kept] = await Promise.all([
     savedCandidates(unmatched.map((s) => s.key)),
     supabase.from('series_match_declines').select('title_key').eq('owner_id', userId),
+    keptIssues(series.flatMap((s) => (s.catalog ? [s.catalog.id] : []))),
   ])
+  // Books that cannot be the matched series' issue, by year or cover price: usually another run of the same title.
+  const misfits = new Map<string, number>()
+  for (const s of series) {
+    if (!s.catalog) continue
+    const entries = kept.get(s.catalog.id)
+    const odd = s.books.filter((b) => titleKey(b.title) === s.key && fromAnotherRun(b, entries?.get(issueKey(b.issue)), s.catalog)).length
+    if (odd && s.books.length > 1) misfits.set(s.key, odd)
+  }
   // Series Longbox has not yet tried to match: never searched, and not one whose match the member removed.
   const declined = new Set((declines.data ?? []).map((d) => d.title_key as string))
   const untried = unmatched.filter((s) => s.key.length >= 2 && !saved.has(s.key) && !declined.has(s.key))
@@ -125,6 +134,12 @@ async function SeriesList({ searchParams }: Props) {
           </span>
         </form>
       ) : null}
+      {typeof query.split === 'string' && count(query.split) ? (
+        <p className="note good" id="split-note" role="status">
+          Moved {count(query.split)} {count(query.split) === 1 ? 'book' : 'books'} to a series of their own. Longbox is matching it to the catalog now:
+          if it still says unmatched in a minute, press Match my series to the catalog.
+        </p>
+      ) : null}
       {typeof query.filled === 'string' ? (
         <p className="note good" id="fill-note" role="status">
           {count(query.filled) ? `Filled in the year or cover price on ${count(query.filled)} ${count(query.filled) === 1 ? 'book' : 'books'} from the catalog.` : 'The catalog had nothing new for the books it looked at.'}
@@ -144,7 +159,7 @@ async function SeriesList({ searchParams }: Props) {
       ) : null}
       <section className="series-list">
         {series.map((s) => (
-          <SeriesBlock key={s.key} s={s} wanted={wanted} open={s.key === open || s.alsoFiledAs.some((t) => t.key === open)} suggestions={suggestions.get(s.key) ?? []} />
+          <SeriesBlock key={s.key} s={s} wanted={wanted} open={s.key === open || s.alsoFiledAs.some((t) => t.key === open)} suggestions={suggestions.get(s.key) ?? []} misfits={misfits.get(s.key) ?? 0} />
         ))}
       </section>
       {skipped.length ? (
@@ -182,12 +197,16 @@ async function SeriesList({ searchParams }: Props) {
 
 const years = (c: { year_began: number | null; year_ended: number | null }) => (c.year_began ? `${c.year_began} to ${c.year_ended ?? 'now'}` : null)
 
-function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<string>; open: boolean; suggestions: CatalogSeries[] }) {
+function SeriesBlock({ s, wanted, open, suggestions, misfits }: { s: Series; wanted: Set<string>; open: boolean; suggestions: CatalogSeries[]; misfits: number }) {
   const percent = s.total ? Math.round((s.have / s.total) * 100) : 0
   const toWish = s.missing.filter((issue) => !wanted.has(wishKey(s.key, issue)))
   const ranged = s.hasGoal && s.first !== null
   const c = s.catalog
-  const matchLink = `/catalog?q=${encodeURIComponent(s.title)}&for=${encodeURIComponent(s.key)}&title=${encodeURIComponent(s.title)}`
+  // A title that names its run ("Iron Man (2024)") is looked for by its name and that year.
+  const volume = splitVolume(s.title)
+  const matchLink = `/catalog?q=${encodeURIComponent(volume.base)}${volume.year ? `&year=${volume.year}` : ''}&for=${encodeURIComponent(s.key)}&title=${encodeURIComponent(s.title)}`
+  const splitLink = `/series/split?key=${encodeURIComponent(s.key)}`
+  const ownTitle = s.books.filter((b) => titleKey(b.title) === s.key).length
   return (
     <details className="panel series" id={seriesAnchor(s.key)} open={open}>
       <summary>
@@ -204,6 +223,7 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
           </span>
         ) : null}
         {!s.catalog && suggestions.length ? <span className="chip sale">Choose series</span> : null}
+        {misfits ? <span className="chip sale">Two runs?</span> : null}
         {s.total === 0 ? (
           <span className="chip quiet">No numbered issues</span>
         ) : s.missing.length ? (
@@ -311,6 +331,12 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
 
         {s.books.length ? (
           <div className="stack">
+            {misfits ? (
+              <p className="note two-runs">
+                {misfits === 1 ? 'One of these books does' : `${misfits} of these books do`} not fit this series by year or cover price.
+                {' '}You may have two runs of {volume.base} filed as one. <Link href={splitLink}>Split into two runs</Link>
+              </p>
+            ) : null}
             <p className="lbl">You own</p>
             <div className="issues">
               {s.books.map((b) => (
@@ -322,6 +348,7 @@ function SeriesBlock({ s, wanted, open, suggestions }: { s: Series; wanted: Set<
                 List {s.books.length === 1 ? 'this book' : `all ${s.books.length} books`} for sale
               </Link>
               <Link className="btn ghost small" href={`/add/run?${new URLSearchParams({ title: s.title, ...(s.books[0]?.publisher ? { publisher: s.books[0].publisher } : {}) })}`}>Add more issues</Link>
+              {ownTitle > 1 ? <Link className="btn ghost small" href={splitLink}>Split into two runs</Link> : null}
               <button className="btn ghost small" type="submit" formAction={skipSeries.bind(null, s.key)}>Not collecting this series</button>
             </form>
           </div>
