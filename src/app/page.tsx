@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { Cover, DefectList, Logo, Stamp } from '@/components/book-bits'
@@ -7,6 +8,9 @@ import { PLANS, bookName, formatGrade, money, type Defect } from '@/lib/books'
 // is an illustration, and the page says so.
 
 const SIGNUP = '/login?mode=signup'
+
+// The one address search engines should file this page under.
+export const metadata: Metadata = { alternates: { canonical: '/' } }
 
 const fan = [
   { title: 'The Walking Dead', issue: '1', publisher: 'Image', year: 2003, grade: 9.4 },

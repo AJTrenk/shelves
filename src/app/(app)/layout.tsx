@@ -1,9 +1,13 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { Logo } from '@/components/book-bits'
 import { Links, NavLinks } from '@/components/nav-links'
 import { ReportIssue } from '@/components/report-issue'
 import { logout } from '@/app/login/actions'
+
+// Member pages are private: search engines are told not to list them.
+export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 // Frame for the member pages. proxy.ts keeps logged-out visitors away, and
 // each page checks the login again before it reads any data.

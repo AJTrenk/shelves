@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isConfigured, supabaseKey, supabaseUrl } from '@/lib/env'
+import { OLD_HOSTS, SITE_URL } from '@/lib/site'
 
 const MEMBER_PAGES = /^\/(shelf|series|wishlist|catalog|account|add|book|market|admin|connections|member|home|offers)(\/|$)/
 
@@ -8,6 +9,11 @@ const MEMBER_PAGES = /^\/(shelf|series|wishlist|catalog|account|add|book|market|
 // are not logged in away from member pages, and sends members who open the
 // home or login page straight to their collection.
 export async function proxy(request: NextRequest) {
+  // The address Longbox had before its own domain: every request is sent on to the same page there,
+  // for good, so old links and bookmarks keep working and search engines see one site.
+  const host = (request.headers.get('host') ?? '').toLowerCase()
+  if (OLD_HOSTS.includes(host)) return NextResponse.redirect(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, SITE_URL), 308)
+
   if (!isConfigured) return NextResponse.next({ request })
 
   let response = NextResponse.next({ request })
