@@ -328,7 +328,7 @@ async function BookDetail({ params, searchParams }: Props) {
             <p className="muted small">Optional. Leave both boxes empty to keep the book to yourself.</p>
             <label className="check">
               <input type="checkbox" name="for_sale" defaultChecked={b.for_sale} />
-              <span><b>For sale</b><br /><span className="muted">Shown in the marketplace with your asking price.</span></span>
+              <span><b>For sale</b><br /><span className="muted">Shown in the Marketplace with your asking price. Anyone can see it, logged in or not.</span></span>
             </label>
             <div className="field">
               <label htmlFor="l-ask">Asking price ($)</label>
@@ -336,7 +336,7 @@ async function BookDetail({ params, searchParams }: Props) {
             </div>
             <label className="check">
               <input type="checkbox" name="for_trade" defaultChecked={b.for_trade} />
-              <span><b>Open to trades</b><br /><span className="muted">Shown in the marketplace as available to swap.</span></span>
+              <span><b>Open to trades</b><br /><span className="muted">Shown in the Marketplace as available to swap. Anyone can see it, logged in or not.</span></span>
             </label>
             <p className="note">
               Listing is free. Other members see the photo, grade and asking price, never your value estimate or what

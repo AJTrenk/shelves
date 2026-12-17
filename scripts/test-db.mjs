@@ -104,7 +104,8 @@ assert.ok(!('paid_cents' in listed[0]) && !('value_cents' in listed[0]))
 assert.equal((await as('authenticated', B, 'select count(*)::int n from public.books')).rows[0].n, 0)
 assert.equal((await as('authenticated', B, `update public.books set title = 'x' returning id`)).rows.length, 0)
 assert.equal((await as('authenticated', B, `delete from public.books returning id`)).rows.length, 0)
-await fails(as('anon', null, 'select * from public.listings'), /permission denied/)
+// Since the Marketplace went public, a visitor may read listings (and only listings: see the end of this file).
+assert.ok((await as('anon', null, 'select id from public.listings')).rows.length >= 0)
 assert.equal((await as('anon', null, 'select count(*)::int n from public.books')).rows[0].n, 0)
 
 // Taking a book off sale clears the price.
@@ -633,5 +634,16 @@ await fails(as('authenticated', F, `update public.issue_reports set status = 'do
 await fails(as('authenticated', F, 'delete from public.issue_reports'), /permission denied/)
 await as('service_role', null, `update public.issue_reports set status = 'done', done_at = now()`)
 assert.equal((await as('authenticated', F, 'select status from public.issue_reports')).rows[0].status, 'done')
+
+// The Marketplace is public: a visitor with no login can read listings, and nothing else about a collection.
+const listedNow = (await db.query('select count(*)::int n from public.listings')).rows[0].n
+assert.equal((await as('anon', null, 'select id, seller, title, ask_cents from public.listings')).rows.length, listedNow)
+assert.equal((await as('anon', null, 'select * from public.books')).rows.length, 0)
+for (const hidden of ['connection_books', 'book_prices', 'series_runs', 'wishlist']) {
+  // Either the visitor may not read the table at all, or its rules show them no rows.
+  const seen = await as('anon', null, `select * from public.${hidden}`).then((r) => r.rows.length, () => 0)
+  assert.equal(seen, 0, `a visitor can read ${hidden}`)
+}
+await fails(as('anon', null, `update public.listings set ask_cents = 1`), /permission denied|cannot update view/)
 
 console.log('Database rules: all checks passed')
