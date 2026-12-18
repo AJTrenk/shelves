@@ -5,6 +5,7 @@ import { GcdError, getGcdIssue, getGcdIssueIds } from '@/lib/gcd'
 import type { CatalogIssue } from '@/lib/gcd-parse'
 import { fromAnotherRun, issueKey, titleKey } from '@/lib/series'
 import { createAdminClient } from '@/lib/supabase/server'
+import { allRows } from '@/lib/supabase/all-rows'
 
 // Fills in the year and original cover price a member left blank, from the
 // catalog, for books in a series that is matched to it. Each book is looked up
@@ -33,7 +34,7 @@ export async function fillFromCatalog(supabase: SupabaseClient, userId: string, 
   const db = createAdminClient()
   if (!db) return { ...outcome, stopped: 'off' }
   const [books, runs] = await Promise.all([
-    supabase.from('books').select('id, title, issue, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover, variant, catalog_filled').eq('owner_id', userId).is('catalog_checked_at', null).limit(5000),
+    allRows((from, to) => supabase.from('books').select('id, title, issue, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover, variant, catalog_filled').eq('owner_id', userId).is('catalog_checked_at', null).order('id').range(from, to)),
     supabase.from('series_runs').select('title_key, catalog_series_id').eq('owner_id', userId).not('catalog_series_id', 'is', null),
   ])
   if (books.error || runs.error) throw new Error((books.error ?? runs.error)?.message)

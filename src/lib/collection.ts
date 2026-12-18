@@ -1,6 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildSeries, type Run, type SeriesBook } from '@/lib/series'
+import { allRows } from '@/lib/supabase/all-rows'
 
 export type Wish = {
   id: string
@@ -22,7 +23,7 @@ export const RUN_COLUMNS =
 /** The member's books grouped into series, with missing issues worked out. */
 export async function loadSeries(supabase: SupabaseClient, userId: string) {
   const [books, runs, skipped] = await Promise.all([
-    supabase.from('books').select('id, title, issue, publisher, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover, variant, catalog_filled, legacy_number').eq('owner_id', userId).limit(5000),
+    allRows((from, to) => supabase.from('books').select('id, title, issue, publisher, year, cover_price_cents, catalog_checked_at, photo_front, stock_cover, variant, catalog_filled, legacy_number').eq('owner_id', userId).order('id').range(from, to)),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
     loadSkippedSeries(supabase, userId),
   ])
@@ -53,7 +54,7 @@ export async function loadWishlist(supabase: SupabaseClient, userId: string) {
  * database only lets a member read prices for books they own.
  */
 export async function loadLongboxPrices(supabase: SupabaseClient) {
-  const { data, error } = await supabase.from('book_prices').select('book_id, cents').limit(5000)
+  const { data, error } = await allRows((from, to) => supabase.from('book_prices').select('book_id, cents').order('book_id').range(from, to))
   if (error) console.error('book_prices read failed', error)
   return new Map(((data ?? []) as { book_id: string; cents: number }[]).map((p) => [p.book_id, p.cents]))
 }

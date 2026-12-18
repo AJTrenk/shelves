@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth'
 import { markLabels, type Book } from '@/lib/books'
 import { loadConnections, standing } from '@/lib/connections'
 import { photoUrl } from '@/lib/env'
+import { allRows } from '@/lib/supabase/all-rows'
 
 export const metadata: Metadata = { title: 'A member’s collection' }
 
@@ -60,12 +61,15 @@ async function Member({ params }: Props) {
     )
   }
 
-  const { data, error } = await supabase
-    .from('connection_books')
-    .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, stock_cover')
-    .eq('owner_id', member.id)
-    .order('created_at', { ascending: false })
-    .limit(5000)
+  const { data, error } = await allRows((from, to) =>
+    supabase
+      .from('connection_books')
+      .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, ask_cents, for_trade, photo_front, stock_cover')
+      .eq('owner_id', member.id)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  )
   if (error) throw new Error(error.message)
   const books: GridBook[] = (data as Shown[]).map((b) => ({
     id: b.id,

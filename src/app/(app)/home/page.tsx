@@ -18,6 +18,7 @@ import { loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/r
 import { issueKey, issueNumber, splitVolume, titleKey } from '@/lib/series'
 import { createAdminClient } from '@/lib/supabase/server'
 import { boughtRelease } from './actions'
+import { allRows } from '@/lib/supabase/all-rows'
 
 export const metadata: Metadata = { title: 'Home' }
 
@@ -78,7 +79,7 @@ const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(
 async function Dashboard() {
   const { supabase, userId } = await requireUser()
   const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped, follows, offers] = await Promise.all([
-    supabase.from('books').select('id, title, issue, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').limit(5000),
+    allRows((from, to) => supabase.from('books').select('id, title, issue, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').order('id').range(from, to)),
     supabase.from('series_runs').select('title').eq('owner_id', userId).limit(2000),
     loadWishlist(supabase, userId),
     supabase.from('listings').select(LISTING_COLUMNS).neq('owner_id', userId).order('updated_at', { ascending: false }).limit(1000),

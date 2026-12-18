@@ -8,6 +8,7 @@ import { bookPaid, bookValue, markLabels, money, type Book } from '@/lib/books'
 import { loadLongboxPrices, loadSkippedSeries, RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
+import { allRows } from '@/lib/supabase/all-rows'
 
 export const metadata: Metadata = { title: 'My collection' }
 
@@ -27,12 +28,16 @@ type Row = Pick<
 async function Shelf() {
   const { supabase, userId } = await requireUser()
   const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped] = await Promise.all([
-    supabase
-      .from('books')
-      .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front, stock_cover')
-      .eq('owner_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(5000),
+    // Newest first. Books added together share a time, so the id settles their order between pages.
+    allRows((from, to) =>
+      supabase
+        .from('books')
+        .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front, stock_cover')
+        .eq('owner_id', userId)
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+    ),
     aiGrades(supabase, userId),
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
