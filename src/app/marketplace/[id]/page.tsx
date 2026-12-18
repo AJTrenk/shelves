@@ -8,6 +8,7 @@ import { bookName, formatGrade, markLabels, money, SOURCE_LABEL, variantLabel, t
 import { photoUrl } from '@/lib/env'
 import { SITE_URL } from '@/lib/site'
 import { createClient } from '@/lib/supabase/server'
+import { SiteFooter } from '@/components/legal'
 
 // One listing, as anyone can see it with no login. Offers and messages need an account.
 
@@ -51,6 +52,7 @@ export default function PublicListingPage(props: Props) {
           <ListingView {...props} />
         </Suspense>
       </main>
+      <SiteFooter />
     </>
   )
 }

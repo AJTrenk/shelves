@@ -324,6 +324,21 @@ table.data .r { text-align: right }
 .closer { text-align: center; display: grid; gap: 16px; justify-items: center; padding: 8px 0 }
 .lp-foot { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px }
 
+/* the policy pages, and the policy links at the foot of every public page */
+.legal { max-width: 74ch; width: 100%; margin: 0 auto; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) }
+.legal section { display: grid; gap: 10px; scroll-margin-top: 76px }
+.legal h2 { font-size: 20px }
+.legal p, .legal li { line-height: 1.6 }
+.legal ul, .legal ol { margin: 0; padding-left: 20px; display: grid; gap: 6px }
+.legal a { text-decoration-color: var(--key); text-decoration-thickness: 2px; text-underline-offset: 3px }
+.legal-lede { display: grid; gap: 8px; border-left: 4px solid var(--key); padding-left: 14px; margin-top: 6px }
+.legal-toc { display: grid; gap: 8px }
+.legal-toc ol { display: block; columns: 2; column-gap: 28px }
+.legal-toc li { break-inside: avoid; margin-bottom: 4px }
+.site-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); margin-top: 36px; padding-top: 16px; padding-bottom: 28px; font-size: 13px }
+.site-foot nav { display: flex; flex-wrap: wrap; gap: 6px 16px }
+@media (max-width: 560px) { .legal-toc ol { columns: 1 } }
+
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none }
   .cover { transition: none }

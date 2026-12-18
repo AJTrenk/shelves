@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { Cover, DefectList, Logo, Stamp } from '@/components/book-bits'
 import { PLANS, bookName, formatGrade, money, type Defect } from '@/lib/books'
+import { SiteFooter } from '@/components/legal'
 
 // The home page a visitor sees before logging in. Every book and number on it
 // is an illustration, and the page says so.
@@ -212,11 +213,10 @@ export default function Home() {
             <Link className="btn key" href={SIGNUP}>Start your collection free</Link>
           </section>
 
-          <p className="lp-foot muted">
-            Longbox. Your collection. Connected. The books and prices on this page are examples, not market prices.
-          </p>
+          <p className="muted small" style={{ textAlign: 'center' }}>The books and prices on this page are examples, not market prices.</p>
         </div>
       </main>
+      <SiteFooter />
     </>
   )
 }

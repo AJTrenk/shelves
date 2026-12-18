@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useActionState } from 'react'
+import { LEGAL } from '@/lib/legal'
 import { login, signup, type AuthState } from './actions'
 
 export function LoginForm() {
@@ -74,6 +75,15 @@ function Form({ isSignup, linkFailed, confirmed }: { isSignup?: boolean; linkFai
             />
             {isSignup ? <span className="muted small">At least 8 characters.</span> : <Link className="small" href="/forgot">Forgot your password?</Link>}
           </div>
+          {isSignup ? (
+            <label className="check" htmlFor="agree">
+              <input id="agree" name="agree" type="checkbox" required defaultChecked={state.agreed} />
+              <span className="small">
+                I am {LEGAL.minAge} or older, and I agree to the <Link href="/terms" target="_blank">Terms of use</Link> and
+                the <Link href="/privacy" target="_blank">Privacy policy</Link>.
+              </span>
+            </label>
+          ) : null}
           <div>
             <button className="btn key" type="submit" disabled={pending}>
               {pending ? 'One moment' : isSignup ? 'Create my account' : 'Log in'}
