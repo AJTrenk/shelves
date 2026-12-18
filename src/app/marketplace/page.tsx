@@ -7,6 +7,7 @@ import { PublicHeader } from '@/components/public-header'
 import { bookName, money, variantLabel } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
 import { createClient } from '@/lib/supabase/server'
+import { SiteFooter } from '@/components/legal'
 
 // The Marketplace as anyone can see it, with no login: every book a member
 // has listed for sale or trade. Making an offer, following a listing and
@@ -39,6 +40,7 @@ export default function PublicMarketplace(props: Props) {
           <Listings {...props} />
         </Suspense>
       </main>
+      <SiteFooter />
     </>
   )
 }

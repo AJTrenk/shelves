@@ -4,9 +4,10 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { tidyPhone } from '@/lib/books'
 import { isConfigured } from '@/lib/env'
+import { LEGAL } from '@/lib/legal'
 import { createClient } from '@/lib/supabase/server'
 
-export type AuthState = { error?: string; notice?: string; email?: string; handle?: string; name?: string; phone?: string }
+export type AuthState = { error?: string; notice?: string; email?: string; handle?: string; name?: string; phone?: string; agreed?: boolean }
 
 const NOT_READY = 'Accounts are not switched on yet. Check back soon.'
 
@@ -39,7 +40,8 @@ export async function signup(_prev: AuthState, form: FormData): Promise<AuthStat
   const name = String(form.get('name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 80)
   const phoneTyped = String(form.get('phone') ?? '').trim().slice(0, 30)
   const phone = tidyPhone(phoneTyped)
-  const back = { email, handle, name, phone: phoneTyped }
+  const agreed = form.get('agree') === 'on'
+  const back = { email, handle, name, phone: phoneTyped, agreed }
   if (!isConfigured) return { error: NOT_READY, ...back }
   if (name.length < 2) return { error: 'Enter your name.', ...back }
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'Enter a valid email address.', ...back }
@@ -48,6 +50,8 @@ export async function signup(_prev: AuthState, form: FormData): Promise<AuthStat
     return { error: 'Pick a username of 3 to 24 letters, numbers or underscores.', ...back }
   }
   if (password.length < 8) return { error: 'Use a password of at least 8 characters.', ...back }
+  // The tick box on the form: old enough, and the terms and privacy policy accepted.
+  if (!agreed) return { error: `Tick the box to confirm you are ${LEGAL.minAge} or older and agree to the terms and privacy policy.`, ...back }
 
   const supabase = await createClient()
   const { data: free } = await supabase.rpc('handle_available', { p_handle: handle })
