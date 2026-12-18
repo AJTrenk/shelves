@@ -58,6 +58,21 @@ const toGrid = (l: Offer, followed?: Map<string, Follow>): GridBook => ({
 })
 
 /** "Wednesday, Dec 9", for a date like "2026-12-09". */
+const noon = (d: string) => new Date(`${d}T12:00:00Z`)
+const part = (d: string, options: Intl.DateTimeFormatOptions) => noon(d).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
+/** The Monday of the week a day falls in, as "2026-12-14". */
+const mondayOf = (d: string) => {
+  const day = noon(d)
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7))
+  return day.toISOString().slice(0, 10)
+}
+/** "Dec 14 to 20", or "Dec 28 to Jan 3" across a month end. */
+const weekRange = (monday: string) => {
+  const sunday = noon(monday)
+  sunday.setUTCDate(sunday.getUTCDate() + 6)
+  const end = sunday.toISOString().slice(0, 10)
+  return `${part(monday, { month: 'short', day: 'numeric' })} to ${part(end, monday.slice(5, 7) === end.slice(5, 7) ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`
+}
 const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
 async function Dashboard() {
@@ -96,8 +111,15 @@ async function Dashboard() {
   // Issues on the calendar the member already has, so "I bought it" is not offered twice.
   const have = new Set(books.map((b) => `${titleKey(b.title)}#${issueKey(b.issue)}`))
   const today = new Date().toISOString().slice(0, 10)
-  const byDay = new Map<string, Release[]>()
-  for (const r of releases.slice(0, 60)) byDay.set(r.d, [...(byDay.get(r.d) ?? []), r])
+  // The calendar, a week at a time (weeks start on Monday), and within a week by the day issues reach shops.
+  const weeks = new Map<string, Map<string, Release[]>>()
+  for (const r of releases.slice(0, 200)) {
+    const monday = mondayOf(r.d)
+    if (!weeks.has(monday)) weeks.set(monday, new Map())
+    const days = weeks.get(monday)!
+    days.set(r.d, [...(days.get(r.d) ?? []), r])
+  }
+  const thisMonday = mondayOf(today)
 
   // Wishlist books another member has listed.
   const wanted = new Set(wishes.map((w) => wishKey(w.title_key, w.issue)))
@@ -155,32 +177,53 @@ async function Dashboard() {
       </section>
 
       <section className="panel stack" id="releases">
-        <h2>New and coming out in your series</h2>
+        <h2>Coming soon in your series</h2>
         {!calendarOn ? (
           <p className="muted">The release calendar is not switched on yet. When it is, new issues in the series you collect will be listed here by the day they reach the shops.</p>
-        ) : byDay.size ? (
-          <>
-            {[...byDay].map(([d, issues]) => (
-              <div key={d} className="stack">
-                <h3>{releaseDay(d)}{d <= today ? <span className="chip ok" style={{ marginLeft: 8 }}>Out now</span> : null}</h3>
-                <ul className="rows" style={{ marginTop: 0 }}>
-                  {issues.map((r) => (
-                    <li key={`${r.k}#${r.y}#${r.n}`}>
-                      <div><b>{r.s} #{r.n}</b>{r.y ? <span className="muted small"> {r.y} series</span> : null}</div>
-                      {have.has(`${r.k}#${issueKey(r.n)}`) ? (
-                        <span className="chip ok">In your collection</span>
-                      ) : (
-                        <form className="acts" action={boughtRelease.bind(null, { title: r.s, issue: r.n, year: Number((r.c ?? r.d).slice(0, 4)) })}>
-                          <SubmitButton className="btn small" busy="Adding">I bought it</SubmitButton>
-                          <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
-                        </form>
-                      )}
-                    </li>
+        ) : weeks.size ? (
+          <div className="weeks">
+            {[...weeks].map(([monday, days], i) => {
+              const count = [...days.values()].reduce((n, list) => n + list.length, 0)
+              const gap = Math.round((noon(monday).getTime() - noon(thisMonday).getTime()) / (7 * 86_400_000))
+              return (
+                // One week open at a time, so the list stays short on a phone. The first week starts open.
+                <details className="week" key={monday} name="release-week" open={i === 0}>
+                  <summary>
+                    <span className="week-name">{gap <= 0 ? 'This week' : gap === 1 ? 'Next week' : `Week of ${part(monday, { month: 'short', day: 'numeric' })}`}</span>
+                    <span className="muted small">{weekRange(monday)}</span>
+                    <span className="chip">{count === 1 ? '1 issue' : `${count} issues`}</span>
+                  </summary>
+                  {[...days].map(([d, issues]) => (
+                    <div className="cal-day" key={d}>
+                      <div className={d <= today ? 'cal-tile out' : 'cal-tile'} aria-hidden="true">
+                        <small>{part(d, { weekday: 'short' })}</small>
+                        <b>{part(d, { day: 'numeric' })}</b>
+                        <small>{part(d, { month: 'short' })}</small>
+                      </div>
+                      <div className="cal-list">
+                        <h3 className="cal-date">{releaseDay(d)}{d <= today ? <span className="chip ok" style={{ marginLeft: 8 }}>Out now</span> : null}</h3>
+                        <ul className="rows">
+                          {issues.map((r) => (
+                            <li key={`${r.k}#${r.y}#${r.n}`}>
+                              <div><b>{r.s} #{r.n}</b>{r.y ? <span className="muted small"> {r.y} series</span> : null}</div>
+                              {have.has(`${r.k}#${issueKey(r.n)}`) ? (
+                                <span className="chip ok">In your collection</span>
+                              ) : (
+                                <form className="acts" action={boughtRelease.bind(null, { title: r.s, issue: r.n, year: Number((r.c ?? r.d).slice(0, 4)) })}>
+                                  <SubmitButton className="btn small" busy="Adding">I bought it</SubmitButton>
+                                  <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
+                                </form>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
                   ))}
-                </ul>
-              </div>
-            ))}
-          </>
+                </details>
+              )
+            })}
+          </div>
         ) : (
           <p className="muted">
             {ready
@@ -190,7 +233,7 @@ async function Dashboard() {
         )}
         {calendarOn ? (
           <p className="muted small">
-            This week and the four after it, for every series you own a book from or track on the Series page. I bought it adds the issue to your collection, bought today. Release dates from{' '}
+            New issues in every series you own a book from or track, by the day they reach shops. Tap a week to open it. Release dates from{' '}
             <a href="https://metron.cloud" target="_blank" rel="noreferrer">Metron</a>, licensed under{' '}
             <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Dates can move.
           </p>
