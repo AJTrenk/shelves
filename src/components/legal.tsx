@@ -2,9 +2,14 @@ import Link from 'next/link'
 import { Logo } from '@/components/book-bits'
 import { LEGAL } from '@/lib/legal'
 
-/** The contact address, as a link that opens the visitor's mail app. */
-export function LegalEmail() {
-  return <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>
+/**
+ * How to reach Longbox, as the end of a sentence: "write to name@site" once a
+ * contact address is set, and the "Report a problem" button until then.
+ * With `cap` it starts the sentence.
+ */
+export function Reach({ cap }: { cap?: boolean }) {
+  if (LEGAL.email) return <>{cap ? 'Write' : 'write'} to <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a></>
+  return <>{cap ? 'Use' : 'use'} the &quot;Report a problem&quot; button at the foot of any member page</>
 }
 
 /** The links at the foot of every public page: the policies and the way to reach Longbox. */

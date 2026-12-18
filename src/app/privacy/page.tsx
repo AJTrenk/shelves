@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { LegalEmail, LegalPage, type LegalSection } from '@/components/legal'
-import { LEGAL } from '@/lib/legal'
+import { LegalPage, Reach, type LegalSection } from '@/components/legal'
+import { LEGAL, WHO } from '@/lib/legal'
 
 // What Longbox collects, who sees it and what a member can do about it.
 // Every statement here describes what the site does today. When the site
@@ -20,11 +20,18 @@ const sections: LegalSection[] = [
     title: 'Who runs Longbox',
     body: (
       <>
-        <p>
-          Longbox is the website at uselongbox.com. It is run by {LEGAL.operator}, in {LEGAL.state}, United States. In this policy
-          &quot;Longbox&quot;, &quot;we&quot; and &quot;us&quot; mean {LEGAL.operator}.
-        </p>
-        <p>For anything about your privacy, write to <LegalEmail />.</p>
+        {LEGAL.operator ? (
+          <p>
+            Longbox is the website at uselongbox.com. It is run by {LEGAL.operator}, in {LEGAL.state}, United States. In this policy
+            &quot;Longbox&quot;, &quot;we&quot; and &quot;us&quot; mean {LEGAL.operator}.
+          </p>
+        ) : (
+          <p>
+            Longbox is the website at uselongbox.com. It is run from {LEGAL.state}, United States. In this policy &quot;we&quot; and
+            &quot;us&quot; mean Longbox.
+          </p>
+        )}
+        <p>For anything about your privacy, <Reach />.</p>
       </>
     ),
   },
@@ -207,7 +214,7 @@ const sections: LegalSection[] = [
           <li><b>Change your details.</b> Your name, phone number and password can be changed on your <Link href="/account">Account page</Link>.</li>
           <li><b>Leave the price guide.</b> Untick &quot;Include what I paid and sold for&quot; on your Account page.</li>
           <li><b>Remove books and photos.</b> Remove any book from its own page.</li>
-          <li><b>Get a copy, fix a mistake, or close your account.</b> Write to <LegalEmail /> from the email address on your account. We answer within 30 days.</li>
+          <li><b>Get a copy, fix a mistake, or close your account.</b> <Reach cap />{LEGAL.email ? ' from the email address on your account' : ''}. We answer within 30 days.</li>
         </ul>
         <p>
           Some states give their residents added privacy rights. We offer the choices above to every member, wherever they live, and
@@ -222,7 +229,7 @@ const sections: LegalSection[] = [
     body: (
       <p>
         Longbox is for people aged {LEGAL.minAge} and over. We do not knowingly collect information from anyone younger. If you
-        believe someone under {LEGAL.minAge} has an account, write to <LegalEmail /> and we will close it.
+        believe someone under {LEGAL.minAge} has an account, <Reach /> and we will close it.
       </p>
     ),
   },
@@ -233,7 +240,7 @@ const sections: LegalSection[] = [
       <p>
         Longbox is served over an encrypted connection, passwords are stored in scrambled form, and the database is set up so that a
         member can reach only their own information and what other members have chosen to show. No website can promise perfect
-        security. If you think your account has been used by someone else, change your password and write to <LegalEmail />.
+        security. If you think your account has been used by someone else, change your password and <Reach />.
       </p>
     ),
   },
@@ -255,7 +262,7 @@ const sections: LegalSection[] = [
   {
     id: 'contact',
     title: 'Contact',
-    body: <p>{LEGAL.operator} · <LegalEmail /></p>,
+    body: <p>{WHO}, uselongbox.com. To reach us, <Reach />.</p>,
   },
 ]
 

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { LegalEmail, LegalPage, type LegalSection } from '@/components/legal'
+import { LegalPage, Reach, type LegalSection } from '@/components/legal'
 import { PLANS } from '@/lib/books'
-import { LEGAL } from '@/lib/legal'
+import { LEGAL, WHO } from '@/lib/legal'
 
 // The agreement between Longbox and its members. It describes the site as it
 // is today: no payments, no checkout, deals arranged between members. When
@@ -21,8 +21,8 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Longbox is the website at uselongbox.com, run by {LEGAL.operator} (&quot;Longbox&quot;, &quot;we&quot;, &quot;us&quot;). These terms are an
-          agreement between you and {LEGAL.operator}. By creating an account or using the site, you agree to them and to
+          Longbox is the website at uselongbox.com{LEGAL.operator ? <>, run by {LEGAL.operator} (&quot;Longbox&quot;, &quot;we&quot;, &quot;us&quot;)</> : <>. In these terms &quot;we&quot; and &quot;us&quot; mean Longbox</>}.
+          These terms are an agreement between you and {WHO}. By creating an account or using the site, you agree to them and to
           the <Link href="/privacy">privacy policy</Link>. If you do not agree, do not use Longbox.
         </p>
       </>
@@ -37,7 +37,7 @@ const sections: LegalSection[] = [
         <li>Give your real name, email address and phone number, and keep them up to date.</li>
         <li>One account per person. Do not share your account or let someone else use it.</li>
         <li>Keep your password to yourself. You are responsible for what is done through your account.</li>
-        <li>If you think someone else has used your account, change your password and write to <LegalEmail />.</li>
+        <li>If you think someone else has used your account, change your password and <Reach />.</li>
       </ul>
     ),
   },
@@ -123,7 +123,7 @@ const sections: LegalSection[] = [
           <li>Use the cover scan or AI grading for anything other than your own comics.</li>
           <li>Interfere with the site or try to get around its limits or security.</li>
         </ul>
-        <p>See something that breaks these rules? Use &quot;Report a problem&quot; on any member page, or write to <LegalEmail />.</p>
+        <p>See something that breaks these rules? Use &quot;Report a problem&quot; on any member page{LEGAL.email ? <>, or <Reach /></> : null}.</p>
       </>
     ),
   },
@@ -134,7 +134,7 @@ const sections: LegalSection[] = [
       <p>
         Comic titles, characters, logos and cover artwork belong to their publishers and creators. Longbox uses them only to identify
         comics. Longbox is independent: it is not connected to, sponsored by or endorsed by any publisher, grading company,
-        marketplace or catalog named on the site. The Longbox name and logo belong to {LEGAL.operator}.
+        marketplace or catalog named on the site. The Longbox name and logo {LEGAL.operator ? `belong to ${LEGAL.operator}` : 'are ours'}.
       </p>
     ),
   },
@@ -144,7 +144,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          If you believe something on Longbox copies your work without permission, write to <LegalEmail /> with:
+          If you believe something on Longbox copies your work without permission, <Reach /> with:
         </p>
         <ul>
           <li>what the work is, and that you own it or act for the owner;</li>
@@ -166,8 +166,7 @@ const sections: LegalSection[] = [
           to protect members or Longbox. Where we can, we will tell you why.
         </p>
         <p>
-          You can stop using Longbox at any time. To close your account and have your information deleted, write to <LegalEmail /> from
-          the email address on your account.
+          You can stop using Longbox at any time. To close your account and have your information deleted, <Reach />{LEGAL.email ? ' from the email address on your account' : ''}.
         </p>
       </>
     ),
@@ -199,7 +198,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          {LEGAL.operator} is not liable for lost profits, lost data, or indirect, special or consequential losses arising from your
+          {WHO} is not liable for lost profits, lost data, or indirect, special or consequential losses arising from your
           use of Longbox, or for any loss from a deal with another member or from relying on a grade, value or price shown on the site.
         </p>
         <p>
@@ -215,7 +214,7 @@ const sections: LegalSection[] = [
     title: 'If your use causes a claim',
     body: (
       <p>
-        If someone brings a claim against {LEGAL.operator} because of your content, your listings, your deals with other members, or
+        If someone brings a claim against {WHO} because of your content, your listings, your deals with other members, or
         your breaking these terms, you agree to cover the reasonable costs and losses that result.
       </p>
     ),
@@ -236,14 +235,14 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          If you have a problem with Longbox, write to <LegalEmail /> first. Most things can be sorted out that way.
+          If you have a problem with Longbox, <Reach /> first. Most things can be sorted out that way.
         </p>
         <p>
           These terms are governed by the law of {LEGAL.state}. Any court case about them or about Longbox must be brought in the
           state or federal courts in {LEGAL.state}.
         </p>
         <p>
-          These terms and the privacy policy are the whole agreement between you and {LEGAL.operator} about Longbox. If a court
+          These terms and the privacy policy are the whole agreement between you and {WHO} about Longbox. If a court
           finds part of them cannot be enforced, the rest still applies. Our not enforcing a term at one time does not give it up.
           You may not transfer your account to someone else.
         </p>
@@ -253,7 +252,7 @@ const sections: LegalSection[] = [
   {
     id: 'contact',
     title: 'Contact',
-    body: <p>{LEGAL.operator} · <LegalEmail /></p>,
+    body: <p>{WHO}, uselongbox.com. To reach us, <Reach />.</p>,
   },
 ]
 

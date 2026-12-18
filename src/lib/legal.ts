@@ -2,10 +2,10 @@
 // Change them here and both pages, the footer and the sign-up form follow.
 
 export const LEGAL = {
-  /** The company that runs Longbox, by its full legal name. */
-  operator: 'COMPANY NAME TO COME',
-  /** Where privacy requests, account deletions and complaints are sent. Shown in public. */
-  email: 'EMAIL TO COME',
+  /** The company that runs Longbox, by its full legal name. While it is blank the pages say "Longbox". */
+  operator: '',
+  /** Where privacy requests, account deletions and complaints are sent. Shown in public. While it is blank the pages point to "Report a problem". */
+  email: '',
   /** The state whose law the terms are read under. */
   state: 'New Jersey',
   /** The youngest a member may be. */
@@ -14,5 +14,5 @@ export const LEGAL = {
   updated: 'December 17, 2026',
 }
 
-/** True once the company name and contact email are filled in. The pages must not go live before that. */
-export const legalReady = !/TO COME/.test(`${LEGAL.operator} ${LEGAL.email}`)
+/** The name the pages use for whoever runs the site. */
+export const WHO = LEGAL.operator || 'Longbox'
