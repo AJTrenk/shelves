@@ -23,7 +23,7 @@ export default function ConnectionsPage(props: Props) {
         <h1>Connections</h1>
         <p className="muted lede-sm">
           Connect with another member to see each other&apos;s collections. They have to say yes first. A connection
-          sees your books and their grades, and your asking price on books you have listed. They never see what you
+          sees your books and their condition, and your asking price on books you have listed. They never see what you
           paid, your values or your wishlist. Either of you can end it at any time.
         </p>
       </section>

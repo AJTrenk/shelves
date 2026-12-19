@@ -11,7 +11,7 @@ export const LEGAL = {
   /** The youngest a member may be. */
   minAge: 18,
   /** The day the pages were last changed, as it is shown. Update it with every change to their wording. */
-  updated: 'December 17, 2026',
+  updated: 'December 18, 2026',
 }
 
 /** The name the pages use for whoever runs the site. */

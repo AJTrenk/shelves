@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { PriceRefs } from '@/components/price-refs'
 import { SubmitButton } from '@/components/submit-button'
 import { day, requireAdmin, type AdminBook } from '@/lib/admin'
-import { formatGrade, markLabels, money, priceInput, SOURCE_LABEL, variantLabel } from '@/lib/books'
+import { conditionText, formatGrade, markLabels, money, priceInput, variantLabel } from '@/lib/books'
 import { ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { priceChartingUrl } from '@/lib/pricecharting'
@@ -177,7 +177,7 @@ async function Books({ searchParams }: Props) {
             <table className="data">
               <thead>
                 <tr>
-                  <th>Book</th><th>Grade</th><th className="r">Paid</th><th className="r">Member&apos;s value</th>
+                  <th>Book</th><th>Condition</th><th className="r">Paid</th><th className="r">Member&apos;s value</th>
                   <th>Longbox price ($)</th><th>Listing</th><th>Member</th><th>Added</th><th aria-label="Edit or delete" />
                 </tr>
               </thead>
@@ -196,7 +196,7 @@ async function Books({ searchParams }: Props) {
                     </td>
                     <td className="nowrap">
                       {b.grade === null || !b.grade_source ? <span className="muted">Not graded</span> : (
-                        <><span className="num">{formatGrade(Number(b.grade))}</span> <span className="muted small">{SOURCE_LABEL[b.grade_source]}</span></>
+                        <>{conditionText(b.grade, b.grade_source)} <span className="muted small">{b.grade_source === 'certified' ? '' : `${formatGrade(Number(b.grade))}${b.grade_source === 'ai' ? ', from an AI estimate' : ''}`}</span></>
                       )}
                     </td>
                     <td className="r num nowrap">

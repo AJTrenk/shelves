@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { PHOTO_TYPES, runAiGrade } from '@/lib/ai-grade'
 import { getUser } from '@/lib/auth'
+import { AI_GRADING } from '@/lib/features'
 import type { Photo } from '@/lib/grading'
 import { createAdminClient } from '@/lib/supabase/server'
 
@@ -13,6 +14,8 @@ const fail = (status: number, code: string, message: string) => NextResponse.jso
 // POST photos of one book, get an AI grade estimate back.
 // Each request to Claude uses one of the member's monthly AI grades.
 export async function POST(request: Request) {
+  // AI grade estimates are switched off for now (see lib/features).
+  if (!AI_GRADING) return fail(403, 'switched_off', 'AI grade estimates are switched off for now. Choose a condition instead.')
   const user = await getUser()
   if (!user) return fail(401, 'signed_out', 'Log in again to use AI grading.')
 

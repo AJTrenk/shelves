@@ -2,7 +2,7 @@ import { StockCover } from '@/components/stock-cover'
 import { STOCK_COVER } from '@/lib/gcd-parse'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
-import { bookName, formatGrade, gradeLabel, money, type Defect } from '@/lib/books'
+import { bookName, conditionOf, formatGrade, money, type Defect, type GradeSource } from '@/lib/books'
 
 const PALETTE = [
   ['#fdce02', '#06103a'], ['#c2183a', '#ffffff'], ['#0033d7', '#ffffff'],
@@ -51,20 +51,33 @@ function DrawnCover({ book }: { book: CoverBook }) {
   )
 }
 
-/** The gold grade stamp, or a plain outline when the book has not been graded yet. */
-export function Stamp({ grade, big }: { grade: number | null; big?: boolean }) {
+/**
+ * The gold stamp on a book: its condition in words, the grade when the copy is
+ * in a grading company's case, or a plain outline when nothing is set yet.
+ */
+export function Stamp({ grade, source, big }: { grade: number | null; source?: GradeSource | null; big?: boolean }) {
+  const size = big ? ' big' : ''
   if (grade === null) {
     return (
-      <span className={big ? 'stamp none big' : 'stamp none'} title="Not graded yet">
+      <span className={`stamp none${size}`} title="No condition set yet">
         <b>–</b>
-        <small>No grade</small>
+        <small>Not set</small>
       </span>
     )
   }
+  if (source === 'certified') {
+    return (
+      <span className={`stamp${size}`} title={`Graded ${formatGrade(grade)} by a grading company`}>
+        <b>{formatGrade(grade)}</b>
+        <small>Graded</small>
+      </span>
+    )
+  }
+  const condition = conditionOf(grade).label
   return (
-    <span className={big ? 'stamp big' : 'stamp'} title={`Grade ${formatGrade(grade)}`}>
-      <b>{formatGrade(grade)}</b>
-      <small>{gradeLabel(grade)}</small>
+    <span className={`stamp word${size}`} title={`Condition: ${condition}`}>
+      <b>{condition}</b>
+      <small>Condition</small>
     </span>
   )
 }

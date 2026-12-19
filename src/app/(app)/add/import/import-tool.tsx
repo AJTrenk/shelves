@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useMemo, useRef, useState } from 'react'
-import { formatGrade, money } from '@/lib/books'
+import { conditionText, money } from '@/lib/books'
 import {
   FIELDS, IMPORT_FILE_BYTES, IMPORT_LIMIT, IMPORT_ROWS, cellText, copyCount, guessColumns, ownKey, parseDelimited, planImport, seriesOf, settleRuns,
   type Cell, type ColumnMap, type Field, type ImportBook,
@@ -204,7 +204,7 @@ export function ImportTool({ owned, runTitles }: { owned: string[]; runTitles: s
         <div className="panel stack" id="import-help">
           <h2>What Longbox reads</h2>
           <p className="muted">
-            The series title and issue number are all it needs. It also takes the publisher, year, variant cover, grade,
+            The series title and issue number are all it needs. It also takes the publisher, year, variant cover, condition or grade,
             what you paid and when, cover price, your own value, how many copies, who signed it, and notes.
           </p>
           <ul className="defects">
@@ -264,7 +264,7 @@ export function ImportTool({ owned, runTitles }: { owned: string[]; runTitles: s
           </p>
         ) : null}
         {plan.noIssue > 0 ? <p className="note" id="import-noissue">{count(plan.noIssue, 'row has', 'rows have')} no issue number and will be saved as #1.</p> : null}
-        {plan.gradeUnread > 0 ? <p className="note" id="import-badgrade">Longbox could not read the grade on {count(plan.gradeUnread, 'row')}. Those books will be saved without a grade.</p> : null}
+        {plan.gradeUnread > 0 ? <p className="note" id="import-badgrade">Longbox could not read the condition on {count(plan.gradeUnread, 'row')}. Those books will be saved without one.</p> : null}
         {plan.copiesCut > 0 ? <p className="note">{count(plan.copiesCut, 'row asks', 'rows ask')} for more than 25 copies. Longbox adds 25 of each.</p> : null}
 
         <details id="import-columns" open={needsTitle}>
@@ -323,7 +323,7 @@ export function ImportTool({ owned, runTitles }: { owned: string[]; runTitles: s
           </p>
           <div className="scroll-x">
             <table className="data" id="import-books">
-              <thead><tr><th>Series</th><th>Issue</th><th>Variant</th><th>Publisher</th><th>Year</th><th>Grade</th><th className="r">Paid</th><th className="r">Copies</th></tr></thead>
+              <thead><tr><th>Series</th><th>Issue</th><th>Variant</th><th>Publisher</th><th>Year</th><th>Condition</th><th className="r">Paid</th><th className="r">Copies</th></tr></thead>
               <tbody>
                 {plan.ready.slice(0, SHOWN).map((b) => (
                   <tr key={b.row}>
@@ -332,7 +332,7 @@ export function ImportTool({ owned, runTitles }: { owned: string[]; runTitles: s
                     <td>{b.variant}</td>
                     <td>{b.publisher}</td>
                     <td>{b.year ?? ''}</td>
-                    <td>{b.grade === null ? '' : `${formatGrade(b.grade)}${b.certified ? ' certified' : ''}`}</td>
+                    <td>{b.grade === null ? '' : conditionText(b.grade, b.certified ? 'certified' : 'owner')}</td>
                     <td className="r">{b.paidCents ? money(b.paidCents) : ''}</td>
                     <td className="r">{b.copies}</td>
                   </tr>
@@ -364,7 +364,7 @@ export function ImportTool({ owned, runTitles }: { owned: string[]; runTitles: s
           <button className="btn ghost" type="button" disabled={busy} onClick={startOver}>Choose another file</button>
         </div>
         <p className="muted small">
-          Each book is saved on its own, with no photos. Longbox takes your word for the grades in the file. You can edit or delete any book afterwards.
+          Each book is saved on its own, with no photos. A grade in the file is shown as one of Longbox&apos;s five conditions, unless the file says a grading company graded it. You can edit or delete any book afterwards.
         </p>
       </div>
     </section>

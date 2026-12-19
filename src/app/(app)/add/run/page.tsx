@@ -6,6 +6,7 @@ import { SubmitButton } from '@/components/submit-button'
 import { requireUser } from '@/lib/auth'
 import { tidyPublisher } from '@/lib/books'
 import { RUN_LIMIT, seriesAnchor, titleKey } from '@/lib/series'
+import { AddWays } from '@/components/add-ways'
 import { addRun } from './actions'
 
 export const metadata: Metadata = { title: 'Add a run' }
@@ -19,10 +20,10 @@ export default function AddRunPage(props: Props) {
         <h1>Add a run</h1>
         <p className="muted lede-sm">
           Several issues of one series in one go. Type the series once and say which issues you have. Each is saved as
-          its own book, without photos or a grade; open any of them later to add those. <Link href="/add">Add one book with photos instead</Link>{' · '}
-          <Link href="/add/import">Import a whole collection from a file</Link>
+          its own book, without photos or a condition; open any of them later to add those.
         </p>
       </section>
+      <AddWays here="/add/run" />
       <Suspense fallback={<p className="muted">Loading</p>}>
         <RunForm {...props} />
       </Suspense>

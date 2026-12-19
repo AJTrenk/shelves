@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { Cover, Stamp } from '@/components/book-bits'
 import { PublicHeader } from '@/components/public-header'
-import { bookName, formatGrade, markLabels, money, SOURCE_LABEL, variantLabel, type Listing } from '@/lib/books'
+import { bookName, conditionText, formatGrade, markLabels, money, variantLabel, type Listing } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
 import { SITE_URL } from '@/lib/site'
 import { createClient } from '@/lib/supabase/server'
@@ -26,7 +26,7 @@ async function load(id: string): Promise<Full | null> {
   return (data as Full | null) ?? null
 }
 
-const gradeText = (l: Full) => (l.grade === null ? 'ungraded' : `grade ${formatGrade(Number(l.grade))}`)
+const gradeText = (l: Full) => (l.grade === null ? 'condition not set' : l.grade_source === 'certified' ? `graded ${formatGrade(Number(l.grade))}` : `${conditionText(l.grade, l.grade_source).toLowerCase()} condition`)
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
@@ -97,11 +97,13 @@ async function ListingView({ params }: Props) {
             </p>
           ) : null}
           <div className="stack">
-            <Stamp grade={grade} big />
-            <p className="muted small">
-              {l.grade_source ? SOURCE_LABEL[l.grade_source] : 'Not graded'}
-              {l.grade_low && l.grade_high ? `. Likely range ${formatGrade(Number(l.grade_low))} to ${formatGrade(Number(l.grade_high))}` : ''}
-              {l.grade_source === 'ai' ? '. An AI estimate from photos, not a certified grade.' : '.'}
+            <Stamp grade={grade} source={l.grade_source} big />
+            <p className="muted small" id="condition-note">
+              {grade === null
+                ? 'The seller has not set a condition.'
+                : l.grade_source === 'certified'
+                  ? 'The grade on the grading company\'s case, as entered by the seller.'
+                  : 'The condition as the seller describes it. Check the photos and ask questions before you agree a price.'}
             </p>
           </div>
         </div>

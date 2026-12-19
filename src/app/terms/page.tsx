@@ -10,7 +10,7 @@ import { LEGAL, WHO } from '@/lib/legal'
 
 export const metadata: Metadata = {
   title: 'Terms of use',
-  description: 'The terms for using Longbox: accounts, your content, AI grade estimates, the Marketplace and the rules members agree to.',
+  description: 'The terms for using Longbox: accounts, your content, conditions and values, the Marketplace and the rules members agree to.',
   alternates: { canonical: '/terms' },
 }
 
@@ -48,7 +48,7 @@ const sections: LegalSection[] = [
       <>
         <p>Longbox is a tool for keeping track of a comic collection, with a Marketplace where members can list books.</p>
         <ul>
-          <li><b>AI grades are estimates.</b> A grade from Longbox is an AI estimate made from photos. It is not a certified grade, and a grading company or a buyer may grade the book differently.</li>
+          <li><b>Conditions are the owner&apos;s description.</b> The condition shown on a book is the one its owner chose. A grade shown as &quot;Graded&quot; is the number its owner entered from a grading company&apos;s case. Longbox checks neither, and a buyer or a grading company may judge the book differently.</li>
           <li><b>Values are estimates.</b> Collection values, Longbox recommended prices and price figures are estimates for your own reference. They are not appraisals, not offers to buy, and not a promise of what a book will sell for.</li>
           <li><b>Catalog details can be wrong.</b> Titles, issue lists, cover prices and release dates come from outside catalogs and from members. Check anything that matters to you.</li>
           <li><b>The site can change.</b> We add, change and remove features, and the site may be unavailable at times.</li>
@@ -62,7 +62,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Every member has the free plan: as many books as you own, with {PLANS.free.grades} AI grades and {PLANS.free.reads} cover scans a
+          Every member has the free plan: as many books as you own, with {PLANS.free.reads} cover scans a
           month. We may change those monthly amounts, and we will say so on the site when we do.
         </p>
         <p>
@@ -98,8 +98,8 @@ const sections: LegalSection[] = [
           between the two members.</b> Longbox is not the buyer or the seller, and today it does not take payment, hold money or ship books.
         </p>
         <ul>
-          <li>Longbox does not check listings, grades, signatures, authenticity or who a member is. Deal with other members at your own risk, and take the care you would with any private sale.</li>
-          <li><b>If you sell:</b> you must own the book, describe it and its condition honestly, use photos of the actual copy, say plainly whether a grade is certified or an estimate, and honor an offer you accept. Any taxes on your sales are yours to handle.</li>
+          <li>Longbox does not check listings, conditions, grades, signatures, authenticity or who a member is. Deal with other members at your own risk, and take the care you would with any private sale.</li>
+          <li><b>If you sell:</b> you must own the book, describe it and its condition honestly, use photos of the actual copy, mark a book as graded only if it is sealed in a grading company&apos;s case, and honor an offer you accept. Any taxes on your sales are yours to handle.</li>
           <li><b>If you buy:</b> ask questions, check the photos, and agree payment and shipping with the seller before you pay.</li>
           <li>A dispute over a deal is between the two members. We may step in, for example by removing a listing or closing an account, but we are not obliged to and we cannot refund money we never held.</li>
           <li>Listings are public. Anyone can see them without logging in.</li>
@@ -115,12 +115,12 @@ const sections: LegalSection[] = [
         <p>On Longbox you must not:</p>
         <ul>
           <li>Break the law, or list stolen or counterfeit items.</li>
-          <li>Post listings that are false or misleading, including about a grade, a signature or a certification.</li>
+          <li>Post listings that are false or misleading, including about a book&apos;s condition, a grade, a signature or a certification.</li>
           <li>Harass, threaten or abuse another member, or send spam.</li>
           <li>Upload content that is unlawful, obscene or hateful, or that you have no right to use.</li>
           <li>Use another person&apos;s account, or try to get into parts of the site or data that are not yours.</li>
           <li>Copy listings, prices or catalog data in bulk, or use bots or scripts on the site, without our written permission.</li>
-          <li>Use the cover scan or AI grading for anything other than your own comics.</li>
+          <li>Use the cover scan for anything other than your own comics.</li>
           <li>Interfere with the site or try to get around its limits or security.</li>
         </ul>
         <p>See something that breaks these rules? Use &quot;Report a problem&quot; on any member page{LEGAL.email ? <>, or <Reach /></> : null}.</p>
@@ -186,7 +186,7 @@ const sections: LegalSection[] = [
     title: 'No guarantees',
     body: (
       <p>
-        Longbox is provided as it is and as available. We do not promise that it will be free of mistakes or interruptions, that grades,
+        Longbox is provided as it is and as available. We do not promise that it will be free of mistakes or interruptions, that conditions, grades,
         values, prices or catalog details are accurate, or that another member will do what they said they would. We give no
         warranties, express or implied, including of merchantability or fitness for a particular purpose.
       </p>
@@ -199,7 +199,7 @@ const sections: LegalSection[] = [
       <>
         <p>
           {WHO} is not liable for lost profits, lost data, or indirect, special or consequential losses arising from your
-          use of Longbox, or for any loss from a deal with another member or from relying on a grade, value or price shown on the site.
+          use of Longbox, or for any loss from a deal with another member or from relying on a condition, grade, value or price shown on the site.
         </p>
         <p>
           Our total liability to you for everything connected with Longbox is limited to the larger of $100 or the amount you paid
@@ -267,7 +267,7 @@ export default function TermsPage() {
           <ul>
             <li>Longbox is for collectors aged {LEGAL.minAge} and over.</li>
             <li>Your photos and your collection stay yours.</li>
-            <li>AI grades and values are estimates, not certified grades or appraisals.</li>
+            <li>A book&apos;s condition is its owner&apos;s own description, and values are estimates, not appraisals.</li>
             <li>A sale or trade is between the two members. Longbox is not a party to it and does not handle payment or shipping.</li>
             <li>Be honest in your listings and decent to other members.</li>
           </ul>
