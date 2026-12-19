@@ -84,8 +84,8 @@ async function RunForm({ searchParams }: Props) {
           <input id="r-bought" name="bought_on" type="date" />
         </div>
         <div className="field">
-          <label htmlFor="r-box">Box you keep them in</label>
-          <input id="r-box" name="box" type="text" maxLength={40} placeholder="Optional, such as Box 1" />
+          <label htmlFor="r-box">Storage location (box)</label>
+          <input id="r-box" name="box" type="text" maxLength={40} placeholder="Optional, such as Long box 1" />
         </div>
         <label className="check">
           <input type="checkbox" name="extra_copies" />

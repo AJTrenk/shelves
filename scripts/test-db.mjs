@@ -663,6 +663,9 @@ await fails(as('anon', null, `update public.listings set ask_cents = 1`), /permi
   // How the collection page was last arranged is kept with the member's private details.
   await as('authenticated', mine.owner_id, `insert into public.member_details (id, shelf_group, shelf_sort) values ($1, 'box', 'series') on conflict (id) do update set shelf_group = excluded.shelf_group, shelf_sort = excluded.shelf_sort`, [mine.owner_id])
   assert.deepEqual((await as('authenticated', mine.owner_id, 'select shelf_group, shelf_sort from public.member_details where id = $1', [mine.owner_id])).rows[0], { shelf_group: 'box', shelf_sort: 'series' })
+  assert.equal((await as('authenticated', mine.owner_id, 'select shelf_hide_sale from public.member_details where id = $1', [mine.owner_id])).rows[0].shelf_hide_sale, false)
+  await as('authenticated', mine.owner_id, 'update public.member_details set shelf_hide_sale = true where id = $1', [mine.owner_id])
+  assert.equal((await as('authenticated', mine.owner_id, 'select shelf_hide_sale from public.member_details where id = $1', [mine.owner_id])).rows[0].shelf_hide_sale, true)
   assert.equal((await as('authenticated', stranger, 'select shelf_group from public.member_details where id = $1', [mine.owner_id])).rows.length, 0)
   await as('authenticated', mine.owner_id, `update public.books set box = null, filed_under = null where id = $1`, [mine.id])
 }

@@ -52,11 +52,15 @@ export async function quickUnlist(id: string, tradeToo = false): Promise<{ error
   return { error: null }
 }
 
-/** Remembers how the member grouped and sorted their collection page. Nothing is shown if it fails: it only saves a click next time. */
-export async function saveArrangement(group: string, sort: string): Promise<void> {
+/**
+ * Remembers how the member grouped and sorted their collection page, and whether
+ * they hide the books they have for sale. Nothing is shown if it fails: it only
+ * saves a click next time.
+ */
+export async function saveArrangement(group: string, sort: string, hideSale = false): Promise<void> {
   if (!isGroup(group) || !isSort(sort)) return
   const { supabase, userId } = await requireUser()
-  const { error } = await supabase.from('member_details').upsert({ id: userId, shelf_group: group, shelf_sort: sort })
+  const { error } = await supabase.from('member_details').upsert({ id: userId, shelf_group: group, shelf_sort: sort, shelf_hide_sale: hideSale === true })
   if (error) console.error('saveArrangement failed', error)
 }
 
