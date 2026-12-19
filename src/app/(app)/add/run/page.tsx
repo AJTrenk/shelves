@@ -19,7 +19,8 @@ export default function AddRunPage(props: Props) {
         <h1>Add a run</h1>
         <p className="muted lede-sm">
           Several issues of one series in one go. Type the series once and say which issues you have. Each is saved as
-          its own book, without photos or a grade; open any of them later to add those. <Link href="/add">Add one book with photos instead</Link>
+          its own book, without photos or a grade; open any of them later to add those. <Link href="/add">Add one book with photos instead</Link>{' · '}
+          <Link href="/add/import">Import a whole collection from a file</Link>
         </p>
       </section>
       <Suspense fallback={<p className="muted">Loading</p>}>

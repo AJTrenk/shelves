@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/auth'
 import { tidyPublisher } from '@/lib/books'
 import { titleKey } from '@/lib/series'
 import { AddBookForm } from './add-book-form'
+import { allRows } from '@/lib/supabase/all-rows'
 
 export const metadata: Metadata = { title: 'Add a book' }
 
@@ -19,7 +20,8 @@ export default function AddPage(props: Props) {
         <p className="muted lede-sm">
           Photograph the front cover and Longbox fills in the title, issue and publisher. It can also estimate the
           grade from your photos. Setting a grade yourself is always free, and you can grade a book later.{' '}
-          <Link href="/add/run">Have several issues of one series? Add a run at once</Link>
+          <Link href="/add/run">Have several issues of one series? Add a run at once</Link>{' · '}
+          <Link href="/add/import">Have a spreadsheet or another app&apos;s export? Import your collection</Link>
         </p>
       </section>
       <Suspense fallback={<p className="muted">Loading</p>}>
@@ -36,7 +38,7 @@ async function Form({ searchParams }: Props) {
   const year = /^(19|20)\d\d$/.test(text('year', 4)) ? text('year', 4) : ''
   const known = { title: text('title', 120), issue: text('issue', 12), publisher: tidyPublisher(text('publisher', 60)), year }
   const anotherCopy = query.copy === '1' && known.title !== ''
-  const [grades, { data: owned }] = await Promise.all([aiGrades(supabase, userId), supabase.from('books').select('title').eq('owner_id', userId).limit(5000)])
+  const [grades, { data: owned }] = await Promise.all([aiGrades(supabase, userId), allRows<{ title: string }>((from, to) => supabase.from('books').select('title').eq('owner_id', userId).order('id').range(from, to))])
   // The series the member already has, most books first, so a book scanned under a shorter or
   // longer title ("Moon Knight" for "Moon Knight: Fist of Khonshu") can be filed with the rest.
   const counts = new Map<string, { title: string; key: string; books: number }>()

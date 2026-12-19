@@ -10,6 +10,7 @@ import { money, variantLabel } from '@/lib/books'
 import { keptIssues } from '@/lib/catalog-fill'
 import { fromAnotherRun, issueKey, issueNumber, seriesAnchor, splitVolume, titleKey, withVolume } from '@/lib/series'
 import { splitSeries } from '../actions'
+import { allRows } from '@/lib/supabase/all-rows'
 
 export const metadata: Metadata = { title: 'Split a series into two runs' }
 
@@ -38,7 +39,7 @@ async function SplitSeries({ searchParams }: Props) {
   const key = typeof query.key === 'string' ? query.key.slice(0, 120) : ''
   if (!key) notFound()
   const [booksQuery, runQuery] = await Promise.all([
-    supabase.from('books').select('id, title, issue, variant, year, cover_price_cents, created_at, catalog_filled, legacy_number').eq('owner_id', userId).limit(5000),
+    allRows((from, to) => supabase.from('books').select('id, title, issue, variant, year, cover_price_cents, created_at, catalog_filled, legacy_number').eq('owner_id', userId).order('id').range(from, to)),
     supabase.from('series_runs').select('catalog_series_id, catalog:catalog_series(year_began, year_ended, name)').eq('owner_id', userId).eq('title_key', key).maybeSingle(),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)

@@ -455,11 +455,12 @@ export function AddBookForm({
       {noPhoto ? (
         <div className="panel stack" id="no-photo-help">
           <h2>No photo</h2>
-          <p className="muted">Three ways to add books without taking a picture:</p>
+          <p className="muted">Four ways to add books without taking a picture:</p>
           <ul className="defects">
             <li><span className="sev minor">1</span><span>One book: fill in the title and issue here and save.</span></li>
             <li><span className="sev minor">2</span><span>Several copies of it: set &quot;How many copies&quot; before you save.</span></li>
             <li><span className="sev minor">3</span><span>A whole run: <a href="/add/run">add several issues of one series at once</a>.</span></li>
+            <li><span className="sev minor">4</span><span>A whole collection: <a href="/add/import">import a spreadsheet or another app&apos;s export</a>.</span></li>
           </ul>
         </div>
       ) : (

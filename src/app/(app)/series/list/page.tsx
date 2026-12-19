@@ -8,6 +8,7 @@ import { bookValue, formatGrade, money, priceInput, variantLabel, type Book } fr
 import { loadLongboxPrices } from '@/lib/collection'
 import { issueNumber, seriesAnchor, titleKey } from '@/lib/series'
 import { listSeries } from '../actions'
+import { allRows } from '@/lib/supabase/all-rows'
 
 export const metadata: Metadata = { title: 'List a series for sale' }
 
@@ -28,7 +29,7 @@ async function ListSeries({ searchParams }: Props) {
   const key = typeof query.key === 'string' ? query.key.slice(0, 120) : ''
   if (!key) notFound()
   const [booksQuery, longbox] = await Promise.all([
-    supabase.from('books').select('id, title, issue, variant, grade, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade').eq('owner_id', userId).limit(5000),
+    allRows((from, to) => supabase.from('books').select('id, title, issue, variant, grade, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade').eq('owner_id', userId).order('id').range(from, to)),
     loadLongboxPrices(supabase),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)

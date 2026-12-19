@@ -9,6 +9,7 @@ import { fillFromCatalog, keptIssues, matchThenFill } from '@/lib/catalog-fill'
 import { loadSeries } from '@/lib/collection'
 import { toCents } from '@/lib/books'
 import { fromAnotherRun, issueKey, MAX_RUN, seriesAnchor, splitVolume, titleKey, withVolume } from '@/lib/series'
+import { allRows } from '@/lib/supabase/all-rows'
 
 /** Back to the series page with this series open and scrolled to. */
 const back = (key: string, note = '') => redirect(`/series?open=${encodeURIComponent(key)}${note}#${seriesAnchor(key)}`)
@@ -136,7 +137,7 @@ export async function unskipSeries(key: string) {
  */
 export async function listSeries(key: string, form: FormData) {
   const { supabase, userId } = await requireUser()
-  const { data, error } = await supabase.from('books').select('id, title').eq('owner_id', userId).limit(5000)
+  const { data, error } = await allRows((from, to) => supabase.from('books').select('id, title').eq('owner_id', userId).order('id').range(from, to))
   if (error) redirect(`/series/list?key=${encodeURIComponent(key)}&error=save`)
   const mine = ((data ?? []) as { id: string; title: string }[]).filter((b) => titleKey(b.title) === key)
   const trade = form.get('trade') === 'on'
@@ -174,7 +175,7 @@ export async function splitSeries(key: string, form: FormData) {
   if (!ticked.size) fail('none')
 
   const [booksQuery, runQuery] = await Promise.all([
-    supabase.from('books').select('id, title, issue, year, cover_price_cents, stock_cover, variant, catalog_filled').eq('owner_id', userId).limit(5000),
+    allRows((from, to) => supabase.from('books').select('id, title, issue, year, cover_price_cents, stock_cover, variant, catalog_filled').eq('owner_id', userId).order('id').range(from, to)),
     supabase.from('series_runs').select('catalog_series_id').eq('owner_id', userId).eq('title_key', key).maybeSingle(),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)

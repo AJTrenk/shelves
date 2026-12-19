@@ -40,6 +40,9 @@ const FILTERS = { all: 'All', sale: 'For sale', trade: 'For trade', unlisted: 'N
 type Filter = keyof typeof FILTERS
 type Sort = 'new' | 'value' | 'grade' | 'title' | 'issue'
 
+/** How many cards are drawn at first, and how many more each press of Show more adds. */
+const STEP = 240
+
 const byIssue = (a: GridBook, b: GridBook) => a.issue.localeCompare(b.issue, undefined, { numeric: true })
 
 /**
@@ -72,6 +75,8 @@ export function BookGrid({
   const market = variant === 'market'
   // Collection only: shows a price box under every book, to list several without opening each one.
   const [listing, setListing] = useState(false)
+  // A large collection is drawn a few hundred cards at a time. Changing the search, filter or sort starts from the top again.
+  const [more, setMore] = useState({ view: '', cards: STEP })
 
   const needle = q.trim().toLowerCase()
   const shown = books.filter((b) => {
@@ -88,6 +93,8 @@ export function BookGrid({
   if (sort === 'title') shown.sort((a, b) => a.title.localeCompare(b.title) || byIssue(a, b))
   // Issue number first, lowest to highest, whatever the series; the title settles ties.
   if (sort === 'issue') shown.sort((a, b) => byIssue(a, b) || a.title.localeCompare(b.title))
+  const view = `${needle}|${filter}|${sort}`
+  const cards = more.view === view ? more.cards : STEP
 
   return (
     <>
@@ -136,7 +143,7 @@ export function BookGrid({
             {books.length === 0 ? empty : filter === 'following' ? 'You are not following a listing. Press Follow on one to see here when its price changes.' : 'No books match. Clear the search or change the filter.'}
           </p>
         ) : (
-          shown.map((b) => {
+          shown.slice(0, cards).map((b) => {
             const info = (
                 <>
                 <span className="t">{bookName(b)}</span>
@@ -197,6 +204,12 @@ export function BookGrid({
           })
         )}
       </div>
+      {shown.length > cards ? (
+        <div className="acts" id="show-more" style={{ justifyContent: 'center' }}>
+          <span className="muted small">Showing {cards.toLocaleString('en-US')} of {shown.length.toLocaleString('en-US')} books</span>
+          <button className="btn" type="button" onClick={() => setMore({ view, cards: cards + STEP })}>Show more</button>
+        </div>
+      ) : null}
     </>
   )
 }
