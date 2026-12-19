@@ -37,7 +37,7 @@ async function Form({ searchParams }: Props) {
   const year = /^(19|20)\d\d$/.test(text('year', 4)) ? text('year', 4) : ''
   const known = { title: text('title', 120), issue: text('issue', 12), publisher: tidyPublisher(text('publisher', 60)), year }
   const anotherCopy = query.copy === '1' && known.title !== ''
-  const [grades, { data: owned }] = await Promise.all([aiGrades(supabase, userId), allRows<{ title: string }>((from, to) => supabase.from('books').select('title').eq('owner_id', userId).order('id').range(from, to))])
+  const [grades, { data: owned }] = await Promise.all([aiGrades(supabase, userId), allRows<{ title: string; box: string | null }>((from, to) => supabase.from('books').select('title, box').eq('owner_id', userId).order('id').range(from, to))])
   // The series the member already has, most books first, so a book scanned under a shorter or
   // longer title ("Moon Knight" for "Moon Knight: Fist of Khonshu") can be filed with the rest.
   const counts = new Map<string, { title: string; key: string; books: number }>()
@@ -56,6 +56,7 @@ async function Form({ searchParams }: Props) {
         </p>
       ) : null}
       <AddBookForm
+        boxes={[...new Set((owned ?? []).map((b) => b.box ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))}
         key={`${known.title}#${known.issue}#${anotherCopy}`}
         userId={userId}
         readLimit={grades.reads}

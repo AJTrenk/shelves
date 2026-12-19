@@ -42,6 +42,8 @@ export async function saveDetails(id: string, form: FormData) {
       ...tidyMarks({ signature: form.get('signature'), signedBy: form.get('signed_by'), remarked: form.get('remarked'), remarkBy: form.get('remark_by') }),
       year: year >= 1900 && year <= 2100 ? year : null,
       note: str(form, 'note').slice(0, 280) || null,
+      box: str(form, 'box').replace(/\s+/g, ' ').slice(0, 40) || null,
+      filed_under: str(form, 'filed_under').replace(/\s+/g, ' ').slice(0, 40) || null,
       value_cents: toCents(form.get('value')),
       paid_cents: toCents(form.get('paid')),
     },

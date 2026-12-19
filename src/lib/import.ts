@@ -19,7 +19,7 @@ export const IMPORT_ROWS = 40_000
 
 export type Field =
   | 'title' | 'issue' | 'variant' | 'publisher' | 'year' | 'date' | 'runYear' | 'grade' | 'grader'
-  | 'paid' | 'boughtOn' | 'coverPrice' | 'value' | 'quantity' | 'signedBy' | 'note' | 'box' | 'status'
+  | 'paid' | 'boughtOn' | 'coverPrice' | 'value' | 'quantity' | 'signedBy' | 'note' | 'box' | 'character' | 'status'
 
 /**
  * Each thing Longbox can take from a file, with the column headings it is
@@ -43,7 +43,8 @@ export const FIELDS: { field: Field; label: string; hint?: string; required?: bo
   { field: 'quantity', label: 'How many copies', names: ['quantity', 'qty', 'copies', 'copiesowned', 'count', 'numberofcopies'] },
   { field: 'signedBy', label: 'Signed by', names: ['signedby', 'signature', 'signatures', 'autographedby', 'autograph', 'signed'] },
   { field: 'note', label: 'Notes', names: ['notes', 'note', 'mynotes', 'comments', 'comment', 'remarks'] },
-  { field: 'box', label: 'Storage box', hint: 'Added to the notes', names: ['storagebox', 'box', 'boxnumber', 'location', 'storage', 'storagelocation'] },
+  { field: 'box', label: 'Storage box', hint: 'The box you keep it in', names: ['storagebox', 'box', 'boxnumber', 'location', 'storage', 'storagelocation'] },
+  { field: 'character', label: 'Character or team', hint: 'Left out, Longbox works it out from the title', names: ['character', 'maincharacter', 'characters', 'hero', 'team', 'filedunder', 'group'] },
   { field: 'status', label: 'In collection or wanted', hint: 'Rows marked wanted, on order or sold are left out', names: ['collectionstatus', 'status', 'incollection', 'owned'] },
 ]
 
@@ -303,6 +304,9 @@ export type ImportBook = {
   boughtOn: string | null
   signedBy: string
   note: string
+  /** The box it is kept in, and the character or team it is filed under; blank when the file does not say. */
+  box: string
+  character: string
   copies: number
 }
 
@@ -393,8 +397,7 @@ export function planImport(rows: Cell[][], map: ColumnMap, options: { header: bo
     if (read.unread) plan.gradeUnread++
     const year = readYear(at(cells, 'year')) ?? readYear(at(cells, 'date'))
     const began = readYear(at(cells, 'runYear'))
-    const box = cellText(at(cells, 'box'))
-    const note = [cellText(at(cells, 'note')), box ? `Box: ${box}` : ''].filter(Boolean).join(' · ').slice(0, 280)
+    const note = cellText(at(cells, 'note')).slice(0, 280)
     const signed = cellText(at(cells, 'signedBy'))
 
     plan.books.push({
@@ -413,6 +416,8 @@ export function planImport(rows: Cell[][], map: ColumnMap, options: { header: bo
       boughtOn: readDate(at(cells, 'boughtOn')),
       signedBy: /^(no|n|false|0|none|n\/?a|-+)$/i.test(signed) ? '' : signed.slice(0, 120),
       note,
+      box: cellText(at(cells, 'box')).slice(0, 40),
+      character: cellText(at(cells, 'character')).slice(0, 40),
       copies,
     })
   })
@@ -494,6 +499,8 @@ export function cleanBook(raw: unknown): ImportBook | null {
     boughtOn: readDate(bought),
     signedBy: text(r.signedBy, 120),
     note: text(r.note, 280),
+    box: text(r.box, 40),
+    character: text(r.character, 40),
     copies: whole(r.copies, 1, IMPORT_COPIES) ?? 1,
   }
 }

@@ -646,4 +646,25 @@ for (const hidden of ['connection_books', 'book_prices', 'series_runs', 'wishlis
 }
 await fails(as('anon', null, `update public.listings set ask_cents = 1`), /permission denied|cannot update view/)
 
+// Boxes and filing: a member's own, on their own books, and never part of what other people can see.
+{
+  const mine = (await db.query('select id, owner_id from public.books limit 1')).rows[0]
+  const stranger = mine.owner_id === C ? F : C
+  await as('authenticated', mine.owner_id, `update public.books set box = 'Box 3', filed_under = 'Spider-Man' where id = $1`, [mine.id])
+  assert.deepEqual((await as('authenticated', mine.owner_id, 'select box, filed_under from public.books where id = $1', [mine.id])).rows[0], { box: 'Box 3', filed_under: 'Spider-Man' })
+  await as('authenticated', stranger, `update public.books set box = 'Mine now' where id = $1`, [mine.id])   // matches no row of theirs
+  assert.equal((await db.query('select box from public.books where id = $1', [mine.id])).rows[0].box, 'Box 3')
+  await fails(as('authenticated', mine.owner_id, `update public.books set box = '' where id = $1`, [mine.id]), /check constraint/)
+  await fails(as('authenticated', mine.owner_id, `update public.books set filed_under = repeat('x', 41) where id = $1`, [mine.id]), /check constraint/)
+  for (const view of ['listings', 'connection_books']) {
+    const columns = (await db.query(`select column_name from information_schema.columns where table_schema = 'public' and table_name = $1`, [view])).rows.map((r) => r.column_name)
+    assert.ok(!columns.includes('box') && !columns.includes('filed_under'), `${view} shows a member's boxes`)
+  }
+  // How the collection page was last arranged is kept with the member's private details.
+  await as('authenticated', mine.owner_id, `insert into public.member_details (id, shelf_group, shelf_sort) values ($1, 'box', 'series') on conflict (id) do update set shelf_group = excluded.shelf_group, shelf_sort = excluded.shelf_sort`, [mine.owner_id])
+  assert.deepEqual((await as('authenticated', mine.owner_id, 'select shelf_group, shelf_sort from public.member_details where id = $1', [mine.owner_id])).rows[0], { shelf_group: 'box', shelf_sort: 'series' })
+  assert.equal((await as('authenticated', stranger, 'select shelf_group from public.member_details where id = $1', [mine.owner_id])).rows.length, 0)
+  await as('authenticated', mine.owner_id, `update public.books set box = null, filed_under = null where id = $1`, [mine.id])
+}
+
 console.log('Database rules: all checks passed')

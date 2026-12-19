@@ -7,6 +7,7 @@ import { SubmitButton } from '@/components/submit-button'
 import { acceptConnection, requestConnection } from '@/app/(app)/connections/actions'
 import { requireUser } from '@/lib/auth'
 import { markLabels, type Book } from '@/lib/books'
+import { characterOf } from '@/lib/characters'
 import { loadConnections, standing } from '@/lib/connections'
 import { photoUrl } from '@/lib/env'
 import { allRows } from '@/lib/supabase/all-rows'
@@ -85,6 +86,8 @@ async function Member({ params }: Props) {
     stock: b.stock_cover,
     askCents: b.ask_cents,
     forTrade: b.for_trade,
+    // Worked out from the title: a member's own filing and boxes are not shared with connections.
+    character: characterOf(b.title),
   }))
 
   return (

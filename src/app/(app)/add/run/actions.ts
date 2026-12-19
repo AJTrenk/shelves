@@ -47,6 +47,7 @@ export async function addRun(form: FormData) {
       paid_cents: toCents(text('paid', 12)),
       value_cents: 0,
       bought_on: toDate(text('bought_on', 10)),
+      box: text('box', 40).replace(/\s+/g, ' ') || null,
     }
     const { error } = await supabase.from('books').insert(wanted.map((issue) => ({ ...shared, issue, issue_key: issueKey(issue) })))
     if (error) {

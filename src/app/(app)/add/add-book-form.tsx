@@ -29,6 +29,7 @@ async function shrink(file: File): Promise<Photo> {
 
 export function AddBookForm({
   userId,
+  boxes = [],
   readLimit,
   unlimited,
   known,
@@ -37,6 +38,8 @@ export function AddBookForm({
   /** The series the member already has books of. */
   mySeries?: { title: string; key: string; books: number }[]
   userId: string
+  /** The boxes the member already uses, offered as they type. */
+  boxes?: string[]
   /** Cover reads the member's plan gives them each month. */
   readLimit: number
   /** The account has no monthly limit on cover reads. */
@@ -50,6 +53,8 @@ export function AddBookForm({
   const [fields, setFields] = useState({ ...BLANK, ...known })
   // One of the five conditions, a graded case with its grade, or nothing yet.
   const [condition, setCondition] = useState(NO_CONDITION)
+  // The box being filled. It stays after a save, so a whole box can be entered one book after another.
+  const [box, setBox] = useState('')
   const [isVariant, setIsVariant] = useState(false)
   const [marks, setMarks] = useState(NO_MARKS)
   // How many copies of this book the member is adding.
@@ -201,6 +206,7 @@ export function AddBookForm({
         ownGrade: chosen.grade,
         certified: chosen.certified,
         aiGradeId: null,
+        box,
         photos: paths,
         copies: howMany,
         extraFronts,
@@ -360,6 +366,12 @@ export function AddBookForm({
             <label htmlFor="a-bought">When you bought it</label>
             <input id="a-bought" type="date" value={fields.boughtOn} onChange={set('boughtOn')} />
           </div>
+        </div>
+        <div className="field">
+          <label htmlFor="a-box">Box you keep it in</label>
+          <input id="a-box" type="text" list="a-boxes" maxLength={40} placeholder="Optional, such as Box 1" value={box} onChange={(e) => setBox(e.target.value)} />
+          <datalist id="a-boxes">{boxes.map((b) => <option key={b} value={b} />)}</datalist>
+          <span className="muted small">Stays filled in for the next book, so you can enter a box one book after another.</span>
         </div>
         <div className="field copies">
           <label htmlFor="a-copies">How many copies</label>

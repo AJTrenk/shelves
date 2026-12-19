@@ -34,6 +34,8 @@ export type NewBook = {
   /** The legacy number printed on the cover, and the year the series began, when known. Blank otherwise. */
   legacy?: string
   runYear?: string
+  /** The box the member keeps it in, or blank. */
+  box?: string
   /** How many copies of this book to add. Each is saved as its own book. */
   copies?: number
   /** A front cover photo for each copy after the first, so every copy shows its cover. */
@@ -88,6 +90,7 @@ export async function addBook(input: NewBook): Promise<{ error: string | null; f
     year: year >= 1900 && year <= 2100 ? year : null,
     legacy_number: placed.legacy,
     run_year: placed.runYear,
+    box: (input.box ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || null,
     // For an AI grade the database fills in the real numbers from the estimate.
     grade: useAi ? 0.5 : useOwn ? input.ownGrade : null,
     grade_source: useAi ? 'ai' : useOwn ? (input.certified ? 'certified' : 'owner') : null,

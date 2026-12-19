@@ -14,6 +14,7 @@ import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
 import { addCopies, removeBook, saveDetails, saveGrade, saveListing, sellBook } from './actions'
+import { characterOf, filedUnder } from '@/lib/characters'
 
 export const metadata: Metadata = { title: 'Book' }
 
@@ -119,6 +120,9 @@ async function BookDetail({ params, searchParams }: Props) {
           <div className="stack">
             <h1>{bookName(b)}</h1>
             <p className="muted">{[b.publisher, b.year, b.variant ? variantLabel(b.variant) : null, ...markLabels(b), b.cover_price_cents ? `Cover price ${money(b.cover_price_cents)}` : null, b.note].filter(Boolean).join(' · ')}</p>
+            <p className="muted small" id="kept">
+              {b.box ? `Kept in ${b.box}` : 'Not in a box yet'} · Filed under {filedUnder(b)}
+            </p>
             <p className="small">
               <Link href={`/series?open=${encodeURIComponent(key)}#${seriesAnchor(key)}`}>See this series and what you are missing</Link>
             </p>
@@ -259,6 +263,17 @@ async function BookDetail({ params, searchParams }: Props) {
               <div className="field">
                 <label htmlFor="d-bought">When you bought it</label>
                 <input id="d-bought" name="bought" type="date" defaultValue={b.bought_on ?? ''} />
+              </div>
+            </div>
+            <div className="row">
+              <div className="field">
+                <label htmlFor="d-box">Box you keep it in</label>
+                <input id="d-box" name="box" type="text" maxLength={40} placeholder="Box 1" defaultValue={b.box ?? ''} />
+              </div>
+              <div className="field">
+                <label htmlFor="d-under">Character or team</label>
+                <input id="d-under" name="filed_under" type="text" maxLength={40} placeholder={characterOf(b.title)} defaultValue={b.filed_under ?? ''} />
+                <span className="muted small">Left blank, Longbox files it under {characterOf(b.title)}, from the title.</span>
               </div>
             </div>
             <div className="field"><label htmlFor="d-note">Note (shown on your listing)</label><input id="d-note" name="note" type="text" maxLength={280} placeholder="First appearance, signed" defaultValue={b.note ?? ''} /></div>
