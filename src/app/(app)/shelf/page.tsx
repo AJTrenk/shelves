@@ -47,7 +47,7 @@ async function Shelf() {
     loadLongboxPrices(supabase),
     loadSkippedSeries(supabase, userId),
     // How the member last grouped and sorted this page.
-    supabase.from('member_details').select('shelf_group, shelf_sort').eq('id', userId).maybeSingle(),
+    supabase.from('member_details').select('shelf_group, shelf_sort, shelf_hide_sale').eq('id', userId).maybeSingle(),
   ])
   const asked = askedQuery.count ?? 0
   if (booksQuery.error) throw new Error(booksQuery.error.message)
@@ -162,7 +162,7 @@ async function Shelf() {
           books={books}
           variant="shelf"
           empty="Your collection is empty. Add your first book to get started."
-          arrangement={{ group: isGroup(arrangedQuery.data?.shelf_group) ? arrangedQuery.data.shelf_group : 'none', sort: isSort(arrangedQuery.data?.shelf_sort) ? arrangedQuery.data.shelf_sort : 'new' }}
+          arrangement={{ group: isGroup(arrangedQuery.data?.shelf_group) ? arrangedQuery.data.shelf_group : 'none', sort: isSort(arrangedQuery.data?.shelf_sort) ? arrangedQuery.data.shelf_sort : 'new', hideSale: arrangedQuery.data?.shelf_hide_sale === true }}
         />
       </section>
     </>

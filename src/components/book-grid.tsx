@@ -72,13 +72,15 @@ export function BookGrid({
   initialFilter?: Filter
   /** Just the cards: no search box, filter or sort. For short lists on the dashboard. */
   plain?: boolean
-  /** Collection only: how the member last grouped and sorted the page. */
-  arrangement?: { group: GroupBy; sort: SortBy }
+  /** Collection only: how the member last grouped and sorted the page, and whether books for sale are hidden. */
+  arrangement?: { group: GroupBy; sort: SortBy; hideSale?: boolean }
 }) {
   const [q, setQ] = useState(initialQuery)
   const [filter, setFilter] = useState<Filter>(initialFilter)
   const [sort, setSort] = useState<SortBy>(arrangement?.sort ?? 'new')
   const [group, setGroup] = useState<GroupBy>(arrangement?.group ?? 'none')
+  // Collection only: books listed for sale are left off the page. They are still in the collection and its totals.
+  const [hideSale, setHideSale] = useState(Boolean(arrangement?.hideSale))
   const shelf = variant === 'shelf'
   const market = variant === 'market'
   // Collection only: shows a price box under every book, to list several without opening each one.
@@ -90,7 +92,9 @@ export function BookGrid({
   const [more, setMore] = useState({ view: '', cards: STEP })
 
   const needle = q.trim().toLowerCase()
+  const onSale = shelf ? books.filter((b) => b.askCents).length : 0
   const shown = books.filter((b) => {
+    if (shelf && hideSale && b.askCents) return false
     if (filter === 'sale' && !b.askCents) return false
     if (filter === 'trade' && !b.forTrade) return false
     if (filter === 'unlisted' && (b.askCents || b.forTrade)) return false
@@ -100,7 +104,7 @@ export function BookGrid({
   })
   // Books arrive newest first, so "new" keeps the order as it is. The Marketplace has no groups.
   const groups = arrange(shown, market ? 'none' : group, sort)
-  const view = `${needle}|${filter}|${sort}|${group}`
+  const view = `${needle}|${filter}|${sort}|${group}|${hideSale}`
   const cards = more.view === view ? more.cards : STEP
   // The groups as they are drawn: whole groups, then part of one, until `cards` books are on the page.
   let room = cards
@@ -112,10 +116,15 @@ export function BookGrid({
   })
 
   /** The collection remembers how it was last arranged, for next time and for other devices. */
-  function rearrange(next: { group?: GroupBy; sort?: SortBy }) {
+  function rearrange(next: { group?: GroupBy; sort?: SortBy; hideSale?: boolean }) {
     if (next.group) setGroup(next.group)
     if (next.sort) setSort(next.sort)
-    if (shelf) void saveArrangement(next.group ?? group, next.sort ?? sort).catch(() => {})
+    if (next.hideSale !== undefined) {
+      setHideSale(next.hideSale)
+      // With books for sale hidden, the "For sale" filter would show nothing.
+      if (next.hideSale && filter === 'sale') setFilter('all')
+    }
+    if (shelf) void saveArrangement(next.group ?? group, next.sort ?? sort, next.hideSale ?? hideSale).catch(() => {})
   }
   const toggle = (id: string) =>
     setPicked((now) => {
@@ -138,7 +147,7 @@ export function BookGrid({
         <div className="seg" role="group" aria-label="Filter">
           {(Object.keys(FILTERS) as Filter[])
             // "Not listed" only makes sense in a collection; "Following" and "My listings" only in the marketplace.
-            .filter((f) => (f === 'unlisted' ? shelf : f === 'mine' ? market && books.some((b) => b.mine) : f === 'following' ? market && (filter === 'following' || books.some((b) => b.follow?.on)) : true))
+            .filter((f) => (f === 'sale' && shelf && hideSale ? false : f === 'unlisted' ? shelf : f === 'mine' ? market && books.some((b) => b.mine) : f === 'following' ? market && (filter === 'following' || books.some((b) => b.follow?.on)) : true))
             .map((f) => (
               <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
                 {f === 'trade' && market ? 'Open to trade' : f === 'mine' ? `${FILTERS[f]} (${books.filter((b) => b.mine).length})` : f === 'following' ? `${FILTERS[f]} (${books.filter((b) => b.follow?.on).length})` : FILTERS[f]}
@@ -158,6 +167,12 @@ export function BookGrid({
             <option key={k} value={k}>{k === 'new' && market ? 'Newest listed' : k === 'value' && !shelf ? 'Highest price' : SORTS[k]}</option>
           ))}
         </select>
+        {shelf && onSale ? (
+          <label className="check hide-sale">
+            <input id="hide-sale" type="checkbox" checked={hideSale} onChange={(e) => rearrange({ hideSale: e.target.checked })} />
+            <span>Hide books for sale</span>
+          </label>
+        ) : null}
         {shelf && books.length ? (
           <>
             <button className={organizing ? 'btn small' : 'btn ghost small'} type="button" aria-pressed={organizing} onClick={() => { setOrganizing((on) => !on); setListing(false); setPicked(new Set()) }}>
@@ -174,6 +189,12 @@ export function BookGrid({
         <p className="note" role="status">
           Type an asking price under a book and press List. It goes on sale straight away, and other members see it in
           the Marketplace. Unlist takes it off sale.
+        </p>
+      ) : null}
+      {shelf && hideSale && onSale ? (
+        <p className="note" id="hidden-sale" role="status">
+          {onSale.toLocaleString('en-US')} {onSale === 1 ? 'book you have for sale is' : 'books you have for sale are'} hidden from this page. {onSale === 1 ? 'It still counts' : 'They still count'} in your collection&apos;s totals and {onSale === 1 ? 'shows' : 'show'} in the Marketplace.{' '}
+          <button className="link" type="button" onClick={() => rearrange({ hideSale: false })}>Show {onSale === 1 ? 'it' : 'them'}</button>
         </p>
       ) : null}
       {organizing ? (
@@ -326,9 +347,9 @@ function Organizer({ books, picked, shown, onAll, onClear }: { books: GridBook[]
       </div>
       <div className="organize-rows">
         <div className="field">
-          <label htmlFor="org-box">Box</label>
+          <label htmlFor="org-box">Storage location (box)</label>
           <div className="acts">
-            <input id="org-box" list="org-boxes" value={box} maxLength={40} placeholder="Box 1" onChange={(e) => setBox(e.target.value)} disabled={busy} />
+            <input id="org-box" list="org-boxes" value={box} maxLength={40} placeholder="Long box 1" onChange={(e) => setBox(e.target.value)} disabled={busy} />
             <datalist id="org-boxes">{boxes.map((b) => <option key={b} value={b} />)}</datalist>
             <button className="btn small" type="button" disabled={busy || !n || !box.trim()} onClick={() => void apply({ box: same(box, boxes) }, `Put ${count} in ${same(box, boxes)}.`)}>Put in this box</button>
             <button className="btn ghost small" type="button" disabled={busy || !n} onClick={() => void apply({ box: null }, `Took ${count} out of their box.`)}>Take out of box</button>

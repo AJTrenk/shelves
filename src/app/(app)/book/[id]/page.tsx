@@ -267,8 +267,8 @@ async function BookDetail({ params, searchParams }: Props) {
             </div>
             <div className="row">
               <div className="field">
-                <label htmlFor="d-box">Box you keep it in</label>
-                <input id="d-box" name="box" type="text" maxLength={40} placeholder="Box 1" defaultValue={b.box ?? ''} />
+                <label htmlFor="d-box">Storage location (box)</label>
+                <input id="d-box" name="box" type="text" maxLength={40} placeholder="Long box 1" defaultValue={b.box ?? ''} />
               </div>
               <div className="field">
                 <label htmlFor="d-under">Character or team</label>

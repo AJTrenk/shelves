@@ -368,8 +368,8 @@ export function AddBookForm({
           </div>
         </div>
         <div className="field">
-          <label htmlFor="a-box">Box you keep it in</label>
-          <input id="a-box" type="text" list="a-boxes" maxLength={40} placeholder="Optional, such as Box 1" value={box} onChange={(e) => setBox(e.target.value)} />
+          <label htmlFor="a-box">Storage location (box)</label>
+          <input id="a-box" type="text" list="a-boxes" maxLength={40} placeholder="Optional, such as Long box 1" value={box} onChange={(e) => setBox(e.target.value)} />
           <datalist id="a-boxes">{boxes.map((b) => <option key={b} value={b} />)}</datalist>
           <span className="muted small">Stays filled in for the next book, so you can enter a box one book after another.</span>
         </div>
