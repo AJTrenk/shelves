@@ -6,7 +6,7 @@ import { Cover, Stamp } from '@/components/book-bits'
 import { FollowButton } from '@/components/book-grid'
 import { SubmitButton } from '@/components/submit-button'
 import { requireUser } from '@/lib/auth'
-import { bookName, formatGrade, markLabels, money, priceInput, SOURCE_LABEL, variantLabel, type Listing } from '@/lib/books'
+import { bookName, markLabels, money, priceInput, variantLabel, type Listing } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
 import { followChange, loadFollows } from '@/lib/follows'
 import { offerLine, OFFER_COLUMNS, type Offer } from '@/lib/offers'
@@ -67,11 +67,13 @@ async function ListingView({ params, searchParams }: Props) {
             </p>
           ) : null}
           <div className="stack">
-            <Stamp grade={grade} big />
-            <p className="muted small">
-              {l.grade_source ? SOURCE_LABEL[l.grade_source] : 'Not graded'}
-              {l.grade_low && l.grade_high ? `. Likely range ${formatGrade(Number(l.grade_low))} to ${formatGrade(Number(l.grade_high))}` : ''}
-              {l.grade_source === 'ai' ? '. An AI estimate from photos, not a certified grade.' : '.'}
+            <Stamp grade={grade} source={l.grade_source} big />
+            <p className="muted small" id="condition-note">
+              {grade === null
+                ? 'The seller has not set a condition.'
+                : l.grade_source === 'certified'
+                  ? 'The grade on the grading company\'s case, as entered by the seller.'
+                  : 'The condition as the seller describes it. Check the photos and ask questions before you agree a price.'}
             </p>
           </div>
         </div>

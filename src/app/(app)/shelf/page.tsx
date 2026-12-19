@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
-import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { bookPaid, bookValue, markLabels, money, type Book } from '@/lib/books'
 import { loadLongboxPrices, loadSkippedSeries, RUN_COLUMNS } from '@/lib/collection'
@@ -27,7 +26,7 @@ type Row = Pick<
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, grades, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped] = await Promise.all([
+  const [booksQuery, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped] = await Promise.all([
     // Newest first. Books added together share a time, so the id settles their order between pages.
     allRows((from, to) =>
       supabase
@@ -38,7 +37,6 @@ async function Shelf() {
         .order('id')
         .range(from, to),
     ),
-    aiGrades(supabase, userId),
     supabase.from('profiles').select('handle').eq('id', userId).maybeSingle(),
     supabase.from('series_runs').select(RUN_COLUMNS).eq('owner_id', userId),
     supabase.from('wishlist').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
@@ -52,16 +50,13 @@ async function Shelf() {
   // Each book with its Longbox recommended price, where Longbox has set one.
   const rows = (booksQuery.data as Row[]).map((b) => ({ ...b, longbox_cents: longbox.get(b.id) ?? null }))
 
-  let total = 0, paid = 0, gradeSum = 0, graded = 0
+  let total = 0, paid = 0, graded = 0
   const byPublisher = new Map<string, number>()
   for (const b of rows) {
     const value = bookValue(b).cents
     total += value
     paid += bookPaid(b).cents
-    if (b.grade !== null) {
-      gradeSum += Number(b.grade)
-      graded++
-    }
+    if (b.grade !== null) graded++
     const key = b.publisher || 'Other'
     byPublisher.set(key, (byPublisher.get(key) ?? 0) + value)
   }
@@ -112,8 +107,8 @@ async function Shelf() {
         <div className="panel">
           <div className="tiles">
             <div className="tile">
-              <span className="lbl">Average grade</span>
-              <b>{graded ? (gradeSum / graded).toFixed(1) : '–'}</b>
+              <span className="lbl">Condition set</span>
+              <b>{graded.toLocaleString('en-US')} <span>of {rows.length.toLocaleString('en-US')}</span></b>
             </div>
             <Link className="tile" href="/series">
               <span className="lbl">Series</span>
@@ -127,10 +122,6 @@ async function Shelf() {
               <span className="lbl">Wishlist</span>
               <b>{wishQuery.count ?? 0}</b>
             </Link>
-            <div className="tile wide">
-              <span className="lbl">{grades.unlimited ? 'AI grades' : 'AI grades left this month'}</span>
-              <b>{grades.unlimited ? 'Unlimited' : <>{grades.left} <span>of {grades.limit}</span></>}</b>
-            </div>
           </div>
           {publishers.length ? (
             <div className="bars">

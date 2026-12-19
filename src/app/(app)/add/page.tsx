@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { tidyPublisher } from '@/lib/books'
 import { titleKey } from '@/lib/series'
+import { AddWays } from '@/components/add-ways'
 import { AddBookForm } from './add-book-form'
 import { allRows } from '@/lib/supabase/all-rows'
 
@@ -18,12 +18,11 @@ export default function AddPage(props: Props) {
       <section className="stack">
         <h1>Add a book</h1>
         <p className="muted lede-sm">
-          Photograph the front cover and Longbox fills in the title, issue and publisher. It can also estimate the
-          grade from your photos. Setting a grade yourself is always free, and you can grade a book later.{' '}
-          <Link href="/add/run">Have several issues of one series? Add a run at once</Link>{' · '}
-          <Link href="/add/import">Have a spreadsheet or another app&apos;s export? Import your collection</Link>
+          Photograph the front cover and Longbox fills in the title, issue and publisher. Then say what condition the
+          book is in and save.
         </p>
       </section>
+      <AddWays here="/add" />
       <Suspense fallback={<p className="muted">Loading</p>}>
         <Form {...props} />
       </Suspense>
@@ -53,14 +52,12 @@ async function Form({ searchParams }: Props) {
       {anotherCopy ? (
         <p className="note good" role="status">
           Adding another copy of {known.title} #{known.issue || '1'}. Each copy is kept on its own, with its own photos,
-          grade and price.
+          condition and price.
         </p>
       ) : null}
       <AddBookForm
         key={`${known.title}#${known.issue}#${anotherCopy}`}
         userId={userId}
-        aiLeft={grades.left}
-        aiLimit={grades.limit}
         readLimit={grades.reads}
         unlimited={grades.unlimited}
         known={known}

@@ -4,7 +4,8 @@ import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { PHOTO_TYPES, runAiGrade } from '@/lib/ai-grade'
 import { requireUser } from '@/lib/auth'
-import { isOnScale, tidyMarks, toCents, toDate, tidyPublisher } from '@/lib/books'
+import { CONDITIONS, conditionOf, isOnScale, tidyMarks, toCents, toDate, tidyPublisher } from '@/lib/books'
+import { AI_GRADING } from '@/lib/features'
 import { issueKey, titleKey } from '@/lib/series'
 import { PHOTO_BUCKET, photoUrl } from '@/lib/env'
 import type { Photo } from '@/lib/grading'
@@ -48,10 +49,23 @@ export async function saveDetails(id: string, form: FormData) {
   )
 }
 
+/**
+ * Saves a book's condition: one of the five, the grade on a grading company's
+ * case, or nothing. Choosing the condition a book already reads as changes
+ * nothing, so the exact number kept underneath is not thrown away by a save.
+ */
 export async function saveGrade(id: string, form: FormData) {
-  const grade = Number(form.get('grade'))
-  if (!isOnScale(grade)) redirect(`/book/${id}?error=grade`)
-  await update(id, { grade, grade_source: form.get('certified') ? 'certified' : 'owner' }, 'grade')
+  if (str(form, 'cgc')) {
+    const grade = Number(str(form, 'cgc_grade'))
+    if (!str(form, 'cgc_grade') || !isOnScale(grade)) redirect(`/book/${id}?error=grade`)
+    return update(id, { grade, grade_source: 'certified' }, 'grade')
+  }
+  const picked = CONDITIONS.find((c) => c.id === str(form, 'condition'))
+  if (!picked) return update(id, { grade: null, grade_source: null }, 'grade')
+  const { supabase, userId } = await requireUser()
+  const { data: now } = await supabase.from('books').select('grade, grade_source').eq('id', id).eq('owner_id', userId).maybeSingle()
+  if (now && now.grade !== null && now.grade_source !== 'certified' && conditionOf(Number(now.grade)).id === picked.id) redirect(`/book/${id}?saved=grade`)
+  await update(id, { grade: picked.grade, grade_source: 'owner' }, 'grade')
 }
 
 /**
@@ -63,6 +77,8 @@ export async function aiGradeBook(id: string) {
   const { supabase, userId } = await requireUser()
   const back = (note: string) => redirect(`/book/${id}?${note}`)
 
+  // AI grade estimates are switched off for now (see lib/features).
+  if (!AI_GRADING) back('error=save')
   const admin = createAdminClient()
   if (!admin || !process.env.ANTHROPIC_API_KEY) back('error=ai_not_configured')
 
@@ -106,6 +122,7 @@ export async function aiGradeBook(id: string) {
 
 /** Goes back to the AI estimate; the database refills the grade from it. */
 export async function restoreAiGrade(id: string) {
+  if (!AI_GRADING) redirect(`/book/${id}?error=save`)
   await update(id, { grade_source: 'ai' }, 'grade')
 }
 

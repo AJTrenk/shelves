@@ -6,6 +6,7 @@ import { memberLimits } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
 import { money, PLAN_IDS, PLANS } from '@/lib/books'
 import { saveDetails, setPriceSharing } from './actions'
+import { AI_GRADING } from '@/lib/features'
 
 export const metadata: Metadata = { title: 'Account' }
 
@@ -80,7 +81,7 @@ async function Account({ searchParams }: Props) {
           <div><span className="lbl">Password</span><b><Link href="/account/password">Change password</Link></b></div>
         </div>
         <p className="muted small">
-          Your name, email and phone number are private. Other people only ever see your username, on books you list. A book you list for sale or trade is public: anyone can see the listing, its photo, its grade and your asking price, without logging in.
+          Your name, email and phone number are private. Other people only ever see your username, on books you list. A book you list for sale or trade is public: anyone can see the listing, its photo, its condition and your asking price, without logging in.
           Members you connect with can see the books in your collection, but never what you paid or your values.
           Longbox staff can see your details and your collection, to run the site and help you.
           The full detail is in the <Link href="/privacy">privacy policy</Link> and the <Link href="/terms">terms of use</Link>.
@@ -91,7 +92,7 @@ async function Account({ searchParams }: Props) {
       <div className="panel stack" id="plan">
         <h2>Your plan: {mine.name}</h2>
         <div className="kv">
-          <div><span className="lbl">AI grades this month</span><b>{used?.grades_used ?? 0} <span className="muted small">{unlimited ? 'used, no limit' : `of ${mine.grades} used`}</span></b></div>
+          {AI_GRADING ? <div><span className="lbl">AI grades this month</span><b>{used?.grades_used ?? 0} <span className="muted small">{unlimited ? 'used, no limit' : `of ${mine.grades} used`}</span></b></div> : null}
           <div><span className="lbl">Covers read this month</span><b>{used?.reads_used ?? 0} <span className="muted small">{unlimited ? 'used, no limit' : `of ${mine.reads} used`}</span></b></div>
           <div><span className="lbl">Books in your collection</span><b>No limit</b></div>
         </div>
@@ -104,7 +105,7 @@ async function Account({ searchParams }: Props) {
                   <b>{p.name}</b>
                   {id === plan ? <> <span className="chip ok">Your plan</span></> : null}
                   <p className="muted small">
-                    {[`${p.grades} AI grades a month`, `${p.reads.toLocaleString('en-US')} covers read a month`, 'As many books as you like', ...p.extras].join(' · ')}
+                    {[...(AI_GRADING ? [`${p.grades} AI grades a month`] : []), `${p.reads.toLocaleString('en-US')} covers read a month`, 'As many books as you like', ...p.extras].join(' · ')}
                   </p>
                 </div>
                 <div className="num"><b>{p.monthlyCents ? `${money(p.monthlyCents)} a month` : 'Free'}</b></div>

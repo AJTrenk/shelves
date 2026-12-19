@@ -6,7 +6,7 @@ import '@fontsource-variable/instrument-sans'
 import './globals.css'
 import { SITE_URL } from '@/lib/site'
 
-const DESCRIPTION = 'Track your comic collection: every book you own, the issues you are missing, your wishlist, AI grade estimates from photos, and what it is all worth.'
+const DESCRIPTION = 'Track your comic collection: every book you own, the issues you are missing, your wishlist, the condition of each book, and what it is all worth.'
 
 export const metadata: Metadata = {
   // Relative addresses in the tags below (the canonical link, the share image) are made whole with this.

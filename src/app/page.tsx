@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
-import { Cover, DefectList, Logo, Stamp } from '@/components/book-bits'
-import { PLANS, bookName, formatGrade, money, type Defect } from '@/lib/books'
+import { Cover, Logo, Stamp } from '@/components/book-bits'
+import { CONDITIONS, PLANS, bookName, conditionOf, money } from '@/lib/books'
 import { SiteFooter } from '@/components/legal'
 
 // The home page a visitor sees before logging in. Every book and number on it
@@ -24,11 +24,6 @@ const tilt = [
 ]
 
 const example = fan[1]
-const exampleDefects: Defect[] = [
-  { area: 'spine', note: 'Three small stress ticks near the top staple', severity: 'minor' },
-  { area: 'corners', note: 'Lower right corner slightly blunted', severity: 'minor' },
-]
-
 const market = [
   { title: 'The Incredible Hulk', issue: '181', publisher: 'Marvel', year: 1974, grade: 5.5, ask: 320000 },
   { title: 'The Sandman', issue: '1', publisher: 'DC', year: 1989, grade: 9, ask: 12000 },
@@ -37,7 +32,7 @@ const market = [
 
 const steps = [
   ['Add your books', 'Snap the cover with your phone and Longbox reads the title and issue, or type them in.'],
-  ['See the whole collection', 'Every book in one place, grouped by series, with grades and what the stack is worth.'],
+  ['See the whole collection', 'Every book in one place, grouped by series, with its condition and what the stack is worth.'],
   ['Know what you are missing', 'Longbox shows the gaps in each run. Put them on your wishlist and tick them off as you find them.'],
 ]
 
@@ -145,22 +140,22 @@ export default function Home() {
 
           <section className="feat">
             <div>
-              <p className="lbl">AI grading</p>
-              <h2>A grade estimate from a photo</h2>
+              <p className="lbl">Condition</p>
+              <h2>Five conditions, no grading chart</h2>
               <p className="big muted">
-                Longbox checks the spine, corners and cover, then shows its work: a grade, a likely range and each
-                defect it found. You can always set your own grade instead.
+                Say what shape each book is in: Poor, OK, Good, Very Good or Brand New. If a copy is sealed in a CGC
+                case, mark it as graded and enter the grade on its label.
               </p>
             </div>
             <div className="panel result">
               <Stamp grade={example.grade} big />
-              <p>
-                <b>Likely range {formatGrade(8)} to {formatGrade(9)}.</b> {bookName(example)} · example
-              </p>
-              <DefectList defects={exampleDefects} />
+              <p><b>{bookName(example)}</b> · example</p>
+              <div className="choices" aria-hidden="true">
+                {CONDITIONS.map((c) => <span key={c.id} className={c.id === conditionOf(example.grade).id ? 'choice on' : 'choice'}>{c.label}</span>)}
+              </div>
               <p className="note">
-                An AI estimate from photos. It is not a certified grade, and every listing says which kind of grade it
-                shows.
+                A condition is the owner&apos;s own description of the copy. A graded copy shows the grade on its case
+                instead.
               </p>
             </div>
           </section>
@@ -171,7 +166,7 @@ export default function Home() {
               <h2>Sell or swap, when you want to</h2>
               <p className="big muted">
                 Your collection is private. If you decide to part with a book, list it from its page with its photo
-                and grade attached, and see when another member lists one from your wishlist.
+                and condition attached, and see when another member lists one from your wishlist.
               </p>
             </div>
             <div className="mini" aria-hidden="true">
@@ -192,8 +187,8 @@ export default function Home() {
               <div>
                 <b>A free plan, for good</b>
                 <p>
-                  Catalog as many books as you own, with {PLANS.free.grades} AI grades and {PLANS.free.reads} cover scans every month, at no
-                  charge. Paid plans with more grades and scans each month are on the way for bigger collections.
+                  Catalog as many books as you own, with {PLANS.free.reads} cover scans every month, at no
+                  charge. Paid plans with more scans each month are on the way for bigger collections.
                 </p>
               </div>
               <div>

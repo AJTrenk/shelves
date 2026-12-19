@@ -43,11 +43,11 @@ const sections: LegalSection[] = [
         <p>We collect what you give us, and a small amount that any website records when it is used.</p>
         <ul>
           <li><b>Account details.</b> Your name, email address, phone number, username and password. Your password is stored in scrambled form by our login provider. Longbox staff cannot read it.</li>
-          <li><b>Your collection.</b> The books you add: title, issue, publisher, year, variant, grade, notes, signatures and remarks, what you paid, the cover price, and the photos you upload. Also your wishlist and the series you follow.</li>
+          <li><b>Your collection.</b> The books you add: title, issue, publisher, year, variant, condition or grade, notes, signatures and remarks, what you paid, the cover price, and the photos you upload. Also your wishlist and the series you follow.</li>
           <li><b>Marketplace activity.</b> The books you list, your asking prices, the offers you make and receive, the messages you send other members, and the listings you follow.</li>
           <li><b>Connections.</b> The members you connect with.</li>
           <li><b>Problem reports.</b> What you write when you use &quot;Report a problem&quot;, and the page you were on.</li>
-          <li><b>Use of the site.</b> How many AI grades and cover scans you have used each month. Our hosting companies also keep the technical records every website keeps, such as your IP address, your browser type, the pages requested and when. These are used to keep the site running and secure.</li>
+          <li><b>Use of the site.</b> How many cover scans you have used each month. Our hosting companies also keep the technical records every website keeps, such as your IP address, your browser type, the pages requested and when. These are used to keep the site running and secure.</li>
         </ul>
         <p>
           Longbox does not take payments today, so we hold no card or bank details. We do not collect your location or your contacts.
@@ -62,7 +62,7 @@ const sections: LegalSection[] = [
       <>
         <ul>
           <li>To run your account and show you your collection, your series and your wishlist.</li>
-          <li>To read covers and estimate grades from the photos you upload.</li>
+          <li>To read covers from the photos you upload, to fill in a book&apos;s details.</li>
           <li>To run the Marketplace: showing listings, and passing offers and messages between members.</li>
           <li>To build the Longbox price guide and comic database, as described in <a href="#price-data">section 8</a>.</li>
           <li>To answer you when you report a problem or write to us.</li>
@@ -83,7 +83,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <ul>
-          <li><b>Anyone, without logging in.</b> A book you list for sale or trade: the listing, its photo, its grade, your asking price and your username. Search engines can list these pages.</li>
+          <li><b>Anyone, without logging in.</b> A book you list for sale or trade: the listing, its photo, its condition, your asking price and your username. Search engines can list these pages.</li>
           <li><b>Other members.</b> Your username, your listings, and the offers and messages you send them.</li>
           <li><b>Members you connect with.</b> The books in your collection. They never see what you paid or what your collection is worth.</li>
           <li><b>Longbox staff.</b> Your details and your collection, to run the site and to help you.</li>
@@ -110,15 +110,19 @@ const sections: LegalSection[] = [
   },
   {
     id: 'ai',
-    title: 'AI grading and cover scanning',
+    title: 'Cover scanning',
     body: (
       <>
         <p>
-          When you scan a cover or ask for an AI grade, the photo is sent to Anthropic, the company whose AI model reads it. Anthropic
+          When you scan a cover, the photo is sent to Anthropic, the company whose AI model reads it. Anthropic
           handles it under its terms for business customers, which do not allow it to train its models on what we send. We send the
           photo and details of the book. We do not send your name, email address or phone number.
         </p>
-        <p>The answer (the title read from the cover, the grade and the defects found) is saved with your book.</p>
+        <p>The answer (the title, issue and other details read from the cover) is filled in for you to check and save.</p>
+        <p>
+          Longbox used to offer AI grade estimates from photos, which worked the same way. That is switched off for now. The
+          estimates it made are kept with the books they were made for.
+        </p>
       </>
     ),
   },
@@ -131,7 +135,7 @@ const sections: LegalSection[] = [
         <ul>
           <li><b>Supabase</b> stores the database and the photos, runs the login, and sends the account emails.</li>
           <li><b>Vercel</b> hosts the website.</li>
-          <li><b>Anthropic</b> provides the AI that reads covers and estimates grades.</li>
+          <li><b>Anthropic</b> provides the AI that reads covers.</li>
         </ul>
         <p>
           To fill in details about a comic, Longbox looks it up in outside comic catalogs and price references (the Grand Comics

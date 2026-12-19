@@ -2,47 +2,34 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { Cover, DefectList, Stamp } from '@/components/book-bits'
+import { Cover, Stamp } from '@/components/book-bits'
+import { ConditionField } from '@/components/condition-picker'
 import { DeleteButton } from '@/components/delete-button'
 import { SubmitButton } from '@/components/submit-button'
-import { aiGrades } from '@/lib/allowance'
 import { requireUser } from '@/lib/auth'
-import { bookName, bookPaid, bookValue, formatGrade, gradeLabel, markLabels, money, priceInput, SCALE, SOURCE_LABEL, variantLabel, type Book, type PriceSummary } from '@/lib/books'
+import { bookName, bookPaid, bookValue, conditionOf, conditionText, markLabels, money, priceInput, variantLabel, type Book, type PriceSummary } from '@/lib/books'
 import { MarksField, PublisherField, VariantField } from '@/components/book-fields'
 import { PhotoTools } from '@/components/turn-photo'
 import { ebayLinksEarn, ebaySoldUrl } from '@/lib/ebay'
 import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
-import { addCopies, aiGradeBook, removeBook, saveDetails, saveGrade, saveListing, sellBook, restoreAiGrade } from './actions'
+import { addCopies, removeBook, saveDetails, saveGrade, saveListing, sellBook } from './actions'
 
 export const metadata: Metadata = { title: 'Book' }
 
-// An AI estimate for a saved book runs from this page and can take a while.
-export const maxDuration = 60
-
 const SAVED: Record<string, string> = {
   details: 'Details saved.',
-  grade: 'Grade updated.',
-  ai: 'AI estimate added. Check the grade and what it found below.',
+  grade: 'Condition saved.',
   listing: 'Listing saved.',
   copies: 'Copies added. Each is its own book in your collection.',
 }
 const ERRORS: Record<string, string> = {
   price: 'Set an asking price of at least $1 to put the book up for sale.',
   title: 'A book needs a title.',
-  grade: 'Pick a grade from the list.',
+  grade: 'Choose the grade printed on the case, or press CGC graded again to turn it off.',
   sold: 'Enter what the book sold for, at least $1.',
   copies: 'Say how many more copies you have, from 1 to 24.',
   save: 'That change could not be saved. Try again.',
-  ai_not_configured: 'AI grading is not switched on yet. Set your own grade for now.',
-  ai_no_front: 'An AI estimate needs a front cover photo, and this book was saved without one.',
-  ai_photo: 'The front cover photo could not be opened. Try again.',
-  ai_allowance_used: "You have used all of this month's AI grades. Set your own grade, or wait for next month.",
-  ai_busy: 'AI grading is busy. Wait a minute, then try again.',
-  ai_ai_failed: 'The estimate did not finish. Try again.',
-  ai_not_comic: 'The photo saved with this book does not look like a comic book, so there is no estimate.',
-  ai_unreadable: 'The estimate came back incomplete. Try again.',
-  ai_server: 'AI grading is having trouble. Try again in a minute.',
 }
 
 type Props = {
@@ -83,8 +70,7 @@ async function BookDetail({ params, searchParams }: Props) {
   // The Longbox recommended price for this copy, when Longbox has set one.
   const { data: longbox } = await supabase.from('book_prices').select('cents, set_at').eq('book_id', b.id).maybeSingle()
   const value = bookValue({ ...b, longbox_cents: longbox?.cents })
-  // An AI estimate can be asked for here when the site has its Claude key.
-  // Other copies of the same issue. Each copy is its own book, with its own photos, grade and price.
+  // Other copies of the same issue. Each copy is its own book, with its own photos, condition and price.
   const { data: copyRows } = await supabase
     .from('books')
     .select('id, grade, grade_source, variant, created_at')
@@ -96,9 +82,6 @@ async function BookDetail({ params, searchParams }: Props) {
     .limit(50)
   const otherCopies = (copyRows ?? []) as Pick<Book, 'id' | 'grade' | 'grade_source' | 'variant'>[]
   const copyLink = `/add?${new URLSearchParams({ title: b.title, issue: b.issue, publisher: b.publisher ?? '', year: b.year ? String(b.year) : '', copy: '1' })}`
-  const aiOn = Boolean(process.env.ANTHROPIC_API_KEY)
-  const ai = aiOn ? await aiGrades(supabase, userId) : { left: 0, limit: 0, unlimited: false }
-  const aiLeft = ai.left
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
   const problem = typeof query.error === 'string' ? ERRORS[query.error] : null
@@ -115,11 +98,13 @@ async function BookDetail({ params, searchParams }: Props) {
             photos={(['front', 'back', 'spine'] as const).map((slot) => ({ slot, src: photoUrl(b[`photo_${slot}`]) }))}
           />
           <div className="stack">
-            <Stamp grade={grade} big />
-            <p className="muted small">
-              {b.grade_source ? SOURCE_LABEL[b.grade_source] : 'Not graded yet. Set a grade below whenever you are ready'}
-              {b.grade_low && b.grade_high ? `. Likely range ${formatGrade(b.grade_low)} to ${formatGrade(b.grade_high)}` : ''}
-              {b.grade_source === 'ai' ? '. Not a certified grade.' : '.'}
+            <Stamp grade={grade} source={b.grade_source} big />
+            <p className="muted small" id="condition-note">
+              {grade === null
+                ? 'No condition set yet. Choose one below whenever you are ready.'
+                : b.grade_source === 'certified'
+                  ? 'The grade on the grading company\'s case.'
+                  : 'The condition of this copy, as you describe it.'}
             </p>
           </div>
           {b.photo_back || b.photo_spine ? (
@@ -140,7 +125,7 @@ async function BookDetail({ params, searchParams }: Props) {
             <div className="acts" id="edit-links">
               <a className="btn small" href="#details">Edit details</a>
               <a className="btn ghost small" href="#photos">Change photos</a>
-              <a className="btn ghost small" href="#grade">Change grade</a>
+              <a className="btn ghost small" href="#grade">Change condition</a>
             </div>
           </div>
           {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
@@ -154,7 +139,7 @@ async function BookDetail({ params, searchParams }: Props) {
                     <div>
                       <Link href={`/book/${c.id}`}>{otherCopies.length === 1 ? 'Your other copy' : `Other copy ${index + 1}`}</Link>
                       <p className="muted small">
-                        {[c.grade === null ? 'Not graded' : `${formatGrade(Number(c.grade))} ${c.grade_source ? SOURCE_LABEL[c.grade_source] : ''}`.trim(), c.variant ? variantLabel(c.variant) : null]
+                        {[conditionText(c.grade, c.grade_source), c.variant ? variantLabel(c.variant) : null]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
@@ -163,7 +148,7 @@ async function BookDetail({ params, searchParams }: Props) {
                 ))}
               </ul>
             ) : (
-              <p className="muted small">Each copy is kept on its own, with its own photos, grade and price.</p>
+              <p className="muted small">Each copy is kept on its own, with its own photos, condition and price.</p>
             )}
             <form className="more-copies" action={addCopies.bind(null, b.id)}>
               <label className="lbl" htmlFor="c-more">How many more copies do you have?</label>
@@ -172,8 +157,8 @@ async function BookDetail({ params, searchParams }: Props) {
             </form>
             <p className="muted small">
               Each added copy gets this book&apos;s details, cover photo and what you paid
-              {b.grade_source === 'owner' ? ', and the grade you set' : b.grade_source ? ', but no grade: the grade here is for this copy only' : ''}.
-              A signature, remark or listing stays with this copy. <Link href={copyLink}>Add a copy with its own photos and grade instead</Link>
+              {b.grade_source === 'owner' ? ', and its condition' : b.grade_source ? ', but no condition: set that on each copy' : ''}.
+              A signature, remark or listing stays with this copy. <Link href={copyLink}>Add a copy with its own photos and condition instead</Link>
             </p>
           </div>
 
@@ -203,7 +188,7 @@ async function BookDetail({ params, searchParams }: Props) {
                       <p className="muted small">
                         {p.members} members
                         {p.low_grade !== null && p.high_grade !== null
-                          ? ` · grades ${formatGrade(Number(p.low_grade))}${Number(p.high_grade) > Number(p.low_grade) ? ` to ${formatGrade(Number(p.high_grade))}` : ''}`
+                          ? ` · condition ${conditionOf(Number(p.low_grade)).label}${conditionOf(Number(p.high_grade)).id !== conditionOf(Number(p.low_grade)).id ? ` to ${conditionOf(Number(p.high_grade)).label}` : ''}`
                           : ''}
                       </p>
                     </div>
@@ -224,7 +209,7 @@ async function BookDetail({ params, searchParams }: Props) {
             <p className="muted small">
               Built from what members paid, asked and sold for regular covers, combined so no one&apos;s own prices can
               be seen. Variant covers are kept out. The
-              bold figure is the middle price; the lowest and highest join it once five members have one. Grades are
+              bold figure is the middle price; the lowest and highest join it once five members have one. Conditions are
               mixed together, so treat it as a guide.
             </p>
             <div>
@@ -233,60 +218,17 @@ async function BookDetail({ params, searchParams }: Props) {
               </a>
             </div>
             <p className="muted small">
-              Opens eBay&apos;s recently sold listings for this issue in a new tab. They cover every grade, so compare
+              Opens eBay&apos;s recently sold listings for this issue in a new tab. They cover every condition, so compare
               with copies in the same condition as yours.
               {ebayLinksEarn() ? ' Longbox may earn a commission if you buy on eBay after following this link.' : ''}
             </p>
           </div>
 
-          {b.defects.length ? (
-            <div>
-              <p className="lbl" style={{ marginBottom: 4 }}>What the AI found</p>
-              <DefectList defects={b.defects} />
-            </div>
-          ) : null}
-
-          {aiOn ? (
-            <form className="box" id="ai-grade" action={aiGradeBook.bind(null, b.id)}>
-              <h3>{b.ai_grade_id ? 'Get a new AI estimate' : 'Get an AI estimate'}</h3>
-              {!b.photo_front ? (
-                <p className="muted small">An AI estimate needs a front cover photo of your copy, and this book was saved without one. {b.stock_cover ? 'The picture shown is a stock cover of the issue. ' : ''}Add a photo under Change photos to get an estimate.</p>
-              ) : aiLeft <= 0 ? (
-                <p className="muted small">You have used this month&apos;s {ai.limit} AI grades. They come back next month.</p>
-              ) : (
-                <>
-                  <p className="muted small">
-                    Longbox sends the {b.photo_back || b.photo_spine ? 'photos' : 'photo'} saved with this book to Claude and sets
-                    the grade from its estimate.
-                    {grade !== null ? ' This replaces the current grade. You can set your own again afterwards.' : ''}
-                  </p>
-                  <div className="acts">
-                    <SubmitButton className="btn key" busy="Grading. This takes a few seconds">Get an AI estimate</SubmitButton>
-                    <span className="muted small">{ai.unlimited ? 'Unlimited AI grades' : `${aiLeft} of ${ai.limit} AI grades left this month`}</span>
-                  </div>
-                </>
-              )}
-            </form>
-          ) : null}
-
           <form className="box" id="grade" action={saveGrade.bind(null, b.id)}>
-            <h3>{grade === null ? 'Grade this book' : 'Set your own grade'}</h3>
-            <div className="field">
-              <label htmlFor="g-grade">Grade</label>
-              <select id="g-grade" name="grade" defaultValue={grade ?? ''} required>
-                {grade === null ? <option value="">Choose a grade</option> : null}
-                {SCALE.map((g) => <option key={g} value={g}>{formatGrade(g)} {gradeLabel(g)}</option>)}
-              </select>
-            </div>
-            <label className="check">
-              <input type="checkbox" name="certified" defaultChecked={b.grade_source === 'certified'} />
-              <span>This grade is printed on a third-party grading case, such as CGC or CBCS.</span>
-            </label>
+            <h3>{grade === null ? 'What condition is it in?' : 'Change the condition'}</h3>
+            <ConditionField key={`${grade}-${b.grade_source}`} id="g-condition" grade={grade} source={b.grade_source} />
             <div className="acts">
-              <button className="btn" type="submit">Save grade</button>
-              {b.ai_grade_id && b.grade_source !== 'ai' ? (
-                <button className="btn ghost" type="submit" formAction={restoreAiGrade.bind(null, b.id)}>Go back to the AI estimate</button>
-              ) : null}
+              <button className="btn" type="submit">Save condition</button>
             </div>
           </form>
 
@@ -339,7 +281,7 @@ async function BookDetail({ params, searchParams }: Props) {
               <span><b>Open to trades</b><br /><span className="muted">Shown in the Marketplace as available to swap. Anyone can see it, logged in or not.</span></span>
             </label>
             <p className="note">
-              Listing is free. Other members see the photo, grade and asking price, never your value estimate or what
+              Listing is free. Anyone can see the photo, condition and asking price, never your value estimate or what
               you paid. Offers and messages are being built next.
             </p>
             <div><button className="btn" type="submit">Save listing</button></div>

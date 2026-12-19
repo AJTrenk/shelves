@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Cover, ListingChips, Stamp } from '@/components/book-bits'
 import { followListing, unfollowListing } from '@/app/(app)/market/actions'
 import { quickList, quickUnlist } from '@/app/(app)/shelf/actions'
-import { bookName, money, priceInput, SOURCE_LABEL, variantLabel, type GradeSource } from '@/lib/books'
+import { bookName, money, priceInput, conditionText, variantLabel, type GradeSource } from '@/lib/books'
 
 export type GridBook = {
   id: string
@@ -120,7 +120,7 @@ export function BookGrid({
         <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
           <option value="new">{market ? 'Newest listed' : 'Newest added'}</option>
           <option value="value">{shelf ? 'Highest value' : 'Highest price'}</option>
-          <option value="grade">Highest grade</option>
+          <option value="grade">Best condition</option>
           <option value="title">Title A to Z, then issue</option>
           <option value="issue">Issue number, low to high</option>
         </select>
@@ -154,7 +154,7 @@ export function BookGrid({
                   <span className="num">
                     {shelf ? money(b.valueCents ?? 0) : b.askCents ? money(b.askCents) : market ? 'Trade only' : ''}
                   </span>
-                  <span className="muted small">{b.source ? SOURCE_LABEL[b.source] : 'Not graded'}</span>
+                  <span className="muted small">{conditionText(b.grade, b.source, 'No condition set')}</span>
                 </span>
                 {shelf ? (
                   <ListingChips askCents={b.askCents} forTrade={b.forTrade} />
@@ -171,7 +171,7 @@ export function BookGrid({
             )
             const card = (
               <>
-                <Stamp grade={b.grade} />
+                <Stamp grade={b.grade} source={b.source} />
                 <Cover book={b} src={b.photo} stock={b.stock} />
                 <span className="facts">{info}</span>
               </>
@@ -182,7 +182,7 @@ export function BookGrid({
               // their book, and carries its price and a way to take it down.
               return (
                 <div className="book" key={b.id}>
-                  <Stamp grade={b.grade} />
+                  <Stamp grade={b.grade} source={b.source} />
                   <Link className="book-in" href={b.mine ? `/book/${b.id}` : `/market/${b.id}`} aria-label={bookName(b)}><Cover book={b} src={b.photo} stock={b.stock} /></Link>
                   <div className="side">
                     <Link className="facts" href={b.mine ? `/book/${b.id}` : `/market/${b.id}`}>{info}</Link>

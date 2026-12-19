@@ -1,10 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { MarksPicker, NO_MARKS, PublisherPicker, VariantPicker, variantValue } from '@/components/book-fields'
-import { DefectList, Stamp } from '@/components/book-bits'
-import { formatGrade, gradeLabel, priceInput, SCALE, type GradeResult, tidyPublisher } from '@/lib/books'
+import { ConditionPicker, NO_CONDITION, conditionResult } from '@/components/condition-picker'
+import { priceInput, type GradeResult, tidyPublisher } from '@/lib/books'
 import { titleKey } from '@/lib/series'
 import { PHOTO_BUCKET } from '@/lib/env'
 import { preparePhoto, turnBy, turnPhoto } from '@/lib/photo'
@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase/client'
 import { addBook } from './actions'
 
 const SLOTS = [
-  { key: 'front', title: 'Front cover', hint: 'Needed for AI' },
+  { key: 'front', title: 'Front cover', hint: 'Read to fill in the details' },
   { key: 'back', title: 'Back cover', hint: 'Optional' },
   { key: 'spine', title: 'Spine', hint: 'Optional' },
 ] as const
@@ -21,7 +21,7 @@ type Photo = { blob: Blob; preview: string }
 
 const BLANK = { title: '', issue: '', publisher: '', variant: '', year: '', coverPrice: '', value: '', paid: '', boughtOn: '', legacy: '', runYear: '' }
 
-/** Shrinks a phone photo to a size that uploads fast and that Claude reads well, and stands it upright. */
+/** Shrinks a phone photo to a size that uploads fast and that the cover reader handles well, and stands it upright. */
 async function shrink(file: File): Promise<Photo> {
   const blob = await preparePhoto(file)
   return { blob, preview: URL.createObjectURL(blob) }
@@ -29,8 +29,6 @@ async function shrink(file: File): Promise<Photo> {
 
 export function AddBookForm({
   userId,
-  aiLeft,
-  aiLimit,
   readLimit,
   unlimited,
   known,
@@ -39,22 +37,19 @@ export function AddBookForm({
   /** The series the member already has books of. */
   mySeries?: { title: string; key: string; books: number }[]
   userId: string
-  aiLeft: number
-  /** AI grades and cover reads the member's plan gives them each month. */
-  aiLimit: number
+  /** Cover reads the member's plan gives them each month. */
   readLimit: number
-  /** The account has no monthly AI limits. */
+  /** The account has no monthly limit on cover reads. */
   unlimited: boolean
   /** Details already known, for a book coming from the wishlist or another copy of one already owned. */
   known: { title: string; issue: string; publisher: string; year: string }
 }) {
   const [photos, setPhotos] = useState<Partial<Record<SlotKey, Photo>>>({})
-  // Adding without a picture: the photo slots and the AI steps that need a photo are put away.
+  // Adding without a picture: the photo slots and the cover reader, which needs a photo, are put away.
   const [noPhoto, setNoPhoto] = useState(false)
   const [fields, setFields] = useState({ ...BLANK, ...known })
-  // 'later' (save ungraded), 'ai' (use the estimate) or a grade the member picked.
-  const [gradeChoice, setGradeChoice] = useState('later')
-  const [certified, setCertified] = useState(false)
+  // One of the five conditions, a graded case with its grade, or nothing yet.
+  const [condition, setCondition] = useState(NO_CONDITION)
   const [isVariant, setIsVariant] = useState(false)
   const [marks, setMarks] = useState(NO_MARKS)
   // How many copies of this book the member is adding.
@@ -69,23 +64,16 @@ export function AddBookForm({
       : mySeries.filter((s) => s.key.startsWith(`${typedKey} `) || typedKey.startsWith(`${s.key} `)).slice(0, 2)
   // Bumped after each save, so the pickers start fresh for the next book.
   const [round, setRound] = useState(0)
-  const [result, setResult] = useState<GradeResult | null>(null)
-  const [left, setLeft] = useState(aiLeft)
-  const [grading, setGrading] = useState(false)
   const [reading, setReading] = useState(false)
   const [readNote, setReadNote] = useState<{ good: boolean; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
-  const [gradeError, setGradeError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const request = useRef<AbortController | null>(null)
   const router = useRouter()
 
   function skipPhotos() {
     setNoPhoto(true)
     setPhotos({})
-    setResult(null)
     setReadNote(null)
-    setGradeChoice((choice) => (choice === 'ai' ? 'later' : choice))
   }
 
   const set = (key: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -125,17 +113,14 @@ export function AddBookForm({
         if (p[key]) URL.revokeObjectURL(p[key].preview)
         return { ...p, [key]: photo }
       })
-      // A new photo makes the old estimate stale.
+      // A new photo makes what was read from the old one stale.
       setReadNote(null)
-      setResult(null)
-      setGradeChoice((g) => (g === 'ai' ? 'later' : g))
-      setGradeError(null)
     } catch {
-      setGradeError('That photo could not be read. Try a JPEG or PNG.')
+      setReadNote({ good: false, text: 'That photo could not be read. Try a JPEG or PNG.' })
     }
   }
 
-  /** Fills in what Claude read from the cover, without overwriting what the member typed. */
+  /** Fills in what was read from the cover, without overwriting what the member typed. */
   function fillFrom({ title, issue, publisher, year, variant, coverPriceCents, turns, legacy, runYear }: GradeResult['identified']) {
     // The AI saw the cover lying on its side or upside down: stand the photo up before it is saved.
     if (turns) void standUp(turns)
@@ -153,7 +138,7 @@ export function AddBookForm({
     if (variant) setIsVariant(true)
   }
 
-  /** Reads the title, issue, publisher and year from the front cover. No grade, and no AI grade used. */
+  /** Reads the title, issue, publisher, year and cover price from the front cover. */
   async function readCover() {
     if (!photos.front) return setReadNote({ good: false, text: 'Add a front cover photo first.' })
     setReading(true)
@@ -173,34 +158,11 @@ export function AddBookForm({
     }
   }
 
-  async function grade() {
-    if (!photos.front) return setGradeError('Add a front cover photo first.')
-    setGrading(true)
-    setGradeError(null)
-    setResult(null)
-    const body = new FormData()
-    for (const { key } of SLOTS) if (photos[key]) body.set(key, photos[key].blob, `${key}.jpg`)
-    for (const key of ['title', 'issue', 'publisher', 'year'] as const) body.set(key, fields[key])
-    request.current = new AbortController()
-    try {
-      const response = await fetch('/api/grade', { method: 'POST', body, signal: request.current.signal })
-      const data = await response.json()
-      if (typeof data.left === 'number') setLeft(data.left)
-      if (!response.ok) return setGradeError(data.message ?? 'The estimate did not finish. Try again.')
-      const estimate = data as GradeResult
-      setResult(estimate)
-      setGradeChoice('ai')
-      fillFrom(estimate.identified)
-    } catch (error) {
-      if ((error as Error).name !== 'AbortError') setGradeError('The estimate did not finish. Check your connection and try again.')
-    } finally {
-      setGrading(false)
-    }
-  }
-
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (!fields.title.trim()) return setSaveError('Add a title first.')
+    const chosen = conditionResult(condition)
+    if (chosen.incomplete) return setSaveError('Choose the grade printed on the case, or press CGC graded again to turn it off.')
     setSaving(true)
     setSaveError(null)
 
@@ -235,10 +197,10 @@ export function AddBookForm({
         signedBy: marks.signedBy,
         remarked: marks.remarked,
         remarkBy: marks.remarkBy,
-        grading: gradeChoice === 'later' || gradeChoice === 'ai' ? gradeChoice : 'own',
-        ownGrade: gradeChoice === 'later' || gradeChoice === 'ai' ? null : Number(gradeChoice),
-        certified,
-        aiGradeId: result?.id ?? null,
+        grading: chosen.grade === null ? 'later' : 'own',
+        ownGrade: chosen.grade,
+        certified: chosen.certified,
+        aiGradeId: null,
         photos: paths,
         copies: howMany,
         extraFronts,
@@ -252,10 +214,7 @@ export function AddBookForm({
         setMarks(NO_MARKS)
         setCopies('1')
         setRound((n) => n + 1)
-        setGradeChoice('later')
-        setCertified(false)
-        setResult(null)
-        setGradeError(null)
+        setCondition(NO_CONDITION)
         setReadNote(null)
         setSaving(false)
         return router.push(outcome.filed ? `/series?open=${encodeURIComponent(outcome.filed.key)}&filed=${encodeURIComponent(outcome.filed.title)}&apart=${encodeURIComponent(outcome.filed.apart)}` : '/shelf')
@@ -280,8 +239,7 @@ export function AddBookForm({
         {noPhoto ? (
           <p className="muted small" id="no-photo-note">
             Type the title and issue and save. Once the series is matched to the catalog, Longbox shows a stock cover
-            of the issue, marked as stock. You can add your own photos from the book&apos;s page at any time; an AI grade
-            needs one.
+            of the issue, marked as stock. You can add your own photos from the book&apos;s page at any time.
           </p>
         ) : (
           <>
@@ -320,16 +278,13 @@ export function AddBookForm({
           </div>
         </div>
         <div className="acts">
-          <button className="btn" type="button" onClick={readCover} disabled={reading || grading}>
+          <button className="btn key" type="button" onClick={readCover} disabled={reading}>
             {reading ? 'Reading the cover' : 'Read the cover'}
           </button>
-          <button className="btn key" type="button" onClick={grade} disabled={grading || reading || left <= 0}>Identify and grade</button>
-          <span className="muted small">{unlimited ? 'Unlimited AI grades' : `${left} of ${aiLimit} AI grades left this month`}</span>
+          <span className="muted small">
+            Fills in the title, issue, publisher, year and cover price from your photo. {unlimited ? 'Your account reads as many covers as you like.' : `Your plan reads ${readLimit} covers a month.`}
+          </span>
         </div>
-        <p className="muted small">
-          Read the cover fills in the title, issue, publisher, year and original cover price from your photo. It does not grade the book and
-          does not use an AI grade. {unlimited ? 'Your account reads as many covers as you like.' : `Your plan reads ${readLimit} covers a month.`}
-        </p>
         {readNote ? <p className={readNote.good ? 'note good' : 'note bad'} role={readNote.good ? 'status' : 'alert'}>{readNote.text}</p> : null}
           </>
         )}
@@ -367,6 +322,7 @@ export function AddBookForm({
           </div>
         </div>
         <VariantPicker id="a-variant" on={isVariant} text={fields.variant} onToggle={setIsVariant} onText={(variant) => setFields((f) => ({ ...f, variant }))} />
+        <ConditionPicker id="a-condition" value={condition} onChange={(value) => { setCondition(value); setSaveError(null) }} />
         <details className="small" id="a-run" open={Boolean(fields.runYear || fields.legacy)}>
           <summary>Which run of this series is it?</summary>
           <p className="muted">
@@ -414,8 +370,7 @@ export function AddBookForm({
           </div>
           {howMany > 1 ? (
             <p className="muted small" id="copies-note">
-              Saves {howMany} books with these details, {fields.paid ? 'each at the price you paid, ' : ''}so you can grade, price or sell each one on its own later.
-              {gradeChoice === 'ai' ? ' The AI estimate is for the copy in your photos; the other copies are saved ungraded.' : ''}
+              Saves {howMany} books with these details, {fields.paid ? 'each at the price you paid, ' : ''}so you can set the condition, price or sell each one on its own later.
             </p>
           ) : null}
         </div>
@@ -425,30 +380,9 @@ export function AddBookForm({
           original cover price. No other member ever sees your value or what you paid.
           What you paid helps build Longbox price data, anonymously; you can switch that off under Account.
         </p>
-        <div className="field">
-          <label htmlFor="a-own">Grade</label>
-          <select id="a-own" value={gradeChoice} onChange={(e) => setGradeChoice(e.target.value)}>
-            <option value="later">Grade it later</option>
-            <option value="ai" disabled={!result}>
-              {result ? 'Use the AI estimate' : 'Use the AI estimate (choose Identify and grade first)'}
-            </option>
-            {SCALE.map((g) => (
-              <option key={g} value={g}>{formatGrade(g)} {gradeLabel(g)} (my own grade)</option>
-            ))}
-          </select>
-        </div>
-        {gradeChoice === 'later' ? (
-          <p className="muted small">The book is saved without a grade. You can grade it any time from its page.</p>
-        ) : null}
-        {gradeChoice !== 'later' && gradeChoice !== 'ai' ? (
-          <label className="check">
-            <input type="checkbox" checked={certified} onChange={(e) => setCertified(e.target.checked)} />
-            <span>This grade is printed on a third-party grading case, such as CGC or CBCS.</span>
-          </label>
-        ) : null}
         {saveError ? <p className="note bad" role="alert">{saveError}</p> : null}
         <div>
-          <button className="btn" type="submit" disabled={saving || grading}>{saving ? 'Saving' : 'Save to my collection'}</button>
+          <button className="btn key" type="submit" disabled={saving}>{saving ? 'Saving' : 'Save to my collection'}</button>
         </div>
       </form>
 
@@ -464,39 +398,14 @@ export function AddBookForm({
           </ul>
         </div>
       ) : (
-      <div className="panel" aria-live="polite">
-        <h2 style={{ marginBottom: 12 }}>Estimated grade</h2>
-        {grading ? (
-          <div className="result">
-            <div className="busy"><span className="spin" aria-hidden="true" /><b>Looking at your photos</b></div>
-            <p className="muted">This can take up to a minute. Claude is checking the spine, corners and cover surface.</p>
-            <button className="btn ghost small" type="button" onClick={() => request.current?.abort()}>Stop</button>
-          </div>
-        ) : result ? (
-          <div className="result">
-            <Stamp grade={result.grade} big />
-            <p><b>Likely range {formatGrade(result.low)} to {formatGrade(result.high)}.</b> {result.summary}</p>
-            {result.defects.length ? <DefectList defects={result.defects} /> : <p className="muted">No visible defects found in these photos.</p>}
-            {result.photoNotes ? <p className="note">{result.photoNotes}</p> : null}
-            <p className="note">
-              This is an AI estimate from photos, not a certified grade. Photos can hide restoration, pressing and
-              interior page problems.
-            </p>
-          </div>
-        ) : (
-          <div className="result">
-            {gradeError ? <p className="note bad" role="alert">{gradeError}</p> : null}
-            <p className="muted">
-              Add a front cover photo and choose Identify and grade. You get a grade, a likely range and the defects
-              found, each tied to a part of the book.
-            </p>
-            <ul className="defects">
-              <li><span className="sev minor">1</span><span>Shoot in even light with no glare.</span></li>
-              <li><span className="sev minor">2</span><span>Take the book out of its bag.</span></li>
-              <li><span className="sev minor">3</span><span>Fill the frame and keep the edges visible.</span></li>
-            </ul>
-          </div>
-        )}
+      <div className="panel stack" id="photo-tips">
+        <h2>Photo tips</h2>
+        <p className="muted">A clear photo of the front cover is all Longbox needs to fill in the details. The back cover and spine are for your own records and for buyers.</p>
+        <ul className="defects">
+          <li><span className="sev minor">1</span><span>Shoot in even light with no glare.</span></li>
+          <li><span className="sev minor">2</span><span>Take the book out of its bag.</span></li>
+          <li><span className="sev minor">3</span><span>Fill the frame and keep the edges visible.</span></li>
+        </ul>
       </div>
       )}
     </section>

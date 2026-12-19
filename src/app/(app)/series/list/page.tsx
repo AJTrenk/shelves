@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { SubmitButton } from '@/components/submit-button'
 import { requireUser } from '@/lib/auth'
-import { bookValue, formatGrade, money, priceInput, variantLabel, type Book } from '@/lib/books'
+import { bookValue, conditionText, money, priceInput, variantLabel, type Book } from '@/lib/books'
 import { loadLongboxPrices } from '@/lib/collection'
 import { issueNumber, seriesAnchor, titleKey } from '@/lib/series'
 import { listSeries } from '../actions'
@@ -22,14 +22,14 @@ export default function ListSeriesPage(props: Props) {
   )
 }
 
-type Row = Pick<Book, 'id' | 'title' | 'issue' | 'variant' | 'grade' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'for_sale' | 'ask_cents' | 'for_trade'>
+type Row = Pick<Book, 'id' | 'title' | 'issue' | 'variant' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'for_sale' | 'ask_cents' | 'for_trade'>
 
 async function ListSeries({ searchParams }: Props) {
   const [query, { supabase, userId }] = await Promise.all([searchParams, requireUser()])
   const key = typeof query.key === 'string' ? query.key.slice(0, 120) : ''
   if (!key) notFound()
   const [booksQuery, longbox] = await Promise.all([
-    allRows((from, to) => supabase.from('books').select('id, title, issue, variant, grade, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade').eq('owner_id', userId).order('id').range(from, to)),
+    allRows((from, to) => supabase.from('books').select('id, title, issue, variant, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade').eq('owner_id', userId).order('id').range(from, to)),
     loadLongboxPrices(supabase),
   ])
   if (booksQuery.error) throw new Error(booksQuery.error.message)
@@ -54,7 +54,7 @@ async function ListSeries({ searchParams }: Props) {
         {query.error ? <p className="note bad" role="alert">Some books could not be listed. Try again.</p> : null}
         <div className="scroll">
           <table className="data">
-            <thead><tr><th>Book</th><th>Grade</th><th className="r">Value</th><th>Asking price ($)</th></tr></thead>
+            <thead><tr><th>Book</th><th>Condition</th><th className="r">Value</th><th>Asking price ($)</th></tr></thead>
             <tbody>
               {books.map((b) => {
                 const value = bookValue({ ...b, longbox_cents: longbox.get(b.id) ?? null }).cents
@@ -66,7 +66,7 @@ async function ListSeries({ searchParams }: Props) {
                       {b.variant ? <span className="muted small"><br />{variantLabel(b.variant)}</span> : null}
                       {b.for_sale ? <><br /><span className="chip sale">Listed</span></> : null}
                     </td>
-                    <td className="num">{b.grade === null ? <span className="muted">None</span> : formatGrade(Number(b.grade))}</td>
+                    <td>{b.grade === null ? <span className="muted">Not set</span> : conditionText(b.grade, b.grade_source)}</td>
                     <td className="r num">{value ? money(value) : <span className="muted">None</span>}</td>
                     <td>
                       <input

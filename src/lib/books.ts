@@ -45,6 +45,33 @@ export function tidyPhone(raw: string | null | undefined) {
 }
 
 export const gradeLabel = (grade: number) => LABELS[String(Number(grade))] ?? ''
+
+/**
+ * The five conditions a member picks from, worst first, as the buttons show
+ * them. A book still keeps a number on the 10-point scale underneath: picking a
+ * condition saves its `grade`, and any number from `from` up to the next
+ * condition reads back as that condition. So books graded before conditions
+ * came in, and grades imported from a file, show as one of the five too.
+ */
+export const CONDITIONS = [
+  { id: 'poor', label: 'Poor', grade: 1, from: 0 },
+  { id: 'ok', label: 'OK', grade: 3, from: 1.8 },
+  { id: 'good', label: 'Good', grade: 6, from: 5 },
+  { id: 'very-good', label: 'Very Good', grade: 8, from: 7.5 },
+  { id: 'new', label: 'Brand New', grade: 9.4, from: 9.2 },
+] as const
+export type ConditionId = (typeof CONDITIONS)[number]['id']
+
+/** The condition a grade on the scale reads as. */
+export const conditionOf = (grade: number) => [...CONDITIONS].reverse().find((c) => Number(grade) >= c.from) ?? CONDITIONS[0]
+
+/**
+ * A book's condition in words: "Graded 9.8" for a copy in a grading company's
+ * case, where the number is the company's; otherwise one of the five
+ * conditions. `none` is what to say when nothing is set.
+ */
+export const conditionText = (grade: number | string | null | undefined, source: GradeSource | null | undefined, none = 'No condition set') =>
+  grade === null || grade === undefined ? none : source === 'certified' ? `Graded ${formatGrade(Number(grade))}` : conditionOf(Number(grade)).label
 export const formatGrade = (grade: number) => Number(grade).toFixed(1)
 export const isOnScale = (grade: number) => (SCALE as readonly number[]).includes(grade)
 

@@ -114,6 +114,36 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .stamp.none { background: var(--card); color: var(--muted); box-shadow: none; border: 1.5px dashed var(--line) }
 .stamp.big b { font-size: 64px } .stamp.big small { font-size: 13px }
 .stamp.big { padding: 12px 20px 9px; box-shadow: 4px 4px 0 var(--stamp-shadow) }
+.stamp.word b { font-size: 15px; line-height: 1.05; text-transform: uppercase; text-align: center; max-width: 4.6em }
+.stamp.word.big b { font-size: 34px }
+.stamp.word { padding: 6px 8px 4px }
+.stamp.word.big { padding: 12px 18px 9px }
+.detail-side .stamp, .result > .stamp { justify-self: start }
+
+/* choosing a condition: five buttons and one for a graded case */
+.choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px }
+.choice { border: 1.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 12px 6px; min-height: 48px; font-weight: 700; cursor: pointer; text-align: center; line-height: 1.15 }
+.choice:hover { border-color: var(--ink) }
+.choice[aria-pressed="true"], .choice.on { background: var(--key); border-color: var(--key-ink); color: var(--key-ink); box-shadow: 2px 2px 0 var(--stamp-shadow) }
+.choice.dim { color: var(--muted) }
+span.choice { cursor: default; display: grid; place-items: center }
+.cgc-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
+.cgc-row .choice { padding: 10px 16px; min-height: 44px }
+.cgc-row select { width: auto; min-width: 150px }
+
+/* the three ways to add books, as buttons across the top of each Add page */
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.ways a { display: grid; gap: 2px; border: 1.5px solid var(--line); background: var(--card); border-radius: 10px; padding: 12px 14px; text-decoration: none; color: var(--ink) }
+.ways a b { font-size: 16px }
+.ways a span { color: var(--muted); font-size: 13px }
+.ways a:hover { border-color: var(--ink) }
+.ways a[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--card) }
+.ways a[aria-current="page"] span { color: var(--card); opacity: .8 }
+@media (max-width: 760px) {
+  .choices { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .ways { grid-template-columns: 1fr; gap: 8px }
+  .ways a { padding: 10px 12px }
+}
 
 /* covers */
 .cover { aspect-ratio: 2/3; position: relative; border-radius: 3px; overflow: hidden; background: var(--cb, #06103a); color: var(--cf, #f5b841); display: flex; flex-direction: column; justify-content: space-between; padding: 8%; container-type: inline-size; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .28); transition: transform .15s ease, box-shadow .15s ease }

@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { Cover, Stamp } from '@/components/book-bits'
 import { PublicHeader } from '@/components/public-header'
-import { bookName, money, variantLabel } from '@/lib/books'
+import { bookName, money, variantLabel, type GradeSource } from '@/lib/books'
 import { photoUrl } from '@/lib/env'
 import { createClient } from '@/lib/supabase/server'
 import { SiteFooter } from '@/components/legal'
@@ -16,13 +16,13 @@ import { SiteFooter } from '@/components/legal'
 
 export const metadata: Metadata = {
   title: 'Comics for sale and trade',
-  description: 'Comic books listed for sale or trade by Longbox collectors, each with a photo of the copy and its grade. Browse without an account; sign up free to make an offer.',
+  description: 'Comic books listed for sale or trade by Longbox collectors, each with a photo of the copy and its condition. Browse without an account; sign up free to make an offer.',
   alternates: { canonical: '/marketplace' },
 }
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
-type Card = { id: string; seller: string; title: string; issue: string; publisher: string | null; year: number | null; variant: string | null; grade: number | null; ask_cents: number | null; for_trade: boolean; photo_front: string | null; stock_cover: string | null }
+type Card = { id: string; seller: string; title: string; issue: string; publisher: string | null; year: number | null; variant: string | null; grade: number | null; grade_source: GradeSource | null; ask_cents: number | null; for_trade: boolean; photo_front: string | null; stock_cover: string | null }
 
 export default function PublicMarketplace(props: Props) {
   return (
@@ -33,7 +33,7 @@ export default function PublicMarketplace(props: Props) {
           <h1>Marketplace</h1>
           <p className="muted" style={{ maxWidth: '62ch' }}>
             Comics that Longbox members have listed for sale or trade. Every listing shows the seller&apos;s own photo of the copy where they
-            added one, and its grade. <Link href="/login?mode=signup">Sign up free</Link> to make an offer or message a seller.
+            added one, and its condition. <Link href="/login?mode=signup">Sign up free</Link> to make an offer or message a seller.
           </p>
         </section>
         <Suspense fallback={<p className="muted">Loading the listings</p>}>
@@ -53,7 +53,7 @@ async function Listings({ searchParams }: Props) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('listings')
-    .select('id, seller, title, issue, publisher, year, variant, grade, ask_cents, for_trade, photo_front, stock_cover')
+    .select('id, seller, title, issue, publisher, year, variant, grade, grade_source, ask_cents, for_trade, photo_front, stock_cover')
     .order('updated_at', { ascending: false })
     .limit(400)
   if (error) console.error('public marketplace failed', error)
@@ -76,7 +76,7 @@ async function Listings({ searchParams }: Props) {
         <div className="grid">
           {shown.map((l) => (
             <div className="book" key={l.id}>
-              <Stamp grade={l.grade === null ? null : Number(l.grade)} />
+              <Stamp grade={l.grade === null ? null : Number(l.grade)} source={l.grade_source} />
               <Link className="book-in" href={`/marketplace/${l.id}`}>
                 <Cover book={l} src={photoUrl(l.photo_front)} stock={l.stock_cover} />
                 <span className="t">{bookName(l)}</span>
