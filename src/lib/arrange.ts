@@ -20,6 +20,7 @@ export const SORTS = {
   value: 'Highest value',
   grade: 'Best condition',
   issue: 'Issue number, low to high',
+  rating: 'My rating, best first',
 } as const
 export type SortBy = keyof typeof SORTS
 
@@ -39,6 +40,8 @@ export type Arrangeable = {
   box?: string | null
   valueCents?: number
   askCents?: number | null
+  /** The member's own score out of 10, when they have rated the comic. */
+  rating?: number | null
 }
 
 const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
@@ -58,6 +61,8 @@ export function sortBooks<T extends Arrangeable>(books: T[], sort: SortBy): T[] 
   if (sort === 'old') out.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || bySeries(a, b))
   // Issue number first, lowest to highest, whatever the series; the title settles ties.
   if (sort === 'issue') out.sort((a, b) => byIssue(a, b) || natural(a.title, b.title))
+  // The member's favourites first; comics they have not rated come after, in series order.
+  if (sort === 'rating') out.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || bySeries(a, b))
   return out
 }
 

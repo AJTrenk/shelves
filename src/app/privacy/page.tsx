@@ -43,7 +43,7 @@ const sections: LegalSection[] = [
         <p>We collect what you give us, and a small amount that any website records when it is used.</p>
         <ul>
           <li><b>Account details.</b> Your name, email address, phone number, username and password. Your password is stored in scrambled form by our login provider. Longbox staff cannot read it.</li>
-          <li><b>Your collection.</b> The books you add: title, issue, publisher, year, variant, condition or grade, notes, signatures and remarks, what you paid, the cover price, and the photos you upload. Also your wishlist and the series you follow.</li>
+          <li><b>Your collection.</b> The books you add: title, issue, publisher, year, variant, condition or grade, notes, signatures and remarks, what you paid, the cover price, and the photos you upload, and where you keep each book. Also your wishlist, the series you follow, and your own ratings of comics.</li>
           <li><b>Marketplace activity.</b> The books you list, your asking prices, the offers you make and receive, the messages you send other members, and the listings you follow.</li>
           <li><b>Connections.</b> The members you connect with.</li>
           <li><b>Problem reports.</b> What you write when you use &quot;Report a problem&quot;, and the page you were on.</li>
@@ -85,7 +85,7 @@ const sections: LegalSection[] = [
         <ul>
           <li><b>Anyone, without logging in.</b> A book you list for sale or trade: the listing, its photo, its condition, your asking price and your username. Search engines can list these pages.</li>
           <li><b>Other members.</b> Your username, your listings, and the offers and messages you send them.</li>
-          <li><b>Members you connect with.</b> The books in your collection. They never see what you paid or what your collection is worth.</li>
+          <li><b>Members you connect with.</b> The books in your collection. They never see what you paid, what your collection is worth, where you keep a book, or how you rated it.</li>
           <li><b>Longbox staff.</b> Your details and your collection, to run the site and to help you.</li>
         </ul>
         <p>

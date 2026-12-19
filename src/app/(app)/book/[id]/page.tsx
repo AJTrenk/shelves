@@ -15,6 +15,9 @@ import { photoUrl } from '@/lib/env'
 import { issueKey, seriesAnchor, titleKey } from '@/lib/series'
 import { addCopies, removeBook, saveDetails, saveGrade, saveListing, sellBook } from './actions'
 import { characterOf, filedUnder } from '@/lib/characters'
+import { Score } from '@/components/score'
+import { loadRatings } from '@/lib/rating-data'
+import { TIERS, ratingKey, tierLabel } from '@/lib/ratings'
 
 export const metadata: Metadata = { title: 'Book' }
 
@@ -82,6 +85,9 @@ async function BookDetail({ params, searchParams }: Props) {
     .order('created_at')
     .limit(50)
   const otherCopies = (copyRows ?? []) as Pick<Book, 'id' | 'grade' | 'grade_source' | 'variant'>[]
+  // The member's own rating of this comic, which every copy of the issue shares.
+  const ratings = await loadRatings(supabase, userId)
+  const rating = ratings.find((r) => ratingKey(r) === ratingKey({ title_key: key, issue_key: issueKey(b.issue) }))
   const copyLink = `/add?${new URLSearchParams({ title: b.title, issue: b.issue, publisher: b.publisher ?? '', year: b.year ? String(b.year) : '', copy: '1' })}`
   const listed = b.for_sale || b.for_trade
   const saved = typeof query.saved === 'string' ? SAVED[query.saved] : null
@@ -133,6 +139,39 @@ async function BookDetail({ params, searchParams }: Props) {
             </div>
           </div>
           {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
+
+          <div className="box my-rating" id="my-rating">
+            {rating ? (
+              <>
+                <Score score={rating.score} tier={rating.tier} big />
+                <div className="stack">
+                  <h3>My rating</h3>
+                  <p>
+                    {tierLabel(rating.tier)} · No. {rating.place.toLocaleString('en-US')} of {ratings.length.toLocaleString('en-US')} {ratings.length === 1 ? 'comic' : 'comics'} you have rated
+                  </p>
+                  <div className="acts">
+                    <Link className="btn ghost small" href={`/ratings?rate=${b.id}`}>Rate it again</Link>
+                    <Link className="small" href="/ratings#ranked">See my ranked list</Link>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="stack" style={{ gridColumn: '1 / -1', gap: 10 }}>
+                <div>
+                  <h3>How did you like this one?</h3>
+                  <p className="muted small">
+                    Pick one, then answer a few &quot;which did you like more?&quot; questions. Longbox works out your score
+                    out of 10. Only you see it.
+                  </p>
+                </div>
+                <div className="tiers">
+                  {TIERS.map((t) => (
+                    <Link key={t.id} className={`choice t${t.id}`} id={`rate-${t.id}`} href={`/ratings?rate=${b.id}&tier=${t.id}`}>{t.label}</Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
 
           <div className="box" id="copies">
             <h3>{otherCopies.length ? `You own ${otherCopies.length + 1} copies of this issue` : 'Own more than one copy?'}</h3>

@@ -482,3 +482,46 @@ progress { width: 100%; height: 10px; accent-color: var(--key) }
   body:has(.tabbar) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) }
   .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)) }
 }
+
+/* Personal ratings: a score out of 10 that comes from ranking comics against each other. */
+.score { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 999px; border: 3px solid var(--good); background: var(--card); color: var(--ink); font: 500 15px/1 var(--num); font-variant-numeric: tabular-nums; flex: none }
+.score.t2 { border-color: var(--key) } .score.t3 { border-color: var(--sale) }
+.score.big { min-width: 96px; height: 96px; border-width: 5px; font-size: 32px }
+.score.tiny { min-width: 0; height: auto; padding: 1px 8px; border-width: 1.5px; font-size: 11px; line-height: 1.6 }
+.rate { gap: 16px }
+.rate-pick { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start }
+.rate-pick h3, .rate-done h3 { margin: 2px 0 }
+.tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.tiers .choice { border-bottom-width: 4px; border-bottom-color: var(--good) }
+a.choice { text-decoration: none; display: grid; place-items: center }
+.tiers .choice.t2 { border-bottom-color: var(--key) } .tiers .choice.t3 { border-bottom-color: var(--sale) }
+.versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: start; max-width: 520px }
+.vs { display: grid; gap: 8px; align-content: start; text-align: left; background: var(--card); color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; cursor: pointer; font: inherit; min-width: 0; overflow-wrap: anywhere }
+.vs:hover:not(:disabled), .vs:focus-visible { border-color: var(--ink); box-shadow: 3px 3px 0 var(--key) }
+.vs:disabled { opacity: .6; cursor: default }
+.vs-or { align-self: center; font: 400 18px/1 var(--display); text-transform: uppercase; color: var(--muted) }
+.rate-done { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center }
+.rate-find { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px }
+.found { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.found li { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline }
+.ranked { list-style: none; margin: 0; padding: 0 }
+.ranked li { display: grid; grid-template-columns: 34px 40px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; border-top: 1px solid var(--line); padding: 10px 0 }
+.ranked .place { font-size: 15px; color: var(--muted); text-align: right }
+.ranked .mini { display: block; width: 40px }
+.ranked .mini .cover { border-radius: 2px; padding: 3px }
+.ranked .mini .cover > span, .ranked .mini .stock-tag { display: none }
+.ranked li .acts { flex-wrap: nowrap }
+.ranked li .acts .btn { flex: none; width: auto }
+.ranked .who { display: grid; min-width: 0; overflow-wrap: anywhere }
+.ranked .who a, .ranked .who b { font-weight: 700 }
+.my-rating { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px }
+.my-rating > .stack { gap: 6px }
+@media (max-width: 760px) {
+  .rate-pick { grid-template-columns: 96px minmax(0, 1fr); gap: 12px }
+  .tiers { grid-template-columns: 1fr }
+  .tiers .choice { min-height: 48px }
+  .versus { gap: 8px }
+  .ranked li { grid-template-columns: 22px 34px minmax(0, 1fr) auto; row-gap: 6px; column-gap: 10px }
+  .ranked .mini { width: 34px }
+  .ranked li .acts { grid-column: 3 / -1 }
+}
