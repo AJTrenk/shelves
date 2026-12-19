@@ -83,6 +83,10 @@ async function RunForm({ searchParams }: Props) {
           <label htmlFor="r-bought">When you bought them</label>
           <input id="r-bought" name="bought_on" type="date" />
         </div>
+        <div className="field">
+          <label htmlFor="r-box">Box you keep them in</label>
+          <input id="r-box" name="box" type="text" maxLength={40} placeholder="Optional, such as Box 1" />
+        </div>
         <label className="check">
           <input type="checkbox" name="extra_copies" />
           <span><b>Add issues I already have as extra copies</b><br /><span className="muted">Left unticked, an issue already in your collection is skipped.</span></span>

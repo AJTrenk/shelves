@@ -205,7 +205,7 @@ export function ImportTool({ owned, runTitles }: { owned: string[]; runTitles: s
           <h2>What Longbox reads</h2>
           <p className="muted">
             The series title and issue number are all it needs. It also takes the publisher, year, variant cover, condition or grade,
-            what you paid and when, cover price, your own value, how many copies, who signed it, and notes.
+            what you paid and when, cover price, your own value, how many copies, who signed it, the box it is in, and notes.
           </p>
           <ul className="defects">
             <li><span className="sev minor">CLZ</span><span>In CLZ Comics, sync to CLZ Cloud, then use Export to CSV on the CLZ website with every column included.</span></li>

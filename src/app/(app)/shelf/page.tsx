@@ -3,7 +3,9 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { BookGrid, type GridBook } from '@/components/book-grid'
 import { requireUser } from '@/lib/auth'
+import { isGroup, isSort } from '@/lib/arrange'
 import { bookPaid, bookValue, markLabels, money, type Book } from '@/lib/books'
+import { filedUnder } from '@/lib/characters'
 import { loadLongboxPrices, loadSkippedSeries, RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
@@ -21,17 +23,17 @@ export default function ShelfPage() {
 
 type Row = Pick<
   Book,
-  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front' | 'stock_cover'
+  'id' | 'title' | 'issue' | 'publisher' | 'variant' | 'signature' | 'signed_by' | 'remarked' | 'remark_by' | 'year' | 'grade' | 'grade_source' | 'value_cents' | 'paid_cents' | 'cover_price_cents' | 'for_sale' | 'ask_cents' | 'for_trade' | 'photo_front' | 'stock_cover' | 'box' | 'filed_under'
 >
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped] = await Promise.all([
+  const [booksQuery, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped, arrangedQuery] = await Promise.all([
     // Newest first. Books added together share a time, so the id settles their order between pages.
     allRows((from, to) =>
       supabase
         .from('books')
-        .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front, stock_cover')
+        .select('id, title, issue, publisher, variant, signature, signed_by, remarked, remark_by, year, grade, grade_source, value_cents, paid_cents, cover_price_cents, for_sale, ask_cents, for_trade, photo_front, stock_cover, box, filed_under')
         .eq('owner_id', userId)
         .order('created_at', { ascending: false })
         .order('id')
@@ -44,6 +46,8 @@ async function Shelf() {
     supabase.from('connections').select('requester_id', { count: 'exact', head: true }).eq('addressee_id', userId).is('accepted_at', null),
     loadLongboxPrices(supabase),
     loadSkippedSeries(supabase, userId),
+    // How the member last grouped and sorted this page.
+    supabase.from('member_details').select('shelf_group, shelf_sort').eq('id', userId).maybeSingle(),
   ])
   const asked = askedQuery.count ?? 0
   if (booksQuery.error) throw new Error(booksQuery.error.message)
@@ -86,6 +90,9 @@ async function Shelf() {
     askCents: b.for_sale ? b.ask_cents : null,
     forTrade: b.for_trade,
     valueCents: bookValue(b).cents,
+    character: filedUnder(b),
+    filed: Boolean(b.filed_under?.trim()),
+    box: b.box,
   }))
 
   return (
@@ -151,7 +158,12 @@ async function Shelf() {
           </span>
           <Link className="btn key" href="/add">Add a book</Link>
         </div>
-        <BookGrid books={books} variant="shelf" empty="Your collection is empty. Add your first book to get started." />
+        <BookGrid
+          books={books}
+          variant="shelf"
+          empty="Your collection is empty. Add your first book to get started."
+          arrangement={{ group: isGroup(arrangedQuery.data?.shelf_group) ? arrangedQuery.data.shelf_group : 'none', sort: isSort(arrangedQuery.data?.shelf_sort) ? arrangedQuery.data.shelf_sort : 'new' }}
+        />
       </section>
     </>
   )

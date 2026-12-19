@@ -48,6 +48,8 @@ export async function importBooks(part: ImportPart): Promise<{ added: number; er
       cover_price_cents: b.coverCents || null,
       bought_on: toDate(b.boughtOn),
       note: b.note || null,
+      box: b.box || null,
+      filed_under: b.character || null,
       // A file cannot show a certificate, so a signature comes in as not certified.
       signature: b.signedBy ? 'uncertified' : null,
       signed_by: b.signedBy || null,
