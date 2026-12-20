@@ -18,6 +18,8 @@ import { characterOf, filedUnder } from '@/lib/characters'
 import { Score } from '@/components/score'
 import { loadRatings } from '@/lib/rating-data'
 import { TIERS, ratingKey, tierLabel } from '@/lib/ratings'
+import { isAdmin } from '@/lib/admin'
+import { filledInWords } from '@/lib/shared-facts'
 
 export const metadata: Metadata = { title: 'Book' }
 
@@ -86,7 +88,9 @@ async function BookDetail({ params, searchParams }: Props) {
     .limit(50)
   const otherCopies = (copyRows ?? []) as Pick<Book, 'id' | 'grade' | 'grade_source' | 'variant'>[]
   // The member's own rating of this comic, which every copy of the issue shares.
-  const ratings = await loadRatings(supabase, userId)
+  const [ratings, admin] = await Promise.all([loadRatings(supabase, userId), isAdmin(userId)])
+  const filledIn = filledInWords(b.catalog_filled ?? null)
+  const matched = typeof query.matched === 'string' && /^\d{1,6}$/.test(query.matched) ? Number(query.matched) : 0
   const rating = ratings.find((r) => ratingKey(r) === ratingKey({ title_key: key, issue_key: issueKey(b.issue) }))
   const copyLink = `/add?${new URLSearchParams({ title: b.title, issue: b.issue, publisher: b.publisher ?? '', year: b.year ? String(b.year) : '', copy: '1' })}`
   const listed = b.for_sale || b.for_trade
@@ -129,6 +133,11 @@ async function BookDetail({ params, searchParams }: Props) {
             <p className="muted small" id="kept">
               {b.box ? `Kept in ${b.box}` : 'Not in a box yet'} · Filed under {filedUnder(b)}
             </p>
+            {filledIn ? (
+              <p className="muted small" id="filled-in">
+                Longbox filled in the {filledIn} from its comic records. If {filledIn.includes(' and ') ? 'one is wrong, change it' : 'it is wrong, change it'} under Edit details.
+              </p>
+            ) : null}
             <p className="small">
               <Link href={`/series?open=${encodeURIComponent(key)}#${seriesAnchor(key)}`}>See this series and what you are missing</Link>
             </p>
@@ -138,7 +147,14 @@ async function BookDetail({ params, searchParams }: Props) {
               <a className="btn ghost small" href="#grade">Change condition</a>
             </div>
           </div>
-          {problem ? <p className="note bad" role="alert">{problem}</p> : saved ? <p className="note good" role="status">{saved}</p> : null}
+          {problem ? (
+            <p className="note bad" role="alert">{problem}</p>
+          ) : saved ? (
+            <p className="note good" role="status">
+              {saved}
+              {query.saved === 'details' && matched ? ` ${matched === 1 ? '1 other copy of this comic was' : `${matched.toLocaleString('en-US')} other copies of this comic were`} updated to match.` : ''}
+            </p>
+          ) : null}
 
           <div className="box my-rating" id="my-rating">
             {rating ? (
@@ -316,6 +332,25 @@ async function BookDetail({ params, searchParams }: Props) {
               </div>
             </div>
             <div className="field"><label htmlFor="d-note">Note (shown on your listing)</label><input id="d-note" name="note" type="text" maxLength={280} placeholder="First appearance, signed" defaultValue={b.note ?? ''} /></div>
+            {admin ? (
+              <label className="check" id="d-match-row">
+                <input id="d-match" name="match" type="checkbox" value="1" defaultChecked />
+                <span>
+                  <b>Admin: update other members&apos; copies of this comic to match</b>
+                  <br />
+                  <span className="muted small">
+                    A year, publisher or cover price you change is put on every other copy of this comic. Copies whose
+                    own year is far from this one are taken to be another run and left alone.
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p className="muted small" id="d-match-note">
+                The year, publisher and cover price are the same for every copy of a comic, so Longbox uses them to
+                fill in blanks on other members&apos; copies, and theirs to fill in yours. Nothing else about your
+                book is shared this way.
+              </p>
+            )}
             <div><button className="btn" type="submit">Save details</button></div>
           </form>
 

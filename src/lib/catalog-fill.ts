@@ -5,6 +5,7 @@ import { GcdError, getGcdIssue, getGcdIssueIds } from '@/lib/gcd'
 import type { CatalogIssue } from '@/lib/gcd-parse'
 import { fromAnotherRun, issueKey, titleKey } from '@/lib/series'
 import { createAdminClient } from '@/lib/supabase/server'
+import { matchTitles } from '@/lib/share-facts'
 import { allRows } from '@/lib/supabase/all-rows'
 
 // Fills in the year and original cover price a member left blank, from the
@@ -126,4 +127,6 @@ export async function matchThenFill(supabase: SupabaseClient, userId: string, ke
   } catch (problem) {
     console.error('Catalog match and fill failed', problem)
   }
+  // Then what other members' copies of the same comics say fills any blanks left, theirs and this member's.
+  await matchTitles([key])
 }

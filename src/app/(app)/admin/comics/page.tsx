@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { day, requireAdmin } from '@/lib/admin'
 import { money, variantLabel } from '@/lib/books'
+import { MatchCopies } from '@/components/match-copies'
+import { findBlanksToFill } from '@/lib/share-facts'
 
 export const metadata: Metadata = { title: 'Admin: comics' }
 export const maxDuration = 30
@@ -50,10 +52,24 @@ async function Comics({ searchParams }: Props) {
   const { data, error } = await admin.rpc('admin_comic_list', { p_search: q, p_limit: PER_PAGE, p_offset: (page - 1) * PER_PAGE })
   if (error) throw new Error(error.message)
   const rows = (data ?? []) as Known[]
+  // Blanks on members' books that another member's copy of the same comic could fill.
+  const waiting = (await findBlanksToFill(admin).catch((problem) => (console.error('findBlanksToFill failed', problem), []))).length
   const total = rows.length ? Number(rows[0].total) : 0
   const link = (p: number) => `/admin/comics?${new URLSearchParams({ ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
 
   return (
+    <>
+    <section className="panel stack" id="match-copies">
+      <h2>Match details across members&apos; copies</h2>
+      <p className="muted small lede-sm">
+        The year, publisher and original cover price are the same for every copy of a comic. When a member adds or
+        edits a book, Longbox fills in those blanks on other members&apos; copies of the same comic, and theirs on the
+        new one. When you correct one on the All books list, the other copies follow. This button does the same for
+        books that were already here: it fills blanks only, and changes nothing a member typed. Two runs filed under
+        one title (years more than one apart) are never matched to each other.
+      </p>
+      <MatchCopies waiting={waiting} />
+    </section>
     <section className="panel stack" id="comics">
       <h2>Every comic members have added</h2>
       <p className="muted small lede-sm">
@@ -100,5 +116,6 @@ async function Comics({ searchParams }: Props) {
         details for the same comic, the most recent is shown.
       </p>
     </section>
+    </>
   )
 }

@@ -79,6 +79,18 @@ async function EditBook({ params, searchParams }: Props) {
           id="e-marks"
           defaultValue={{ signed: b.signature !== null, signedBy: b.signed_by ?? '', kind: b.signature ?? 'uncertified', remarked: b.remarked, remarkBy: b.remark_by ?? '' }}
         />
+        <label className="check" id="e-match-row">
+          <input id="e-match" name="match" type="checkbox" value="1" defaultChecked />
+          <span>
+            <b>Update other members&apos; copies of this comic to match</b>
+            <br />
+            <span className="muted small">
+              A year, publisher or cover price you change here is put on every other copy of {b.title} #{b.issue}. Copies
+              whose own year is far from this one are taken to be another run and left alone. The title, issue,
+              variant and signatures are never copied.
+            </span>
+          </span>
+        </label>
         <div className="acts">
           <SubmitButton busy="Saving">Save changes</SubmitButton>
           <Link className="btn ghost" href={back}>Cancel</Link>

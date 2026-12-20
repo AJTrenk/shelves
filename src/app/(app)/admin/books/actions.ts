@@ -5,6 +5,8 @@ import { requireAdmin } from '@/lib/admin'
 import { tidyMarks, tidyPublisher, toCents } from '@/lib/books'
 import { lookUpRefs, priceChartingToken } from '@/lib/pricecharting-api'
 import { issueKey, titleKey } from '@/lib/series'
+import { matchCorrection } from '@/lib/share-facts'
+import { stillFilled, type Filled } from '@/lib/shared-facts'
 import { PHOTO_BUCKET } from '@/lib/env'
 
 // Only ever return to the admin book list, never to an address a form made up.
@@ -73,18 +75,25 @@ export async function adminSaveBook(bookId: string, form: FormData) {
   if (!title) redirect(`${here}&error=title`)
   const issue = text('issue').replace(/^#/, '').slice(0, 12) || '1'
   const year = parseInt(text('year'), 10)
+  const facts = {
+    year: year >= 1900 && year <= 2100 ? year : null,
+    publisher: tidyPublisher(text('publisher')) || null,
+    cover_price_cents: Math.min(toCents(form.get('cover_price')), 100_000) || null,
+    variant: text('variant').slice(0, 60) || null,
+  }
+  const comic = { id: bookId, title_key: titleKey(title), issue_key: issueKey(issue) }
+  const { data: before } = await admin.from('books').select('year, publisher, cover_price_cents, variant, catalog_filled').eq('id', bookId).maybeSingle()
   const { data, error } = await admin
     .from('books')
     .update({
       title,
       issue,
-      title_key: titleKey(title),
-      issue_key: issueKey(issue),
-      publisher: tidyPublisher(text('publisher')) || null,
-      year: year >= 1900 && year <= 2100 ? year : null,
-      variant: text('variant').slice(0, 60) || null,
+      title_key: comic.title_key,
+      issue_key: comic.issue_key,
+      ...facts,
       ...tidyMarks({ signature: form.get('signature'), signedBy: form.get('signed_by'), remarked: form.get('remarked'), remarkBy: form.get('remark_by') }),
-      cover_price_cents: Math.min(toCents(form.get('cover_price')), 100_000) || null,
+      // What the admin has set is no longer something filled in from the catalog or another copy.
+      ...(before ? { catalog_filled: stillFilled(before as Filled, facts) } : {}),
     })
     .eq('id', bookId)
     .select('id')
@@ -93,7 +102,9 @@ export async function adminSaveBook(bookId: string, form: FormData) {
     if (error) console.error('adminSaveBook failed', error)
     redirect(`${here}&error=save`)
   }
-  redirect(withMark(target, `edited=${encodeURIComponent(`${title} #${issue}`.slice(0, 140))}`))
+  // The year, publisher and cover price belong to the comic, so other members' copies of it follow the correction.
+  const matched = before && text('match') ? await matchCorrection(comic, before as Filled, facts) : 0
+  redirect(withMark(target, `edited=${encodeURIComponent(`${title} #${issue}`.slice(0, 140))}${matched ? `&matched=${matched}` : ''}`))
 }
 
 export type PriceRefStep = { looked: number; found: number; left: number; error: string | null }

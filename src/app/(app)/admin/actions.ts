@@ -8,6 +8,7 @@ import { requireAdmin } from '@/lib/admin'
 import { PHOTO_TYPES } from '@/lib/ai-grade'
 import { readCover } from '@/lib/cover-reading'
 import { PHOTO_BUCKET } from '@/lib/env'
+import { fillBlanksEverywhere } from '@/lib/share-facts'
 
 export type RescanResult = { scanned: number; found: number; left: number; error: string | null }
 
@@ -162,4 +163,22 @@ export async function reopenReport(id: string) {
   const { error } = await admin.from('issue_reports').update({ status: 'open', done_at: null }).eq('id', id)
   if (error) console.error('reopenReport failed', error)
   refresh()
+}
+
+export type MatchStep = { filled: number; left: number; error: string | null }
+
+/**
+ * Fills in blank years, publishers and cover prices across every collection,
+ * from what other members' copies of the same comic say. Blanks only: nothing
+ * a member typed is changed. The admin page calls it again and again until
+ * nothing is left. Admins only.
+ */
+export async function matchAllCopies(): Promise<MatchStep> {
+  const { admin } = await requireAdmin()
+  try {
+    return { ...(await fillBlanksEverywhere(admin, 150)), error: null }
+  } catch (problem) {
+    console.error('matchAllCopies failed', problem)
+    return { filled: 0, left: 0, error: 'That stopped part way. Press the button to carry on.' }
+  }
 }
