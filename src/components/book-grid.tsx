@@ -35,6 +35,9 @@ export type GridBook = {
   filed?: boolean
   /** Collection only: the box the member keeps it in. */
   box?: string | null
+  /** Collection only: the member's own score out of 10 and its tier, when they have rated the comic. */
+  rating?: number | null
+  ratingTier?: 1 | 2 | 3
   /** Marketplace only: who is offering the book. */
   seller?: string
   /** Marketplace only: the listing is the member's own, so they can manage it there. */
@@ -163,7 +166,10 @@ export function BookGrid({
           </select>
         )}
         <select id="sort-by" value={sort} onChange={(e) => rearrange({ sort: e.target.value as SortBy })} aria-label="Sort">
-          {(Object.keys(SORTS) as SortBy[]).map((k) => (
+          {(Object.keys(SORTS) as SortBy[])
+            // Ratings are the member's own, so only their own collection sorts by them.
+            .filter((k) => k !== 'rating' || shelf)
+            .map((k) => (
             <option key={k} value={k}>{k === 'new' && market ? 'Newest listed' : k === 'value' && !shelf ? 'Highest price' : SORTS[k]}</option>
           ))}
         </select>
@@ -233,6 +239,9 @@ export function BookGrid({
                   </span>
                   <span className="muted small">{conditionText(b.grade, b.source, 'No condition set')}</span>
                 </span>
+                {shelf && b.rating != null ? (
+                  <span><span className={`score tiny t${b.ratingTier ?? 1}`} title="Your rating out of 10">My rating {b.rating.toFixed(1)}</span></span>
+                ) : null}
                 {shelf ? (
                   <ListingChips askCents={b.askCents} forTrade={b.forTrade} />
                 ) : !market ? (

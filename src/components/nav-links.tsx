@@ -16,11 +16,12 @@ const MENU: Entry[] = [
   { href: '/home', label: 'Home', match: /^\/home/ },
   {
     label: 'Collection',
-    match: /^\/(shelf|book|series|wishlist|catalog)/,
+    match: /^\/(shelf|book|series|wishlist|catalog|ratings)/,
     items: [
       { href: '/shelf', label: 'My collection', match: /^\/(shelf|book)/ },
       { href: '/series', label: 'Series', match: /^\/series/ },
       { href: '/wishlist', label: 'Wishlist', match: /^\/(wishlist|catalog)/ },
+      { href: '/ratings', label: 'My ratings', match: /^\/ratings/ },
     ],
   },
   {
@@ -46,6 +47,7 @@ const TABS = [
 const MORE = [
   { href: '/series', label: 'Series', hint: 'Runs you collect and the issues you are missing', match: /^\/series/ },
   { href: '/wishlist', label: 'Wishlist', hint: 'Books you are looking for', match: /^\/(wishlist|catalog)/ },
+  { href: '/ratings', label: 'My ratings', hint: 'Your comics ranked by how much you liked them', match: /^\/ratings/ },
   { href: '/offers', label: 'Offers', hint: 'Offers and messages on listings', match: /^\/offers/ },
   { href: '/connections', label: 'Connections', hint: 'Other collectors and their collections', match: /^\/(connections|member)/ },
   { href: '/account', label: 'Account', hint: 'Your details, plan and settings', match: /^\/(account|admin)/ },

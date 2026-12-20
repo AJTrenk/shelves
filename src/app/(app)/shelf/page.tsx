@@ -8,6 +8,8 @@ import { bookPaid, bookValue, markLabels, money, type Book } from '@/lib/books'
 import { filedUnder } from '@/lib/characters'
 import { loadLongboxPrices, loadSkippedSeries, RUN_COLUMNS } from '@/lib/collection'
 import { photoUrl } from '@/lib/env'
+import { loadRatings } from '@/lib/rating-data'
+import { ratingKey } from '@/lib/ratings'
 import { buildSeries, issueKey, titleKey, type Run } from '@/lib/series'
 import { allRows } from '@/lib/supabase/all-rows'
 
@@ -28,7 +30,7 @@ type Row = Pick<
 
 async function Shelf() {
   const { supabase, userId } = await requireUser()
-  const [booksQuery, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped, arrangedQuery] = await Promise.all([
+  const [booksQuery, profileQuery, runsQuery, wishQuery, askedQuery, longbox, skipped, arrangedQuery, ratings] = await Promise.all([
     // Newest first. Books added together share a time, so the id settles their order between pages.
     allRows((from, to) =>
       supabase
@@ -48,6 +50,8 @@ async function Shelf() {
     loadSkippedSeries(supabase, userId),
     // How the member last grouped and sorted this page.
     supabase.from('member_details').select('shelf_group, shelf_sort, shelf_hide_sale').eq('id', userId).maybeSingle(),
+    // The member's own ratings, to show on the books and sort by.
+    loadRatings(supabase, userId),
   ])
   const asked = askedQuery.count ?? 0
   if (booksQuery.error) throw new Error(booksQuery.error.message)
@@ -74,6 +78,9 @@ async function Shelf() {
   const copies = new Map<string, number>()
   for (const b of rows) copies.set(copyKey(b), (copies.get(copyKey(b)) ?? 0) + 1)
 
+  const rated = new Map(ratings.map((r) => [ratingKey(r), r]))
+  const ratingOf = (b: Row) => rated.get(ratingKey({ title_key: titleKey(b.title), issue_key: issueKey(b.issue) }))
+
   const books: GridBook[] = rows.map((b) => ({
     id: b.id,
     copies: copies.get(copyKey(b)),
@@ -93,6 +100,8 @@ async function Shelf() {
     character: filedUnder(b),
     filed: Boolean(b.filed_under?.trim()),
     box: b.box,
+    rating: ratingOf(b)?.score ?? null,
+    ratingTier: ratingOf(b)?.tier,
   }))
 
   return (

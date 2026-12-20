@@ -670,4 +670,43 @@ await fails(as('anon', null, `update public.listings set ask_cents = 1`), /permi
   await as('authenticated', mine.owner_id, `update public.books set box = null, filed_under = null where id = $1`, [mine.id])
 }
 
+// A member's ratings of their comics are theirs alone, follow the book when it is renamed, and outlive it.
+{
+  const me = (await db.query('select owner_id from public.books limit 1')).rows[0].owner_id
+  const stranger = me === C ? F : C
+  const book = (await as('authenticated', me, `insert into public.books (title, issue, title_key, issue_key) values ('Rated Book', '7', 'rated book', '7') returning id`)).rows[0]
+  const theirs = (await as('authenticated', stranger, `insert into public.books (title, issue, title_key, issue_key) values ('Their Book', '1', 'their book', '1') returning id`)).rows[0]
+  const rate = (uid, bookId, extra = '') => as('authenticated', uid, `insert into public.comic_ratings (book_id, title, issue, title_key, issue_key, tier, rank${extra ? ', owner_id' : ''}) values ($1, 'Rated Book', '7', 'rated book', '7', 1, 0${extra}) returning id`, [bookId])
+  const rating = (await rate(me, book.id)).rows[0]
+  // One rating per book; not of someone else's book; not in someone else's name; only the three tiers.
+  await fails(rate(me, book.id), /duplicate key|unique/)
+  await fails(rate(me, theirs.id), /row-level security/)
+  await fails(rate(stranger, null, `, '${me}'`), /row-level security/)
+  await fails(as('authenticated', me, `update public.comic_ratings set tier = 4 where id = $1`, [rating.id]), /check constraint/)
+  await fails(as('authenticated', me, `update public.comic_ratings set book_id = $2 where id = $1`, [rating.id, theirs.id]), /row-level security/)
+  // Nobody else can see, change or remove it, and it is not open to the public.
+  assert.equal((await as('authenticated', stranger, 'select count(*)::int n from public.comic_ratings')).rows[0].n, 0)
+  assert.equal((await as('authenticated', stranger, `update public.comic_ratings set tier = 3 where id = $1 returning id`, [rating.id])).rows.length, 0)
+  assert.equal((await as('authenticated', stranger, `delete from public.comic_ratings where id = $1 returning id`, [rating.id])).rows.length, 0)
+  await fails(as('anon', null, 'select count(*) from public.comic_ratings'), /permission denied/)
+  assert.equal((await as('authenticated', me, 'select count(*)::int n from public.comic_ratings')).rows[0].n, 1)
+  // The owner can move it.
+  await as('authenticated', me, `update public.comic_ratings set tier = 2, rank = -0.5 where id = $1`, [rating.id])
+  // Renaming the book renames the rating, whoever renames it: the owner, or Longbox filing it in the right run.
+  await as('authenticated', me, `update public.books set title = 'Rated Book (2024)', title_key = 'rated book 2024' where id = $1`, [book.id])
+  assert.deepEqual((await as('authenticated', me, 'select title, issue, title_key, issue_key, tier, rank from public.comic_ratings where id = $1', [rating.id])).rows[0], { title: 'Rated Book (2024)', issue: '7', title_key: 'rated book 2024', issue_key: '7', tier: 2, rank: -0.5 })
+  await as('service_role', null, `update public.books set issue = '8', issue_key = '8' where id = $1`, [book.id])
+  assert.equal((await as('authenticated', me, 'select issue_key from public.comic_ratings where id = $1', [rating.id])).rows[0].issue_key, '8')
+  // A change that is not to the name leaves the rating alone, and a book with no keys does not break it.
+  await as('authenticated', me, `update public.books set box = 'Long box 1' where id = $1`, [book.id])
+  await as('service_role', null, `update public.books set title = 'Rated Book', title_key = null where id = $1`, [book.id])
+  assert.deepEqual((await as('authenticated', me, 'select title, title_key from public.comic_ratings where id = $1', [rating.id])).rows[0], { title: 'Rated Book', title_key: 'rated book 2024' })
+  await fails(as('authenticated', me, 'select public.rating_follows_book()'), /permission denied|trigger/)
+  // The rating stays when the book leaves the collection, without the book.
+  await as('authenticated', me, 'delete from public.books where id = $1', [book.id])
+  assert.deepEqual((await as('authenticated', me, 'select book_id, title from public.comic_ratings where id = $1', [rating.id])).rows[0], { book_id: null, title: 'Rated Book' })
+  assert.equal((await as('authenticated', me, 'delete from public.comic_ratings where id = $1 returning id', [rating.id])).rows.length, 1)
+  await as('authenticated', stranger, 'delete from public.books where id = $1', [theirs.id])
+}
+
 console.log('Database rules: all checks passed')
