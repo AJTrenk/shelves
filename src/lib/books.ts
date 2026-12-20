@@ -203,6 +203,8 @@ export type Book = {
   /** What the comic sold for new, as printed on its cover. */
   cover_price_cents: number | null
   created_at: string
+  /** Which of the year, publisher, cover price and stock cover Longbox filled in, not the member. */
+  catalog_filled?: string[] | null
   /** The box the member keeps this copy in. Seen only by them. */
   box?: string | null
   /** The character or team the member files it under. Empty means Longbox works it out from the title. */

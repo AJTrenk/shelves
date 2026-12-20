@@ -86,7 +86,7 @@ const sections: LegalSection[] = [
           <li><b>Anyone, without logging in.</b> A book you list for sale or trade: the listing, its photo, its condition, your asking price and your username. Search engines can list these pages.</li>
           <li><b>Other members.</b> Your username, your listings, and the offers and messages you send them.</li>
           <li><b>Members you connect with.</b> The books in your collection. They never see what you paid, what your collection is worth, where you keep a book, or how you rated it.</li>
-          <li><b>Longbox staff.</b> Your details and your collection, to run the site and to help you.</li>
+          <li><b>Longbox staff.</b> Your details and your collection, to run the site and to help you. Staff can correct a book&apos;s details, such as a misread title or a wrong year.</li>
         </ul>
         <p>
           No other member, and no visitor, is shown your name, your email address, your phone number, your wishlist or what you paid for a book.
@@ -169,6 +169,13 @@ const sections: LegalSection[] = [
         <p>
           Longbox also keeps a record of which comics members have added: title, issue, publisher, year, variant and cover price.
           That record says what the comic is and never whose it was. It stays after a book is removed and after an account is closed.
+        </p>
+        <p>
+          Some facts belong to the comic, not to your copy: the year it came out, its publisher and its original cover price. Longbox
+          uses those to fill in the same blanks on other members&apos; copies of that comic, and uses theirs to fill in yours. If
+          Longbox staff correct one of them, every copy of the comic is corrected. Nothing about you or your copy goes with them:
+          not your name, condition, photos, signatures, notes, prices or where you keep the book. Your book&apos;s page says which
+          of its details Longbox filled in, and you can change them.
         </p>
       </>
     ),

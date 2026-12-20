@@ -84,6 +84,7 @@ const sections: LegalSection[] = [
           <li>You give Longbox permission to store, copy, resize and display your content as needed to run the site, including showing your listings to the public and sending photos to the AI service that reads them.</li>
           <li>You confirm that you took the photos you upload or have the right to use them, and that your content breaks no law and nobody else&apos;s rights.</li>
           <li>Longbox keeps a record of which comics have been added (never whose) and uses prices in combined figures, as the <Link href="/privacy#price-data">privacy policy</Link> explains. Those stay after a book is removed or an account is closed.</li>
+          <li>Facts about a comic itself (its year, publisher and original cover price) are used to fill in other members&apos; copies of the same comic, and theirs to fill in yours. Longbox may also correct a book&apos;s title, issue or those facts so they match its comic records. You can change them on the book&apos;s page.</li>
         </ul>
       </>
     ),

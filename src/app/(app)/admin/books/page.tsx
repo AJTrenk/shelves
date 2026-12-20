@@ -53,6 +53,7 @@ async function Books({ searchParams }: Props) {
   const removing = typeof query.remove === 'string' && /^[0-9a-f-]{36}$/i.test(query.remove) ? query.remove : null
   const deleted = typeof query.deleted === 'string' ? query.deleted.slice(0, 140) : null
   const edited = typeof query.edited === 'string' ? query.edited.slice(0, 140) : null
+  const matched = typeof query.matched === 'string' && /^\d{1,6}$/.test(query.matched) ? Number(query.matched) : 0
   const page = Math.min(Math.max(Number.parseInt(typeof query.page === 'string' ? query.page : '1', 10) || 1, 1), 10_000)
   const justPriced = typeof query.priced === 'string' ? query.priced : null
 
@@ -148,7 +149,11 @@ async function Books({ searchParams }: Props) {
       {query.error === 'price' ? <p className="note bad" role="alert">That price could not be saved. Try again.</p> : null}
       {query.error === 'delete' ? <p className="note bad" role="alert">That book could not be deleted. It may already be gone.</p> : null}
       {deleted ? <p className="note good" role="status">Deleted {deleted}.</p> : null}
-      {edited ? <p className="note good" role="status">Saved your changes to {edited}.</p> : null}
+      {edited ? (
+        <p className="note good" id="edited" role="status">
+          Saved your changes to {edited}.{matched ? ` ${matched === 1 ? '1 other copy of this comic was' : `${matched.toLocaleString('en-US')} other copies of this comic were`} updated to match.` : ''}
+        </p>
+      ) : null}
       {query.error === 'edit' ? <p className="note bad" role="alert">That book could not be opened for editing.</p> : null}
       {doomed ? (
         <form className="box" id="confirm-delete" action={deleteBook.bind(null, doomed.id)}>

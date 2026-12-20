@@ -2,6 +2,10 @@
 
 import { refresh } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { after } from 'next/server'
+import { isAdmin } from '@/lib/admin'
+import { matchCorrection, matchTitles } from '@/lib/share-facts'
+import { stillFilled, type Filled } from '@/lib/shared-facts'
 import { PHOTO_TYPES, runAiGrade } from '@/lib/ai-grade'
 import { requireUser } from '@/lib/auth'
 import { CONDITIONS, conditionOf, isOnScale, tidyMarks, toCents, toDate, tidyPublisher } from '@/lib/books'
@@ -28,27 +32,46 @@ export async function saveDetails(id: string, form: FormData) {
   if (!title) redirect(`/book/${id}?error=title`)
   const year = parseInt(str(form, 'year'), 10)
   const issue = str(form, 'issue').replace(/^#/, '').slice(0, 12) || '1'
-  await update(
-    id,
-    {
+  const facts = {
+    year: year >= 1900 && year <= 2100 ? year : null,
+    publisher: tidyPublisher(str(form, 'publisher')) || null,
+    cover_price_cents: Math.min(toCents(form.get('cover_price')), 100_000) || null,
+    variant: str(form, 'variant').slice(0, 60) || null,
+  }
+  const comic = { id, title_key: titleKey(title), issue_key: issueKey(issue) }
+  const { supabase, userId } = await requireUser()
+  const { data: before } = await supabase.from('books').select('year, publisher, cover_price_cents, variant, catalog_filled').eq('id', id).eq('owner_id', userId).maybeSingle()
+  const { error } = await supabase
+    .from('books')
+    .update({
       title,
       issue,
-      title_key: titleKey(title),
-      issue_key: issueKey(issue),
+      title_key: comic.title_key,
+      issue_key: comic.issue_key,
       bought_on: toDate(form.get('bought')),
-      cover_price_cents: Math.min(toCents(form.get('cover_price')), 100_000) || null,
-      publisher: tidyPublisher(str(form, 'publisher')) || null,
-      variant: str(form, 'variant').slice(0, 60) || null,
+      ...facts,
       ...tidyMarks({ signature: form.get('signature'), signedBy: form.get('signed_by'), remarked: form.get('remarked'), remarkBy: form.get('remark_by') }),
-      year: year >= 1900 && year <= 2100 ? year : null,
       note: str(form, 'note').slice(0, 280) || null,
       box: str(form, 'box').replace(/\s+/g, ' ').slice(0, 40) || null,
       filed_under: str(form, 'filed_under').replace(/\s+/g, ' ').slice(0, 40) || null,
       value_cents: toCents(form.get('value')),
       paid_cents: toCents(form.get('paid')),
-    },
-    'details',
-  )
+      // A year, publisher or cover price the member has now typed is theirs, not one Longbox filled in.
+      ...(before ? { catalog_filled: stillFilled(before as Filled, facts) } : {}),
+    })
+    .eq('id', id)
+    .eq('owner_id', userId)
+  if (error) {
+    console.error('Book update failed', error)
+    redirect(`/book/${id}?error=save`)
+  }
+  // The year, publisher and cover price are the same for every copy of a comic, so other members'
+  // copies are matched to them. A member's edit only fills blanks, once the answer has gone back.
+  // An admin's is a correction: the other copies follow it, and the admin is told how many.
+  let matched = 0
+  if (before && str(form, 'match') && (await isAdmin(userId))) matched = await matchCorrection(comic, before as Filled, facts)
+  else after(() => matchTitles([comic.title_key]))
+  redirect(`/book/${id}?saved=details${matched ? `&matched=${matched}` : ''}`)
 }
 
 /**

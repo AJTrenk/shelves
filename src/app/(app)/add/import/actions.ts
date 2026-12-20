@@ -5,6 +5,7 @@ import { after } from 'next/server'
 import { requireUser } from '@/lib/auth'
 import { toDate } from '@/lib/books'
 import { matchThenFill } from '@/lib/catalog-fill'
+import { matchTitles } from '@/lib/share-facts'
 import { cleanBook, type ImportBook } from '@/lib/import'
 import { issueKey, splitVolume, titleKey } from '@/lib/series'
 
@@ -78,9 +79,12 @@ export async function importBooks(part: ImportPart): Promise<{ added: number; er
     // missing issues, years and stock covers are waiting. The catalog allows few requests an
     // hour, so the rest are matched from the Series page.
     const keys = (Array.isArray(part.last.series) ? part.last.series : []).filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 120).slice(0, MATCH_NOW)
-    if (keys.length) {
+    // Every imported series is matched against other members' copies, which costs the catalog nothing.
+    const all = (Array.isArray(part.last.series) ? part.last.series : []).filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 120)
+    if (all.length) {
       after(async () => {
         for (const key of keys) await matchThenFill(supabase, userId, key, 6)
+        await matchTitles(all)
       })
     }
     refresh()
