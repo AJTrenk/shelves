@@ -107,10 +107,11 @@ export function follows(keys: Set<string>, key: string) {
 }
 
 /**
- * This week's and the coming weeks' issues, soonest first, in the series whose keys are given. One line per issue,
+ * This week's and the coming weeks' issues, soonest first: every one, or only those in the series whose keys
+ * are given. One line per issue,
  * however many covers it has. Issues that reached shops earlier this week stay on, so a member can mark them bought.
  */
-export async function loadReleases(supabase: SupabaseClient, keys: Set<string>, now = new Date()) {
+export async function loadReleases(supabase: SupabaseClient, keys: Set<string> | null, now = new Date()) {
   const weeks = comingWeeks(now)
   const { data, error } = await supabase.from('release_weeks').select('week_start, issues, fetched_at').in('week_start', weeks)
   if (error) {
@@ -123,11 +124,12 @@ export async function loadReleases(supabase: SupabaseClient, keys: Set<string>, 
   for (const row of rows) {
     for (const r of row.issues ?? []) {
       const id = `${r.k}#${r.y}#${r.n}`
-      if (!follows(keys, r.k) || r.d < weeks[0] || seen.has(id)) continue
+      if ((keys && !follows(keys, r.k)) || r.d < weeks[0] || seen.has(id)) continue
       seen.add(id)
       releases.push(r)
     }
   }
-  releases.sort((a, b) => a.d.localeCompare(b.d) || a.s.localeCompare(b.s) || a.n.localeCompare(b.n, undefined, { numeric: true }))
+  // By day, then by series the way a shop shelves them: "The Amazing Spider-Man" under A.
+  releases.sort((a, b) => a.d.localeCompare(b.d) || a.k.localeCompare(b.k) || a.s.localeCompare(b.s) || a.n.localeCompare(b.n, undefined, { numeric: true }))
   return { releases, ready: rows.some((r) => r.fetched_at) }
 }

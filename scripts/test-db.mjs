@@ -709,4 +709,17 @@ await fails(as('anon', null, `update public.listings set ask_cents = 1`), /permi
   await as('authenticated', stranger, 'delete from public.books where id = $1', [theirs.id])
 }
 
+// The release calendar is public: a visitor can read it, and neither a visitor nor a member can change it.
+{
+  await db.query(`insert into public.release_weeks (week_start, issues) values ('2031-01-06', '[{"s":"Test Comic","k":"test comic","y":2031,"n":"1","d":"2031-01-08"}]') on conflict (week_start) do nothing`)
+  for (const [role, uid] of [['anon', null], ['authenticated', C]]) {
+    assert.equal((await as(role, uid, `select issues->0->>'s' as s from public.release_weeks where week_start = '2031-01-06'`)).rows[0].s, 'Test Comic')
+    await fails(as(role, uid, `update public.release_weeks set issues = '[]' where week_start = '2031-01-06'`), /permission denied/)
+    await fails(as(role, uid, `insert into public.release_weeks (week_start) values ('2031-01-13')`), /permission denied/)
+    await fails(as(role, uid, `delete from public.release_weeks where week_start = '2031-01-06'`), /permission denied/)
+    await fails(as(role, uid, `select public.claim_release_week('2031-01-13')`), /permission denied/)
+  }
+  await db.query(`delete from public.release_weeks where week_start = '2031-01-06'`)
+}
+
 console.log('Database rules: all checks passed')

@@ -7,7 +7,7 @@ const MEMBER_PAGES = /^\/(shelf|series|wishlist|catalog|account|add|book|market|
 
 // Runs before every page. Keeps the login session fresh, sends visitors who
 // are not logged in away from member pages, and sends members who open the
-// home or login page straight to their collection.
+// home or login page straight to their dashboard.
 export async function proxy(request: NextRequest) {
   // The address Longbox had before its own domain: every request is sent on to the same page there,
   // for good, so old links and bookmarks keep working and search engines see one site.
@@ -46,14 +46,17 @@ export async function proxy(request: NextRequest) {
         ? path.replace(/^\/marketplace/, '/market')
         : !signedIn && MEMBER_PAGES.test(path)
           ? '/login'
-          : signedIn && (path === '/' || path === '/login')
+          : signedIn && (path === '/' || path === '/login' || path === '/releases')
             ? '/home'
             : null
   if (!target) return response
 
   const url = request.nextUrl.clone()
   url.pathname = target
-  url.search = ''
+  // A member who opens the public release calendar gets the same list on their dashboard, with their buttons.
+  const toCalendar = signedIn && path === '/releases'
+  url.search = toCalendar ? '?show=all' : ''
+  url.hash = toCalendar ? 'releases' : ''
   const redirect = NextResponse.redirect(url)
   // Carry any refreshed session cookies over to the redirect.
   response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))

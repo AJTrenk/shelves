@@ -102,6 +102,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--card) }
 .seg button { border: 0; background: none; padding: 7px 12px; cursor: pointer; font-weight: 600; color: var(--muted) }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--card) }
+.seg a { padding: 7px 12px; font-weight: 600; color: var(--muted); text-decoration: none; display: inline-flex; gap: 6px; align-items: baseline; white-space: nowrap }
+.seg a + a { border-left: 1.5px solid var(--line) }
+.seg a.on { background: var(--ink); color: var(--card) }
+.seg a .num { font-size: 12px; opacity: .8 }
+.chip.mine { color: var(--ink) }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; min-width: 0 }
 .toolbar .grow { flex: 1 1 200px }
 .toolbar select { width: auto }
@@ -524,4 +529,23 @@ a.choice { text-decoration: none; display: grid; place-items: center }
   .ranked li { grid-template-columns: 22px 34px minmax(0, 1fr) auto; row-gap: 6px; column-gap: 10px }
   .ranked .mini { width: 34px }
   .ranked li .acts { grid-column: 3 / -1 }
+}
+
+/* The release calendar before sign-in: the week's picks on the home page, and the call to sign up under the full list. */
+.rel-cols { list-style: none; margin: 0; padding: 0; columns: 3; column-gap: 28px }
+.rel-cols li { break-inside: avoid; padding: 7px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap }
+.rel-cta { display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.rel-cta > div { flex: 1 1 320px }
+.rel-cta h2 { margin: 0 0 4px }
+@media (max-width: 900px) { .rel-cols { columns: 2 } }
+@media (max-width: 760px) {
+  .rel-cols { columns: 1 }
+  #releases .toolbar { align-items: stretch }
+  #releases .seg { width: 100% }
+  #releases .seg a { flex: 1 1 0; justify-content: center }
+}
+@media (max-width: 760px) {
+  /* Four links beside the logo do not fit a phone: they sit closer and smaller, and wrap under the logo if they must. */
+  .pub { gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+  .pub .btn.small { padding-left: 9px; padding-right: 9px; font-size: 13px }
 }
