@@ -21,6 +21,7 @@ import { boughtRelease, followCharacter, seenNewSeries, unfollowCharacter } from
 import { FOLLOW_LIMIT, newSeriesFor } from '@/lib/character-follows'
 import { KNOWN_CHARACTERS, characterOf } from '@/lib/characters'
 import { releaseDay } from '@/lib/release-dates'
+import { ReleaseCovers } from '@/components/release-covers'
 import { ReleaseCredit, ReleaseWeeks } from '@/components/release-weeks'
 import { allRows } from '@/lib/supabase/all-rows'
 
@@ -212,6 +213,7 @@ async function Dashboard({ searchParams }: Props) {
             releases={releases}
             today={today}
             group="release-week"
+            below={(r) => (r.m ? <ReleaseCovers id={r.m} name={`${r.s} #${r.n}`} /> : null)}
             beside={(r) =>
               have.has(`${r.k}#${issueKey(r.n)}`) ? (
                 <span className="chip ok">In your collection</span>
@@ -283,6 +285,7 @@ async function Dashboard({ searchParams }: Props) {
                     {a.character} · {a.release.d <= today ? 'Out now' : `Out ${releaseDay(a.release.d)}`}
                     {a.release.y ? ` · ${a.release.y} series` : ''}
                   </span>
+                  {a.release.m ? <ReleaseCovers id={a.release.m} name={`${a.release.s} #1`} /> : null}
                 </div>
                 {a.owned ? (
                   <span className="chip ok">In your collection</span>

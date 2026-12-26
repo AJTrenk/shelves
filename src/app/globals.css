@@ -562,3 +562,13 @@ a.choice { text-decoration: none; display: grid; place-items: center }
   #follow-character input { flex: 1 1 0; min-width: 0; max-width: none !important }
   .follow-list form button { min-height: 36px; padding-right: 12px }
 }
+
+/* Covers and variants of an upcoming issue: a short list under its name, each line with a link out to the picture. */
+.covers { margin-top: 2px }
+.covers-list { margin-top: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); max-width: 560px }
+.covers-list ul { list-style: none; margin: 0 0 6px; padding: 0; font-size: 14px }
+.covers-list li { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line) }
+.covers-list li:first-child { border-top: 0 }
+.covers-list li > :first-child { min-width: 0; overflow-wrap: anywhere }
+.covers-list li a { white-space: nowrap }
+.covers-list p { margin: 0 }
