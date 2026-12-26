@@ -95,3 +95,38 @@ export function characterOf(title: string): string {
 
 /** Where a book is filed: what the member chose, or else the character worked out from its title. */
 export const filedUnder = (book: { title: string; filed_under?: string | null }) => book.filed_under?.trim() || characterOf(book.title)
+
+/** The characters and teams Longbox knows by name, A to Z, for choosing one to follow. */
+export const KNOWN_CHARACTERS = KNOWN.map(([name]) => name).sort((a, b) => a.localeCompare(b))
+
+/**
+ * A character's name as a member typed it, tidied: one Longbox knows comes
+ * back under its usual name ("spiderman", "Spidey" and "spider-man" are all
+ * Spider-Man); any other name is kept as typed, up to 40 characters, with
+ * capitals added when it was typed without any.
+ */
+export function tidyCharacter(typed: string): string {
+  const name = typed.replace(/\s+/g, ' ').trim().slice(0, 40)
+  const key = titleKey(name)
+  const squeezed = key.replace(/ /g, '')
+  for (const [known, pattern] of KNOWN) if (titleKey(known).replace(/ /g, '') === squeezed || pattern.test(key)) return known
+  // A name typed all in small letters gets its capitals: "moon knight" is Moon Knight.
+  return name === name.toLowerCase() ? name.replace(/(^|[\s-])(\p{L})/gu, (_, gap: string, letter: string) => gap + letter.toUpperCase()) : name
+}
+
+const isKnown = (name: string) => KNOWN.some(([known]) => known === name)
+
+/**
+ * Whether a series features a character, going by its title. A character
+ * Longbox knows is matched the way books are filed (so She-Hulk is not Hulk),
+ * on the whole title and on each side of a team-up ("Batman/Superman",
+ * "Wolverine vs. Hulk"). Any other name matches a title that has it as whole
+ * words ("Moon Knight" in "Vengeance of the Moon Knight").
+ */
+export function featuresCharacter(title: string, character: string): boolean {
+  const parts = [title, ...title.split(/\s*(?:\/|&|\bvs\.?(?=\s)|\bversus\b|\band\b)\s*/i)].filter((p) => p.trim())
+  if (parts.some((p) => characterOf(p) === character)) return true
+  if (isKnown(character)) return false
+  const key = titleKey(character)
+  return key.length > 1 && ` ${titleKey(title)} `.includes(` ${key} `)
+}

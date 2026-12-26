@@ -43,7 +43,7 @@ const sections: LegalSection[] = [
         <p>We collect what you give us, and a small amount that any website records when it is used.</p>
         <ul>
           <li><b>Account details.</b> Your name, email address, phone number, username and password. Your password is stored in scrambled form by our login provider. Longbox staff cannot read it.</li>
-          <li><b>Your collection.</b> The books you add: title, issue, publisher, year, variant, condition or grade, notes, signatures and remarks, what you paid, the cover price, and the photos you upload, and where you keep each book. Also your wishlist, the series you follow, and your own ratings of comics.</li>
+          <li><b>Your collection.</b> The books you add: title, issue, publisher, year, variant, condition or grade, notes, signatures and remarks, what you paid, the cover price, and the photos you upload, and where you keep each book. Also your wishlist, the series and characters you follow, and your own ratings of comics.</li>
           <li><b>Marketplace activity.</b> The books you list, your asking prices, the offers you make and receive, the messages you send other members, and the listings you follow.</li>
           <li><b>Connections.</b> The members you connect with.</li>
           <li><b>Problem reports.</b> What you write when you use &quot;Report a problem&quot;, and the page you were on.</li>
