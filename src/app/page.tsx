@@ -1,12 +1,15 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { Cover, Logo, Stamp } from '@/components/book-bits'
 import { CONDITIONS, PLANS, bookName, conditionOf, money } from '@/lib/books'
 import { SiteFooter } from '@/components/legal'
+import { ThisWeek } from '@/components/this-week'
 
-// The home page a visitor sees before logging in. Every book and number on it
-// is an illustration, and the page says so.
+// The home page a visitor sees before logging in. The new comics list is the
+// real release calendar; every other book and number on it is an
+// illustration, and the page says so.
 
 const SIGNUP = '/login?mode=signup'
 
@@ -46,6 +49,7 @@ export default function Home() {
         <div className="wrap">
           <Logo href="/" />
           <div className="pub">
+            <Link className="btn ghost small" href="/releases">New comics</Link>
             <Link className="btn ghost small" href="/marketplace">Marketplace</Link>
             <Link className="btn ghost small" href="/login">Log in</Link>
             <Link className="btn key small" href={SIGNUP}>Sign up free</Link>
@@ -78,6 +82,11 @@ export default function Home() {
               ))}
             </div>
           </section>
+
+          {/* Read for each visit, so it is always this week's. The rest of the page does not wait for it. */}
+          <Suspense fallback={null}>
+            <ThisWeek />
+          </Suspense>
 
           <section className="lp-sec" id="how">
             <h2>How it works</h2>
@@ -208,7 +217,7 @@ export default function Home() {
             <Link className="btn key" href={SIGNUP}>Start your collection free</Link>
           </section>
 
-          <p className="muted small" style={{ textAlign: 'center' }}>The books and prices on this page are examples, not market prices.</p>
+          <p className="muted small" style={{ textAlign: 'center' }}>Apart from the new comics list, the books and prices on this page are examples, not market prices.</p>
         </div>
       </main>
       <SiteFooter />

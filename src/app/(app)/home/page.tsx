@@ -14,22 +14,25 @@ import { followChange, goneFollows, loadFollows, type Follow } from '@/lib/follo
 import { collectionGrowth } from '@/lib/growth'
 import { isNewTo, loadOffers } from '@/lib/offers'
 import { photoUrl } from '@/lib/env'
-import { loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/releases'
+import { follows as inSeries, loadReleases, refreshReleases, releasesOn, type Release } from '@/lib/releases'
 import { issueKey, issueNumber, splitVolume, titleKey } from '@/lib/series'
 import { createAdminClient } from '@/lib/supabase/server'
 import { boughtRelease } from './actions'
+import { ReleaseCredit, ReleaseWeeks } from '@/components/release-weeks'
 import { allRows } from '@/lib/supabase/all-rows'
 
 export const metadata: Metadata = { title: 'Home' }
 
-export default function HomePage() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
+
+export default function HomePage(props: Props) {
   return (
     <>
       <section className="stack">
         <h1>Home</h1>
       </section>
       <Suspense fallback={<p className="muted">Loading your dashboard</p>}>
-        <Dashboard />
+        <Dashboard {...props} />
       </Suspense>
     </>
   )
@@ -58,25 +61,8 @@ const toGrid = (l: Offer, followed?: Map<string, Follow>): GridBook => ({
   follow: followed ? { on: followed.has(l.id), change: followed.has(l.id) ? followChange(followed.get(l.id)!, l) : null } : undefined,
 })
 
-/** "Wednesday, Dec 9", for a date like "2026-12-09". */
-const noon = (d: string) => new Date(`${d}T12:00:00Z`)
-const part = (d: string, options: Intl.DateTimeFormatOptions) => noon(d).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
-/** The Monday of the week a day falls in, as "2026-12-14". */
-const mondayOf = (d: string) => {
-  const day = noon(d)
-  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7))
-  return day.toISOString().slice(0, 10)
-}
-/** "Dec 14 to 20", or "Dec 28 to Jan 3" across a month end. */
-const weekRange = (monday: string) => {
-  const sunday = noon(monday)
-  sunday.setUTCDate(sunday.getUTCDate() + 6)
-  const end = sunday.toISOString().slice(0, 10)
-  return `${part(monday, { month: 'short', day: 'numeric' })} to ${part(end, monday.slice(5, 7) === end.slice(5, 7) ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`
-}
-const releaseDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })
-
-async function Dashboard() {
+async function Dashboard({ searchParams }: Props) {
+  const query = await searchParams
   const { supabase, userId } = await requireUser()
   const [booksQuery, runsQuery, wishes, listingsQuery, connections, askedQuery, longbox, skipped, follows, offers] = await Promise.all([
     allRows((from, to) => supabase.from('books').select('id, title, issue, value_cents, paid_cents, cover_price_cents, created_at').eq('owner_id', userId).order('created_at').order('id').range(from, to)),
@@ -103,24 +89,21 @@ async function Dashboard() {
   // Less the ones they have said they are not collecting.
   for (const key of skipped) following.delete(key)
   const calendarOn = releasesOn()
-  const { releases, ready } = calendarOn ? await loadReleases(supabase, following) : { releases: [] as Release[], ready: false }
+  // Every issue on the calendar, and the ones in this member's series.
+  const { releases: everything, ready } = calendarOn ? await loadReleases(supabase, null) : { releases: [] as Release[], ready: false }
+  const mine = everything.filter((r) => inSeries(following, r.k))
   if (calendarOn) {
     const admin = createAdminClient()
     // Once the page has gone out, bring the saved calendar up to date for everyone.
     if (admin) after(() => refreshReleases(admin))
   }
+  // Which list is showing: the member's series, or every release. Their series when it has
+  // anything coming, unless they asked for everything.
+  const showAll = query.show === 'all' || (query.show !== 'mine' && mine.length === 0)
+  const releases = showAll ? everything.slice(0, 800) : mine.slice(0, 200)
   // Issues on the calendar the member already has, so "I bought it" is not offered twice.
   const have = new Set(books.map((b) => `${titleKey(b.title)}#${issueKey(b.issue)}`))
   const today = new Date().toISOString().slice(0, 10)
-  // The calendar, a week at a time (weeks start on Monday), and within a week by the day issues reach shops.
-  const weeks = new Map<string, Map<string, Release[]>>()
-  for (const r of releases.slice(0, 200)) {
-    const monday = mondayOf(r.d)
-    if (!weeks.has(monday)) weeks.set(monday, new Map())
-    const days = weeks.get(monday)!
-    days.set(r.d, [...(days.get(r.d) ?? []), r])
-  }
-  const thisMonday = mondayOf(today)
 
   // Wishlist books another member has listed.
   const wanted = new Set(wishes.map((w) => wishKey(w.title_key, w.issue)))
@@ -178,65 +161,54 @@ async function Dashboard() {
       </section>
 
       <section className="panel stack" id="releases">
-        <h2>Coming soon in your series</h2>
+        <div className="toolbar">
+          <h2>{showAll ? 'New comics coming out' : 'Coming soon in your series'}</h2>
+          {calendarOn ? (
+            <div className="seg" role="group" aria-label="Which releases to show">
+              <Link className={showAll ? '' : 'on'} id="rel-mine" href="/home?show=mine#releases" scroll={false} aria-current={showAll ? undefined : 'true'}>
+                Your series <span className="num">{mine.length}</span>
+              </Link>
+              <Link className={showAll ? 'on' : ''} id="rel-all" href="/home?show=all#releases" scroll={false} aria-current={showAll ? 'true' : undefined}>
+                All releases <span className="num">{everything.length}</span>
+              </Link>
+            </div>
+          ) : null}
+        </div>
         {!calendarOn ? (
-          <p className="muted">The release calendar is not switched on yet. When it is, new issues in the series you collect will be listed here by the day they reach the shops.</p>
-        ) : weeks.size ? (
-          <div className="weeks">
-            {[...weeks].map(([monday, days], i) => {
-              const count = [...days.values()].reduce((n, list) => n + list.length, 0)
-              const gap = Math.round((noon(monday).getTime() - noon(thisMonday).getTime()) / (7 * 86_400_000))
-              return (
-                // One week open at a time, so the list stays short on a phone. The first week starts open.
-                <details className="week" key={monday} name="release-week" open={i === 0}>
-                  <summary>
-                    <span className="week-name">{gap <= 0 ? 'This week' : gap === 1 ? 'Next week' : `Week of ${part(monday, { month: 'short', day: 'numeric' })}`}</span>
-                    <span className="muted small">{weekRange(monday)}</span>
-                    <span className="chip">{count === 1 ? '1 issue' : `${count} issues`}</span>
-                  </summary>
-                  {[...days].map(([d, issues]) => (
-                    <div className="cal-day" key={d}>
-                      <div className={d <= today ? 'cal-tile out' : 'cal-tile'} aria-hidden="true">
-                        <small>{part(d, { weekday: 'short' })}</small>
-                        <b>{part(d, { day: 'numeric' })}</b>
-                        <small>{part(d, { month: 'short' })}</small>
-                      </div>
-                      <div className="cal-list">
-                        <h3 className="cal-date">{releaseDay(d)}{d <= today ? <span className="chip ok" style={{ marginLeft: 8 }}>Out now</span> : null}</h3>
-                        <ul className="rows">
-                          {issues.map((r) => (
-                            <li key={`${r.k}#${r.y}#${r.n}`}>
-                              <div><b>{r.s} #{r.n}</b>{r.y ? <span className="muted small"> {r.y} series</span> : null}</div>
-                              {have.has(`${r.k}#${issueKey(r.n)}`) ? (
-                                <span className="chip ok">In your collection</span>
-                              ) : (
-                                <form className="acts" action={boughtRelease.bind(null, { title: r.s, issue: r.n, year: Number((r.c ?? r.d).slice(0, 4)) })}>
-                                  <SubmitButton className="btn small" busy="Adding">I bought it</SubmitButton>
-                                  <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
-                                </form>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  ))}
-                </details>
+          <p className="muted">The release calendar is not switched on yet. When it is, new issues will be listed here by the day they reach the shops.</p>
+        ) : releases.length ? (
+          <ReleaseWeeks
+            releases={releases}
+            today={today}
+            group="release-week"
+            beside={(r) =>
+              have.has(`${r.k}#${issueKey(r.n)}`) ? (
+                <span className="chip ok">In your collection</span>
+              ) : (
+                <form className="acts" action={boughtRelease.bind(null, { title: r.s, issue: r.n, year: Number((r.c ?? r.d).slice(0, 4)) })}>
+                  {showAll && inSeries(following, r.k) ? <span className="chip mine">Your series</span> : null}
+                  <SubmitButton className="btn small" busy="Adding">I bought it</SubmitButton>
+                  <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
+                </form>
               )
-            })}
-          </div>
+            }
+          />
         ) : (
-          <p className="muted">
-            {ready
-              ? 'Nothing new is due in the next five weeks in the series you collect or track.'
-              : 'The calendar is being filled in. Check back in a minute.'}
+          <p className="muted" id="rel-none">
+            {!ready
+              ? 'The calendar is being filled in. Check back in a minute.'
+              : showAll
+                ? 'Nothing is on the calendar for the next five weeks yet.'
+                : 'Nothing new is due in the next five weeks in the series you collect or track.'}{' '}
+            {ready && !showAll && everything.length ? <Link href="/home?show=all#releases" scroll={false}>See every release</Link> : null}
           </p>
         )}
         {calendarOn ? (
           <p className="muted small">
-            New issues in every series you own a book from or track, by the day they reach shops. Tap a week to open it. Release dates from{' '}
-            <a href="https://metron.cloud" target="_blank" rel="noreferrer">Metron</a>, licensed under{' '}
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Dates can move.
+            {showAll
+              ? 'Every new issue on the calendar, by the day it reaches shops. Tap a week to open it.'
+              : 'New issues in every series you own a book from or track, by the day they reach shops. Tap a week to open it.'}{' '}
+            <ReleaseCredit />
           </p>
         ) : null}
       </section>
