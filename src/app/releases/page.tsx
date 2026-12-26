@@ -5,6 +5,7 @@ import { SiteFooter } from '@/components/legal'
 import { PublicHeader } from '@/components/public-header'
 import { ReleaseCredit, ReleaseWeeks } from '@/components/release-weeks'
 import { publicReleases } from '@/lib/public-releases'
+import { metronLink } from '@/lib/releases'
 
 // The release calendar as anyone can see it, with no login: every new comic
 // due this week and in the four after it. Members get the same list on their
@@ -69,7 +70,16 @@ async function Calendar({ searchParams }: Props) {
       </p>
       {shown.length ? (
         <div className="panel">
-          <ReleaseWeeks releases={shown} today={today} group="public-release-week" />
+          <ReleaseWeeks
+            releases={shown}
+            today={today}
+            group="public-release-week"
+            // The cover is a link to Metron, where the picture is; Longbox does not show it.
+            beside={(r) => {
+              const cover = metronLink(r.i)
+              return cover ? <a className="small" href={cover} target="_blank" rel="noreferrer" aria-label={`See the cover of ${r.s} #${r.n} (opens Metron in a new tab)`}>See cover ↗</a> : null
+            }}
+          />
         </div>
       ) : (
         <p className="empty">No issue of that series is due in the next five weeks.</p>

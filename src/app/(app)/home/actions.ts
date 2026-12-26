@@ -6,7 +6,9 @@ import { requireUser } from '@/lib/auth'
 import { matchThenFill } from '@/lib/catalog-fill'
 import { FOLLOW_LIMIT } from '@/lib/character-follows'
 import { tidyCharacter } from '@/lib/characters'
+import { fetchDetail, releasesOn, type ReleaseDetail } from '@/lib/releases'
 import { issueKey, titleKey } from '@/lib/series'
+import { createAdminClient } from '@/lib/supabase/server'
 
 /**
  * "I bought it" on the release calendar: puts the new issue straight into the
@@ -78,4 +80,36 @@ export async function seenNewSeries(ids: string[]) {
   const { error } = await supabase.from('member_details').upsert({ id: userId, character_seen: seen })
   if (error) console.error('seenNewSeries failed', error)
   refresh()
+}
+
+export type Covers = { error: string | null; detail: ReleaseDetail | null }
+
+/** How long a saved answer about an issue is used before Metron is asked again. Variants are added as release nears. */
+const DETAIL_HOURS = 12
+
+/**
+ * The covers of one upcoming issue: where to see the main cover, and its
+ * variant covers. Asked of Metron the first time any member wants it, then
+ * kept for everyone for half a day.
+ */
+export async function releaseCovers(issueId: number): Promise<Covers> {
+  const { supabase } = await requireUser()
+  if (!Number.isInteger(issueId) || issueId <= 0 || issueId > 2_000_000_000) return { error: 'That issue could not be looked up.', detail: null }
+  const { data: saved } = await supabase.from('release_details').select('detail, fetched_at').eq('issue_id', issueId).maybeSingle()
+  const kept = (saved?.detail ?? null) as ReleaseDetail | null
+  if (kept && Date.now() - new Date(saved!.fetched_at as string).getTime() < DETAIL_HOURS * 3_600_000) return { error: null, detail: kept }
+  if (!releasesOn()) return { error: kept ? null : 'The release calendar is not switched on.', detail: kept }
+  try {
+    const detail = await fetchDetail(issueId)
+    const admin = createAdminClient()
+    if (admin) {
+      const { error } = await admin.from('release_details').upsert({ issue_id: issueId, detail, fetched_at: new Date().toISOString() })
+      if (error) console.error('release_details save failed', error)
+    }
+    return { error: null, detail }
+  } catch (problem) {
+    console.error('Release detail fetch failed', issueId, problem)
+    // An older answer is better than none.
+    return kept ? { error: null, detail: kept } : { error: 'The covers could not be fetched just now. Try again in a minute.', detail: null }
+  }
 }

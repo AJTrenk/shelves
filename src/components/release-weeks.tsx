@@ -16,9 +16,10 @@ export function ReleaseCredit() {
  * The release calendar: one fold per week, the first open and one open at a
  * time, and inside it a calendar tile per day beside that day's issues.
  * `beside` draws what goes at the end of an issue's line (a member's buttons,
- * a "Your series" mark), and nothing when it is left out.
+ * a "Your series" mark) and `below` what goes under its name (the way to its
+ * covers); each draws nothing when it is left out.
  */
-export function ReleaseWeeks({ releases, today, group, beside }: { releases: Release[]; today: string; group: string; beside?: (r: Release) => ReactNode }) {
+export function ReleaseWeeks({ releases, today, group, beside, below }: { releases: Release[]; today: string; group: string; beside?: (r: Release) => ReactNode; below?: (r: Release) => ReactNode }) {
   return (
     <div className="weeks">
       {[...byWeek(releases)].map(([monday, days], i) => {
@@ -43,7 +44,7 @@ export function ReleaseWeeks({ releases, today, group, beside }: { releases: Rel
                   <ul className="rows">
                     {issues.map((r) => (
                       <li key={`${r.k}#${r.y}#${r.n}`}>
-                        <div><b>{`${r.s} #${r.n}`}</b>{r.y ? <span className="muted small"> {r.y} series</span> : null}</div>
+                        <div><b>{`${r.s} #${r.n}`}</b>{r.y ? <span className="muted small"> {r.y} series</span> : null}{below?.(r)}</div>
                         {beside?.(r)}
                       </li>
                     ))}

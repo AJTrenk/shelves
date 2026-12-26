@@ -18,9 +18,10 @@ export const releasesOn = () => Boolean(process.env.METRON_USERNAME && process.e
 /**
  * One upcoming issue: series name `s` and its key `k`, the year the series
  * began `y`, issue number `n`, the day it reaches shops `d`. Where Metron gives
- * them, the cover date `c` and the address of its cover picture `i` are kept too.
+ * them, the cover date `c`, the address of its cover picture `i` and Metron's
+ * own number for the issue `m` are kept too.
  */
-export type Release = { s: string; k: string; y: number | null; n: string; d: string; c?: string; i?: string }
+export type Release = { s: string; k: string; y: number | null; n: string; d: string; c?: string; i?: string; m?: number }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -33,7 +34,7 @@ export function comingWeeks(now = new Date(), count = WEEKS_AHEAD) {
 
 /** One issue from Metron's list, cut down to what the calendar shows. Null if it cannot be read. */
 export function parseRelease(raw: unknown): Release | null {
-  const item = raw as { series?: { name?: unknown; year_began?: unknown }; number?: unknown; issue?: unknown; store_date?: unknown; cover_date?: unknown; image?: unknown } | null
+  const item = raw as { id?: unknown; series?: { name?: unknown; year_began?: unknown }; number?: unknown; issue?: unknown; store_date?: unknown; cover_date?: unknown; image?: unknown } | null
   const date = typeof item?.store_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.store_date) ? item.store_date : null
   // "Captain America (2025) #18" when the series is not given on its own.
   const fromName = typeof item?.issue === 'string' ? item.issue.match(/^(.*?)\s*(?:\((\d{4})\))?\s*#\s*(\S+)$/) : null
@@ -43,7 +44,7 @@ export function parseRelease(raw: unknown): Release | null {
   if (!date || !name || !number) return null
   const cover = typeof item?.cover_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.cover_date) ? item.cover_date : undefined
   const image = typeof item?.image === 'string' && /^https:\/\/[^\s"'<>]{8,300}$/.test(item.image) ? item.image : undefined
-  return { s: name.slice(0, 120), k: titleKey(name), y: Number.isInteger(year) && year > 1900 ? year : null, n: number.slice(0, 12), d: date, ...(cover ? { c: cover } : {}), ...(image ? { i: image } : {}) }
+  return { s: name.slice(0, 120), k: titleKey(name), y: Number.isInteger(year) && year > 1900 ? year : null, n: number.slice(0, 12), d: date, ...(cover ? { c: cover } : {}), ...(image ? { i: image } : {}), ...(Number.isInteger(item?.id) && (item?.id as number) > 0 ? { m: item?.id as number } : {}) }
 }
 
 async function fetchWeek(weekStart: string): Promise<Release[]> {
@@ -132,4 +133,44 @@ export async function loadReleases(supabase: SupabaseClient, keys: Set<string> |
   // By day, then by series the way a shop shelves them: "The Amazing Spider-Man" under A.
   releases.sort((a, b) => a.d.localeCompare(b.d) || a.k.localeCompare(b.k) || a.s.localeCompare(b.s) || a.n.localeCompare(b.n, undefined, { numeric: true }))
   return { releases, ready: rows.some((r) => r.fetched_at) }
+}
+
+/** What Metron says about one issue beyond the calendar line: its page there, its cover, its price and its variant covers. */
+export type ReleaseDetail = { url: string | null; image: string | null; price: string | null; variants: { name: string; price: string | null; image: string | null }[] }
+
+/**
+ * An address on Metron's own site, or null. Cover links are only ever made to
+ * Metron, whatever an answer or a saved row says.
+ */
+export function metronLink(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 400 || !URL.canParse(value)) return null
+  const url = new URL(value)
+  return url.protocol === 'https:' && (url.hostname === 'metron.cloud' || url.hostname.endsWith('.metron.cloud')) ? url.href : null
+}
+
+/** A price as Metron gives it ("4.99"), as "$4.99". Null when there is none. */
+const dollars = (value: unknown) => {
+  const amount = typeof value === 'string' || typeof value === 'number' ? Number(value) : NaN
+  return Number.isFinite(amount) && amount > 0 && amount < 10_000 ? `$${amount.toFixed(2)}` : null
+}
+
+/** One issue's detail from Metron's answer, cut down to what is shown. */
+export function parseDetail(raw: unknown): ReleaseDetail {
+  const item = (raw ?? {}) as { resource_url?: unknown; image?: unknown; price?: unknown; variants?: unknown }
+  const variants = (Array.isArray(item.variants) ? item.variants : []).slice(0, 60).map((v) => {
+    const variant = (v ?? {}) as { name?: unknown; price?: unknown; image?: unknown }
+    return { name: typeof variant.name === 'string' ? variant.name.trim().slice(0, 140) : '', price: dollars(variant.price), image: metronLink(variant.image) }
+  })
+  return { url: metronLink(item.resource_url), image: metronLink(item.image), price: dollars(item.price), variants }
+}
+
+/** Asks Metron for one issue. Throws when Metron cannot be reached or says no. */
+export async function fetchDetail(issueId: number): Promise<ReleaseDetail> {
+  const response = await fetch(`${BASE}/issue/${issueId}/`, {
+    headers: { Accept: 'application/json', Authorization: 'Basic ' + Buffer.from(`${process.env.METRON_USERNAME}:${process.env.METRON_PASSWORD}`).toString('base64'), 'User-Agent': 'Longbox comic collection tracker' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(12_000),
+  })
+  if (!response.ok) throw new Error(`Metron answered ${response.status}`)
+  return parseDetail(await response.json())
 }

@@ -746,4 +746,17 @@ await fails(as('anon', null, `update public.listings set ask_cents = 1`), /permi
   await as('authenticated', me, `update public.member_details set character_seen = '{}' where id = $1`, [me])
 }
 
+// What Metron says about an upcoming issue is kept for members to read; only the server writes it.
+{
+  await db.query(`insert into public.release_details (issue_id, detail) values (424242, '{"url":null,"image":null,"price":"$4.99","variants":[]}')`)
+  assert.equal((await as('authenticated', C, `select detail->>'price' as p from public.release_details where issue_id = 424242`)).rows[0].p, '$4.99')
+  await fails(as('authenticated', C, `insert into public.release_details (issue_id, detail) values (1, '{}')`), /permission denied/)
+  await fails(as('authenticated', C, `update public.release_details set detail = '{}' where issue_id = 424242`), /permission denied/)
+  await fails(as('authenticated', C, `delete from public.release_details where issue_id = 424242`), /permission denied/)
+  await fails(as('anon', null, 'select count(*) from public.release_details'), /permission denied/)
+  await as('service_role', null, `insert into public.release_details (issue_id, detail) values (424242, '{"variants":[1]}') on conflict (issue_id) do update set detail = excluded.detail, fetched_at = now()`)
+  assert.equal((await as('authenticated', C, `select jsonb_array_length(detail->'variants') as n from public.release_details where issue_id = 424242`)).rows[0].n, 1)
+  await db.query('delete from public.release_details where issue_id = 424242')
+}
+
 console.log('Database rules: all checks passed')
