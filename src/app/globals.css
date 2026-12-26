@@ -549,3 +549,16 @@ a.choice { text-decoration: none; display: grid; place-items: center }
   .pub { gap: 6px; flex-wrap: wrap; justify-content: flex-end }
   .pub .btn.small { padding-left: 9px; padding-right: 9px; font-size: 13px }
 }
+
+/* Characters a member follows: a row of names, each with a small button to stop following. */
+.follow-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px }
+.follow-list form { display: inline-flex; align-items: center; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--card); font-weight: 600; overflow: hidden }
+.follow-list form span { padding: 4px 4px 4px 12px }
+.follow-list form button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 10px 5px 6px; min-height: 30px }
+.follow-list form button:hover, .follow-list form button:focus-visible { color: var(--sale) }
+#new-series li .acts { flex-wrap: wrap }
+@media (max-width: 760px) {
+  #new-series li > div:first-child { flex: 1 1 100% }
+  #follow-character input { flex: 1 1 0; min-width: 0; max-width: none !important }
+  .follow-list form button { min-height: 36px; padding-right: 12px }
+}

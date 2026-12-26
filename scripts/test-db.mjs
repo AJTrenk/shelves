@@ -722,4 +722,28 @@ await fails(as('anon', null, `update public.listings set ask_cents = 1`), /permi
   await db.query(`delete from public.release_weeks where week_start = '2031-01-06'`)
 }
 
+// The characters a member follows are theirs alone: one follow per character, and nobody else can see or remove it.
+{
+  const me = C, stranger = F
+  const follow = (uid, name, key, owner) => as('authenticated', uid, `insert into public.character_follows (character, character_key${owner ? ', owner_id' : ''}) values ($1, $2${owner ? `, '${owner}'` : ''})`, [name, key])
+  await follow(me, 'Spider-Man', 'spider man')
+  await fails(follow(me, 'Spider-Man', 'spider man'), /duplicate key|unique/)
+  await fails(follow(stranger, 'Spider-Man', 'spider man', me), /row-level security/)
+  await fails(follow(me, '', 'x'), /check constraint/)
+  await fails(follow(me, 'x'.repeat(41), 'x'), /check constraint/)
+  await follow(stranger, 'Spider-Man', 'spider man')
+  assert.deepEqual((await as('authenticated', me, 'select character from public.character_follows')).rows, [{ character: 'Spider-Man' }])
+  assert.equal((await as('authenticated', stranger, `delete from public.character_follows where owner_id = '${me}' returning character`)).rows.length, 0)
+  await fails(as('authenticated', me, `update public.character_follows set character = 'Hulk'`), /permission denied/)
+  await fails(as('anon', null, 'select count(*) from public.character_follows'), /permission denied/)
+  assert.equal((await as('authenticated', me, `delete from public.character_follows where character_key = 'spider man' returning character`)).rows.length, 1)
+  assert.equal((await as('authenticated', stranger, 'select count(*)::int n from public.character_follows')).rows[0].n, 1)
+  await as('authenticated', stranger, 'delete from public.character_follows')
+  // which new series a member has been told about is kept with their private details
+  await as('authenticated', me, `insert into public.member_details (id, character_seen) values ($1, '{"a#2026","b#"}') on conflict (id) do update set character_seen = excluded.character_seen`, [me])
+  assert.deepEqual((await as('authenticated', me, 'select character_seen from public.member_details where id = $1', [me])).rows[0].character_seen, ['a#2026', 'b#'])
+  assert.equal((await as('authenticated', stranger, 'select count(*)::int n from public.member_details where id = $1', [me])).rows[0].n, 0)
+  await as('authenticated', me, `update public.member_details set character_seen = '{}' where id = $1`, [me])
+}
+
 console.log('Database rules: all checks passed')
