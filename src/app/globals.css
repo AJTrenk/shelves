@@ -106,7 +106,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink) }
 .seg a + a { border-left: 1.5px solid var(--line) }
 .seg a.on { background: var(--ink); color: var(--card) }
 .seg a .num { font-size: 12px; opacity: .8 }
-.chip.mine { color: var(--ink) }
+.chip.mine { color: var(--ink); vertical-align: 2px; white-space: nowrap }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; min-width: 0 }
 .toolbar .grow { flex: 1 1 200px }
 .toolbar select { width: auto }
@@ -472,8 +472,9 @@ progress { width: 100%; height: 10px; accent-color: var(--key) }
   .week > summary { padding: 12px }
   .cal-day { grid-template-columns: 46px minmax(0, 1fr); gap: 10px; padding: 12px }
   .cal-list .rows li > div:first-child { flex: 1 1 100% }
-  .cal-list .rows li .acts { width: 100%; flex-wrap: nowrap }
-  .cal-list .rows li .acts .btn { flex: 1 1 0; justify-content: center; text-align: center; padding-left: 8px; padding-right: 8px }
+  /* Two equal buttons under the name. If one has to wrap its words on a narrow phone, the other grows to the same height. */
+  .cal-list .rows li .acts { width: 100%; flex-wrap: nowrap; align-items: stretch }
+  .cal-list .rows li .acts .btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding-left: 8px; padding-right: 8px }
   .panel { padding: 16px }
   table.data input.price-in { width: 96px }
   #list-series table.data { font-size: 13px }
