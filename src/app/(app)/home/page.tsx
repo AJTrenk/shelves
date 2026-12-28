@@ -213,13 +213,18 @@ async function Dashboard({ searchParams }: Props) {
             releases={releases}
             today={today}
             group="release-week"
-            below={(r) => (r.m ? <ReleaseCovers id={r.m} name={`${r.s} #${r.n}`} /> : null)}
+            // The "Your series" mark sits with the name, not with the buttons, so on a phone the two buttons keep their full width.
+            below={(r) => (
+              <>
+                {showAll && inSeries(following, r.k) ? <> <span className="chip mine">Your series</span></> : null}
+                {r.m ? <ReleaseCovers id={r.m} name={`${r.s} #${r.n}`} /> : null}
+              </>
+            )}
             beside={(r) =>
               have.has(`${r.k}#${issueKey(r.n)}`) ? (
                 <span className="chip ok">In your collection</span>
               ) : (
                 <form className="acts" action={boughtRelease.bind(null, { title: r.s, issue: r.n, year: Number((r.c ?? r.d).slice(0, 4)) })}>
-                  {showAll && inSeries(following, r.k) ? <span className="chip mine">Your series</span> : null}
                   <SubmitButton className="btn small" busy="Adding">I bought it</SubmitButton>
                   <Link className="btn ghost small" href={`/wishlist?${new URLSearchParams({ title: r.s, issue: r.n })}`}>Add to wishlist</Link>
                 </form>
